@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Card
@@ -83,7 +84,7 @@ private fun SideCard(@StringRes title: Int, @StringRes sub: Int, side: Landscape
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(sub), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipFlow {
                 for ((label, s) in listOf(
                     R.string.side_left to LandscapeSide.Left,
                     R.string.side_right to LandscapeSide.Right,
@@ -365,7 +366,12 @@ internal fun SettingsRootList(onOpen: (Int) -> Unit) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(sub), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    Text(
+                        stringResource(sub),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                 }
                 dev.pepotech.pepomote.ui.components.Ico(R.drawable.ms_chevron_right, PepoColors.TextDim, 22.dp)
             }
@@ -495,15 +501,13 @@ internal fun ProfileBackupCard() {
             Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.backup_sub), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
-            Row {
+            ChipFlow {
                 TextButton(onClick = { exporter.launch("revolutionmote-perfiles.json") }, enabled = profiles.isNotEmpty()) {
                     IconLabel(R.drawable.ms_upload, stringResource(R.string.backup_export), if (profiles.isNotEmpty()) PepoColors.Blue else PepoColors.TextDim)
                 }
                 TextButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
                     IconLabel(R.drawable.ms_download, stringResource(R.string.backup_import), PepoColors.Blue)
                 }
-            }
-            Row {
                 TextButton(onClick = { sharing = true }, enabled = profiles.isNotEmpty()) {
                     IconLabel(R.drawable.ms_ios_share, stringResource(R.string.share_qr), if (profiles.isNotEmpty()) PepoColors.Blue else PepoColors.TextDim)
                 }
@@ -690,6 +694,7 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
             .fillMaxSize()
             .background(PepoColors.Background)
             .statusBarsPadding()
+            .navigationBarsPadding()
             .displayCutoutPadding()
             .padding(horizontal = 20.dp)
             .verticalScroll(rememberScrollState())

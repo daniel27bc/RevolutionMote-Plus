@@ -436,29 +436,34 @@ private fun HomeNavBar(tab: HomeTab, onTab: (HomeTab) -> Unit, onSettings: () ->
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        NavItem(R.drawable.ic_nav_home, stringResource(R.string.nav_home), tab == HomeTab.Home) { onTab(HomeTab.Home) }
-        NavItem(R.drawable.ms_wifi, stringResource(R.string.nav_connection), tab == HomeTab.Connection) { onTab(HomeTab.Connection) }
-        NavItem(R.drawable.ms_settings, stringResource(R.string.channel_settings), false, onSettings)
+        NavItem(R.drawable.ic_nav_home, stringResource(R.string.nav_home), tab == HomeTab.Home, Modifier.weight(1f)) { onTab(HomeTab.Home) }
+        NavItem(R.drawable.ms_wifi, stringResource(R.string.nav_connection), tab == HomeTab.Connection, Modifier.weight(1f)) { onTab(HomeTab.Connection) }
+        NavItem(R.drawable.ms_settings, stringResource(R.string.channel_settings), false, Modifier.weight(1f), onSettings)
     }
 }
 
 @Composable
-private fun NavItem(icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(icon: Int, label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     val tint = if (selected) PepoColors.Blue else PepoColors.TextDim
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .clip(shape)
             .background(if (selected) PepoColors.Blue.copy(alpha = 0.14f) else Color.Transparent, shape)
             .semantics { this.selected = selected }
             .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 6.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         dev.pepotech.pepomote.ui.components.Ico(icon, tint, 24.dp)
-        Text(label, style = MaterialTheme.typography.bodyMedium.copy(color = tint), maxLines = 1)
+        dev.pepotech.pepomote.ui.components.FitText(
+            label,
+            style = MaterialTheme.typography.bodyMedium.copy(color = tint),
+            maxSize = MaterialTheme.typography.bodyMedium.fontSize,
+            minSize = 10.sp
+        )
     }
 }
 

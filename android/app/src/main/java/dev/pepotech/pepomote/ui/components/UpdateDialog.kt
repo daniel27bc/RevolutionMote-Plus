@@ -121,7 +121,13 @@ private fun UpdateStatus(state: UpdateUiState) {
 fun UpdateSettingsCard() {
     val context = LocalContext.current
     val state by UpdateNotice.state.collectAsState()
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = PepoColors.Card)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, PepoColors.CardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.update_status_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(when (state.check) {

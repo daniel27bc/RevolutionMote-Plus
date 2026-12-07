@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,14 +100,14 @@ private fun LayoutOption(
             .padding(vertical = if (compact) 5.dp else 7.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
+        FitText(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) Color.White else PepoColors.TextDim
             ),
-            maxLines = 1
+            maxSize = if (compact) 11.sp else 12.sp,
+            minSize = 8.sp
         )
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -18,6 +19,26 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun FitText(
     text: String,
+    style: TextStyle,
+    maxSize: TextUnit,
+    modifier: Modifier = Modifier,
+    minSize: TextUnit = 8.sp,
+    textAlign: TextAlign = TextAlign.Center
+) {
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = style.copy(textAlign = textAlign),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = minSize, maxFontSize = maxSize, stepSize = 0.5.sp)
+    )
+}
+
+/** Variante de [FitText] para textos con tramos de distinto color o estilo. */
+@Composable
+fun FitText(
+    text: AnnotatedString,
     style: TextStyle,
     maxSize: TextUnit,
     modifier: Modifier = Modifier,

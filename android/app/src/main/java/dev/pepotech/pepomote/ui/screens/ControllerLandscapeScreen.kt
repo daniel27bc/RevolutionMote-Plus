@@ -108,8 +108,13 @@ fun ControllerLandscapeScreen(link: UiLink, showChips: Boolean, onDisconnect: ()
         ) {
             // Modo puntero con «ratón con el dedo»: los huecos sin botones son un trackpad
             PointerPadUnderlay(link)
-            // En una tablet todo crece a la vez (UiScale; en cualquier móvil, 1)
-            val s = UiScale.landscape(maxWidth.value, maxHeight.value)
+            // En una tablet todo crece a la vez (UiScale); en un móvil apaisado
+            // estrecho (< 660 dp útiles) encoge para que cruceta, centro y 1/2 no se solapen
+            val s = if (maxWidth.value < 660f || maxHeight.value < 280f) {
+                minOf(maxWidth.value / 660f, maxHeight.value / 280f).coerceIn(0.68f, 1f)
+            } else {
+                UiScale.landscape(maxWidth.value, maxHeight.value)
+            }
 
             // Cruceta izquierda
             Box(
@@ -193,9 +198,11 @@ fun ControllerLandscapeScreen(link: UiLink, showChips: Boolean, onDisconnect: ()
             } else Text(
                 stringResource(R.string.rotate_hint),
                 style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp)
+                    .padding(bottom = 8.dp, start = 128.dp, end = 128.dp)
             )
 
             // En Dolphin la precisión no hace nada: la píldora es «Acercar»

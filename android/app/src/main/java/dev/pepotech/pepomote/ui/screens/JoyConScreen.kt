@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.pepotech.pepomote.R
@@ -66,6 +67,39 @@ import dev.pepotech.pepomote.ui.theme.PepoColors
 
 private val JoyConRightAccent = Color(0xFFFF3C28)
 private val JoyConLeftAccent = Color(0xFF0AB9E6)
+
+/**
+ * Medidas (dp) del Joy-Con único vertical. En móviles altos o tablets usa el
+ * tamaño completo ([grow]); en pantallas bajas (< ~710 dp útiles) encoge de
+ * forma proporcional para que el gatillo inferior ZL/ZR nunca se corte ni los
+ * botones se solapen. Sin Compose: se prueba en la JVM.
+ */
+class JoyConMetrics(w: Float, h: Float, grow: Float) {
+    /** Altura reservada para márgenes, cabecera y selector SwitchLayoutBar. */
+    val fixedChrome = 138f
+    val innerW = (minOf(w, 460f * grow) - 56f).coerceAtLeast(200f)
+    val availH = (h - fixedChrome).coerceAtLeast(240f)
+    private val nominalBody = 574f
+    /** Escala efectiva: nunca supera [grow] y baja en móviles compactos. */
+    val scale = (availH / nominalBody).coerceIn(0.62f, grow)
+
+    val topGap = 10f * scale
+    val smallGap = 8f * scale
+    val shoulderH = (42f * scale).coerceAtLeast(32f)
+    val sideShoulderW = minOf(64f * grow, (innerW - 16f) * 0.24f).coerceAtLeast(48f)
+    val centerShoulderW = minOf(128f * grow, (innerW - 16f - sideShoulderW * 2f)).coerceAtLeast(64f)
+    val auxBtnSize = (42f * scale).coerceAtLeast(34f)
+    val auxPillH = (36f * scale).coerceAtLeast(30f)
+    val auxPillW = (56f * scale).coerceAtLeast(46f)
+    val bottomPillW = (86f * scale).coerceAtLeast(72f)
+    val btnSize = minOf(58f * scale, (innerW / 2.95f)).coerceAtLeast(38f)
+    val stickSize = minOf(innerW * 0.56f, 164f * scale).coerceAtLeast(104f)
+    val triggerH = (72f * scale).coerceAtLeast(46f)
+
+    /** Suma vertical de los controles del cuerpo (sin los huecos flexibles). */
+    val bodyMinHeight: Float =
+        topGap + shoulderH + auxBtnSize + smallGap * 2f + stickSize + btnSize * 3.02f + auxPillH + triggerH
+}
 
 /**
  * Un único Joy-Con en vertical para emuladores de Switch y Switch 2 (Lichii,
@@ -139,10 +173,7 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                 .slideCanvas()
         ) {
             val grow = UiScale.remote(maxWidth.value, maxHeight.value)
-            val compact = maxHeight < 640.dp
-            val btnSize = if (compact) 52.dp else 62.dp * grow
-            val stickSize = if (compact) 144.dp else minOf(maxWidth * 0.46f, 176.dp * grow)
-            val triggerHeight = if (compact) 60.dp else 76.dp * grow
+            val m = JoyConMetrics(maxWidth.value, maxHeight.value, grow)
             val shellShape = if (isLeft) {
                 RoundedCornerShape(topStart = 36.dp, bottomStart = 36.dp, topEnd = 12.dp, bottomEnd = 12.dp)
             } else {
@@ -169,7 +200,7 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                     onDisconnect = onDisconnect
                 )
 
-                Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+                Spacer(Modifier.height(m.topGap.dp))
 
                 // Hombro superior (R o L) + SL/SR laterales (en un Joy-Con único
                 // reutilizan los bits del lado contrario que el receptor mapea a SL/SR)
@@ -181,24 +212,24 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                     ShoulderButton(
                         label = "SL",
                         bit = if (isLeft) ButtonState.R else ButtonState.L,
-                        width = 64.dp * grow,
-                        height = 40.dp * grow,
+                        width = m.sideShoulderW.dp,
+                        height = m.shoulderH.dp,
                         textSize = 14
                     )
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         ShoulderButton(
                             label = if (isLeft) "L" else "R",
                             bit = if (isLeft) ButtonState.L else ButtonState.R,
-                            width = 128.dp * grow,
-                            height = 42.dp * grow,
+                            width = m.centerShoulderW.dp,
+                            height = m.shoulderH.dp,
                             textSize = 16
                         )
                     }
                     ShoulderButton(
                         label = "SR",
                         bit = if (isLeft) ButtonState.ZR else ButtonState.ZL,
-                        width = 64.dp * grow,
-                        height = 40.dp * grow,
+                        width = m.sideShoulderW.dp,
+                        height = m.shoulderH.dp,
                         textSize = 14
                     )
                 }
@@ -215,30 +246,30 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                         ShoulderButton(
                             label = "L3",
                             bit = ButtonState.STICK_L,
-                            width = 56.dp * grow,
-                            height = 36.dp * grow,
+                            width = m.auxPillW.dp,
+                            height = m.auxPillH.dp,
                             textSize = 13
                         )
                         RoundButton(
                             label = "−",
-                            sizeDp = 42.dp * grow,
+                            sizeDp = m.auxBtnSize.dp,
                             bit = ButtonState.MINUS,
                             background = PepoColors.Card,
                             pressedColor = accent
                         )
                     }
-                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
-                    AnalogStick(stickSize) { x, y -> ButtonState.setStick(x, y) }
+                    Spacer(Modifier.height(m.smallGap.dp))
+                    AnalogStick(m.stickSize.dp) { x, y -> ButtonState.setStick(x, y) }
                     Spacer(Modifier.weight(1f))
                     JoyConDiamond(
                         topLabel = "▲", topBit = ButtonState.DPAD_UP,
                         bottomLabel = "▼", bottomBit = ButtonState.DPAD_DOWN,
                         leftLabel = "◀", leftBit = ButtonState.DPAD_LEFT,
                         rightLabel = "▶", rightBit = ButtonState.DPAD_RIGHT,
-                        btnSize = btnSize,
+                        btnSize = m.btnSize.dp,
                         accent = accent
                     )
-                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                    Spacer(Modifier.height(m.smallGap.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
@@ -246,8 +277,8 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                         ShoulderButton(
                             label = stringResource(R.string.joycon_capture_short),
                             bit = ButtonState.SCREEN,
-                            width = 88.dp * grow,
-                            height = 36.dp * grow,
+                            width = m.bottomPillW.dp,
+                            height = m.auxPillH.dp,
                             textSize = 13
                         )
                     }
@@ -260,7 +291,7 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                     ) {
                         RoundButton(
                             label = "+",
-                            sizeDp = 42.dp * grow,
+                            sizeDp = m.auxBtnSize.dp,
                             bit = ButtonState.PLUS,
                             background = PepoColors.Card,
                             pressedColor = accent
@@ -268,23 +299,23 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                         ShoulderButton(
                             label = "R3",
                             bit = ButtonState.STICK_R,
-                            width = 56.dp * grow,
-                            height = 36.dp * grow,
+                            width = m.auxPillW.dp,
+                            height = m.auxPillH.dp,
                             textSize = 13
                         )
                     }
-                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                    Spacer(Modifier.height(m.smallGap.dp))
                     JoyConDiamond(
                         topLabel = "X", topBit = ButtonState.X,
                         bottomLabel = "B", bottomBit = ButtonState.B,
                         leftLabel = "Y", leftBit = ButtonState.Y,
                         rightLabel = "A", rightBit = ButtonState.A,
-                        btnSize = btnSize,
+                        btnSize = m.btnSize.dp,
                         accent = accent
                     )
                     Spacer(Modifier.weight(1f))
-                    AnalogStick(stickSize) { x, y -> ButtonState.setStick2(x, y) }
-                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                    AnalogStick(m.stickSize.dp) { x, y -> ButtonState.setStick2(x, y) }
+                    Spacer(Modifier.height(m.smallGap.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Start
@@ -292,8 +323,8 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                         ShoulderButton(
                             label = "HOME",
                             bit = ButtonState.HOME,
-                            width = 84.dp * grow,
-                            height = 36.dp * grow,
+                            width = m.bottomPillW.dp,
+                            height = m.auxPillH.dp,
                             textSize = 13
                         )
                     }
@@ -306,7 +337,7 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                 TriggerZone(
                     bit = if (isLeft) ButtonState.ZL else ButtonState.ZR,
                     label = if (isLeft) "ZL" else "ZR",
-                    height = triggerHeight,
+                    height = m.triggerH.dp,
                     background = accent.copy(alpha = 0.22f),
                     pressedColor = accent,
                     textColor = PepoColors.Text
@@ -367,7 +398,12 @@ private fun JoyConHeader(
             Column(Modifier.weight(1f)) {
                 when (link) {
                     is UiLink.Connected -> {
-                        Text(link.pcName, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            link.pcName,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         val sideName = stringResource(if (isLeft) R.string.joycon_left else R.string.joycon_right)
                         val line = stringResource(R.string.joycon_line, link.player, sideName)
                         Text(
@@ -375,13 +411,25 @@ private fun JoyConHeader(
                                 append(line)
                                 link.rttMs?.let { append(" · ${"%.0f".format(it)} ms") }
                             },
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    is UiLink.Connecting -> Text(stringResource(R.string.status_connecting), style = MaterialTheme.typography.titleMedium)
+                    is UiLink.Connecting -> Text(
+                        stringResource(R.string.status_connecting),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     is UiLink.Reconnecting -> ReconnectingLabel(link)
                     else -> {
-                        Text(stringResource(R.string.status_disconnected), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.status_disconnected),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (PairStore.load(context) != null) {
                             TextButton(onClick = { LinkForegroundService.start(context) }) {
                                 Text(stringResource(R.string.reconnect), color = PepoColors.Blue)

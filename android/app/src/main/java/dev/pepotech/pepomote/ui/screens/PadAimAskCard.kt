@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +52,7 @@ internal fun PadAimAskCard(modifier: Modifier = Modifier, onPick: (Boolean) -> U
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChipFlow {
             ModeChip(stringResource(R.string.pad_aim_no), selected = false) { onPick(false) }
             ModeChip(stringResource(R.string.pad_aim_yes), selected = true) { onPick(true) }
         }

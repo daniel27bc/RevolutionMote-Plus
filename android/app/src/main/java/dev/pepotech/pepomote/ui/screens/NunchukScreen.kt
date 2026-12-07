@@ -147,21 +147,38 @@ private fun Header(link: UiLink, onDisconnect: () -> Unit) {
         Column(Modifier.weight(1f)) {
             when (link) {
                 is UiLink.Connected -> {
-                    Text(link.pcName, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        link.pcName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                     val line = stringResource(R.string.nunchuk_line, link.player, modeLabel(link.mode))
                     Text(
                         buildString {
                             append(line)
                             link.rttMs?.let { append(" · ${"%.0f".format(it)} ms") }
                         },
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
 
-                is UiLink.Connecting -> Text(stringResource(R.string.status_connecting), style = MaterialTheme.typography.titleMedium)
+                is UiLink.Connecting -> Text(
+                    stringResource(R.string.status_connecting),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
                 is UiLink.Reconnecting -> ReconnectingLabel(link)
                 else -> {
-                    Text(stringResource(R.string.status_disconnected), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.status_disconnected),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                     val ctx = LocalContext.current
                     if (PairStore.load(ctx) != null) {
                         TextButton(onClick = {

@@ -683,13 +683,17 @@ private fun MediaRow(expanded: Boolean, onToggle: () -> Unit, buttonSize: Dp = 4
             )
         }
         if (expanded) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                RoundButton("⏮", buttonSize, ButtonState.MEDIA_PREV, textSize = textSize)
-                RoundButton("🔉", buttonSize, ButtonState.MEDIA_VOL_DOWN, textSize = textSize)
-                RoundButton("⏯", buttonSize, ButtonState.MEDIA_PLAY_PAUSE, textSize = textSize)
-                RoundButton("🔇", buttonSize, ButtonState.MEDIA_MUTE, textSize = textSize)
-                RoundButton("🔊", buttonSize, ButtonState.MEDIA_VOL_UP, textSize = textSize)
-                RoundButton("⏭", buttonSize, ButtonState.MEDIA_NEXT, textSize = textSize)
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val gap = if (maxWidth < 340.dp) 6.dp else 10.dp
+                val fitSize = minOf(buttonSize, ((maxWidth - gap * 5) / 6f).coerceAtLeast(32.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    RoundButton("⏮", fitSize, ButtonState.MEDIA_PREV, textSize = textSize)
+                    RoundButton("🔉", fitSize, ButtonState.MEDIA_VOL_DOWN, textSize = textSize)
+                    RoundButton("⏯", fitSize, ButtonState.MEDIA_PLAY_PAUSE, textSize = textSize)
+                    RoundButton("🔇", fitSize, ButtonState.MEDIA_MUTE, textSize = textSize)
+                    RoundButton("🔊", fitSize, ButtonState.MEDIA_VOL_UP, textSize = textSize)
+                    RoundButton("⏭", fitSize, ButtonState.MEDIA_NEXT, textSize = textSize)
+                }
             }
         }
     }

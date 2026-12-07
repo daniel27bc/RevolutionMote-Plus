@@ -77,8 +77,8 @@ fun RetroArchHotkeys(link: UiLink.Connected, compact: Boolean = false, modifier:
             Text(
                 stringResource(R.string.hotkeys_hint),
                 style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.TextDim, fontSize = 11.sp),
-                modifier = Modifier.padding(top = 4.dp),
-                maxLines = 1
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }

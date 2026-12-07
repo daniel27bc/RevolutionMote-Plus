@@ -157,6 +157,7 @@ fun PairScreen(
             .fillMaxSize()
             .background(PepoColors.Background)
             .statusBarsPadding()
+            .navigationBarsPadding()
             .displayCutoutPadding()
             .padding(horizontal = 20.dp)
     ) {
@@ -342,14 +343,22 @@ private fun SavedPcCard(
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.pcName, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    p.pcName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
                 Text(
                     if (online) stringResource(R.string.pc_online, "${p.host}:${p.port}") else "${p.host}:${p.port}",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
             if (current) {
-                Text(stringResource(R.string.current), style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Blue))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.current), style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Blue), maxLines = 1)
             }
         }
     }

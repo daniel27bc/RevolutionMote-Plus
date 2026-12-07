@@ -7,7 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,7 +74,15 @@ fun BtPadScreen(onExit: () -> Unit) {
                     }) { Text(stringResource(R.string.kbm_bt_visible), color = PepoColors.Blue) }
                     for (d in BtHid.bonded().take(4)) {
                         val name = BtHid.nameOf(d)
-                        TextButton(onClick = { BtHid.connect(d) }) { Text(name, color = PepoColors.Text, maxLines = 1) }
+                        TextButton(onClick = { BtHid.connect(d) }) {
+                            Text(
+                                name,
+                                color = PepoColors.Text,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 160.dp)
+                            )
+                        }
                     }
                 }
                 // Emparejados antes de abrir esto, el otro equipo no sabe que

@@ -203,17 +203,31 @@ private fun DiagCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun Line(label: String, value: String, ok: Boolean? = null) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
         if (ok != null) {
             Box(
                 Modifier
-                    .padding(top = 6.dp, end = 6.dp)
                     .size(8.dp)
                     .background(if (ok) PepoColors.Ok else PepoColors.Warn, CircleShape)
             )
         }
-        Text(value, style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Text, fontFamily = FontFamily.Monospace))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Text, fontFamily = FontFamily.Monospace),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
     }
 }
 

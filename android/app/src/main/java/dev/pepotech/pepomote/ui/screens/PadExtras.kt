@@ -618,7 +618,8 @@ internal fun SwitchRow(title: String, checked: Boolean, sub: String? = null, onC
         Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -998,12 +999,15 @@ internal fun IconPadButton(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Ico(icon, if (on) PepoColors.OnAccent else PepoColors.Text, (size.value * (if (showLabel) 0.36f else 0.5f)).coerceIn(14f, 40f).dp)
-            if (showLabel) Text(
+            if (showLabel) dev.pepotech.pepomote.ui.components.FitText(
                 label,
-                color = if (on) PepoColors.OnAccent else PepoColors.TextDim,
-                fontSize = (size.value * 0.13f).coerceIn(8f, 13f).sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = if (on) PepoColors.OnAccent else PepoColors.TextDim,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxSize = (size.value * 0.13f).coerceIn(8f, 13f).sp,
+                minSize = 7.sp,
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
         }
     }

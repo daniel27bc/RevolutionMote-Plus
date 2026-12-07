@@ -104,9 +104,19 @@ fun ChannelCard(
                     Canvas(modifier = Modifier.size(40.dp)) { drawGlyph(glyph, accent, ink, card) }
                 }
                 Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                 }
             }
         } else {
@@ -136,7 +146,13 @@ fun ChannelCard(
                         drawGlyph(glyph, accent, ink, card)
                     }
                 }
-                Text(title, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = if (land) 1 else 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,

@@ -1437,7 +1437,8 @@ private fun GamePadHeaderCard(
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             // Barato: el cliente lo publica una vez por segundo
             val fps = screen?.fps?.collectAsState()?.value ?: 0

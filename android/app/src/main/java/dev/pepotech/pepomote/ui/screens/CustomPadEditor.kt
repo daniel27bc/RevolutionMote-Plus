@@ -1093,7 +1093,13 @@ private fun ProfileRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = PepoColors.Blue))
-        Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(
+            name,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
         actions()
     }
 }
@@ -1103,7 +1109,7 @@ private fun ProfileRow(
 internal fun IconLabel(@DrawableRes icon: Int, text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Ico(icon, color, 18.dp, Modifier.padding(end = 6.dp))
-        Text(text, color = color, maxLines = 1)
+        Text(text, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -1160,7 +1166,18 @@ private fun MenuRow(
     ) {
         Ico(icon, PepoColors.Blue, 24.dp, Modifier.padding(end = 14.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (value != null) Text(value, style = MaterialTheme.typography.titleMedium, color = valueColor, fontWeight = FontWeight.SemiBold)
+        if (value != null) {
+            Spacer(Modifier.width(10.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium,
+                color = valueColor,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 150.dp)
+            )
+        }
     }
 }
 
