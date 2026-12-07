@@ -39,4 +39,15 @@ class KbmTest {
         val back = PadProfileJson.listFromString(PadProfileJson.listToString(listOf(p2.add(k2))))
         assertEquals(setOf(k1.key, k2.key), back[0].elements.map { it.key }.toSet())
     }
+
+    @Test fun elModoDeEntradaDelTecladoSeRecuerdaYNormaliza() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        assertEquals(KbmInputMode.ON_SEND, AppPrefs.kbmInputMode(context))
+
+        AppPrefs.setKbmInputMode(context, KbmInputMode.DIRECT)
+        assertEquals(KbmInputMode.DIRECT, AppPrefs.kbmInputMode(context))
+
+        AppPrefs.setKbmInputMode(context, "valor_invalido")
+        assertEquals(KbmInputMode.ON_SEND, AppPrefs.kbmInputMode(context))
+    }
 }

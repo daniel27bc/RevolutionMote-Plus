@@ -375,6 +375,15 @@ object AppPrefs {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("kbmTransport", value).apply()
     }
 
+    /** Teclado y ratón: modo de entrada del teclado ([KbmInputMode.ON_SEND] o [KbmInputMode.DIRECT]). */
+    fun kbmInputMode(context: Context): String =
+        KbmInputMode.normalize(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("kbmInputMode", null))
+
+    fun setKbmInputMode(context: Context, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("kbmInputMode", KbmInputMode.normalize(value)).apply()
+    }
+
     /** Modo ratón del diseño original (los perfiles llevan el suyo). */
     fun globalMouse(context: Context): MouseConfig =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("globalMouse", null)
