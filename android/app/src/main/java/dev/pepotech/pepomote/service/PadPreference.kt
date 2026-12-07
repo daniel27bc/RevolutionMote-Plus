@@ -22,12 +22,24 @@ object PadPreference {
     }
 
     /**
-     * Switch acepta Pro y Joy-Con único vertical (derecho o izquierdo);
+     * Switch acepta Pro, 2 Joy-Con y Joy-Con único vertical (derecho o izquierdo);
      * RetroArch solo sus tres mandos (cualquier otro pasa a RetroPad).
      */
     fun effective(mode: String, pad: String): String = when (mode) {
         "switch" -> normalize(mode, pad)
         "retroarch" -> normalize(mode, pad)
         else -> pad
+    }
+
+    /**
+     * Resuelve el pad efectivo de Switch combinando el eco del receptor con la
+     * elección local del móvil: si un receptor antiguo (o el servidor Android sin
+     * soporte de Joy-Con) devuelve `pro` al no reconocer `joycons`/`joycon_l`/`joycon_r`,
+     * se conserva el layout que eligió el usuario en el móvil.
+     */
+    fun resolveSwitchPad(received: String, preferred: String): String {
+        val rec = normalize(LinkState.MODE_SWITCH, received)
+        if (rec != LinkState.PAD_PRO) return rec
+        return normalize(LinkState.MODE_SWITCH, preferred)
     }
 }

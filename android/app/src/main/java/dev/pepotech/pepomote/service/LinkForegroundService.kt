@@ -361,9 +361,15 @@ class LinkForegroundService : Service() {
                     }
                     LinkState.sendPad = { p ->
                         ButtonState.reset()
-                        (LinkState.flow.value as? UiLink.Connected)?.mode?.let {
-                            val pad = PadPreference.normalize(it, p)
-                            AppPrefs.setPad(this@LinkForegroundService, it, pad)
+                        (LinkState.flow.value as? UiLink.Connected)?.mode?.let { mode ->
+                            val pad = PadPreference.normalize(mode, p)
+                            AppPrefs.setPad(this@LinkForegroundService, mode, pad)
+                            if (mode == LinkState.MODE_SWITCH) {
+                                if (pad == LinkState.PAD_JOYCON_L || pad == LinkState.PAD_JOYCON_R) {
+                                    LinkState.setPadMouse(false)
+                                }
+                                LinkState.updateConnected { it.copy(pad = pad) }
+                            }
                             control?.sendPad(pad)
                         }
                     }
@@ -388,6 +394,9 @@ class LinkForegroundService : Service() {
                     // avisar al receptor cuando cambie la efectiva
                     LinkState.loadRetroLayouts(this@LinkForegroundService)
                     LinkState.sendLayout = { syncRetroLayout() }
+                    val initialPad = if (!nunchuk && ok.mode == LinkState.MODE_SWITCH && ok.supportsSwitch) {
+                        PadPreference.resolveSwitchPad(ok.pad, AppPrefs.pad(this@LinkForegroundService, LinkState.MODE_SWITCH))
+                    } else ok.pad
                     LinkState.publish(
                         UiLink.Connected(
                             pcName, ok.mode, null, 0f, ok.slot,
@@ -395,7 +404,7 @@ class LinkForegroundService : Service() {
                             // Receptor sin "player" en el ok: el jugador es el slot
                             player = if (ok.player > 0) ok.player else ok.slot + 1,
                             supportsCemu = ok.supportsCemu,
-                            pad = ok.pad,
+                            pad = initialPad,
                             ownNunchuk = ok.nunchuk == "own",
                             screenOnly = ok.screenOnly,
                             supportsSwitch = ok.supportsSwitch,
@@ -484,7 +493,15 @@ class LinkForegroundService : Service() {
                     if (before?.platform == "android") lastMode = mode
                     if (before?.mode != mode) ButtonState.reset()
                     LinkState.updateConnected {
-                        it.copy(mode = mode, pad = PadPreference.effective(mode, it.pad))
+                        val nextPad = if (mode == LinkState.MODE_SWITCH && it.supportsSwitch && role == LinkState.ROLE_WIIMOTE) {
+                            PadPreference.resolveSwitchPad(
+                                PadPreference.effective(mode, it.pad),
+                                AppPrefs.pad(this@LinkForegroundService, mode)
+                            )
+                        } else {
+                            PadPreference.effective(mode, it.pad)
+                        }
+                        it.copy(mode = mode, pad = nextPad)
                     }
                     LinkState.resolveIntent(this@LinkForegroundService, mode, byPc)
                     // En modo puntero no hay juego que vibre
@@ -502,8 +519,20 @@ class LinkForegroundService : Service() {
                 override fun onPadChanged(pad: String, player: Int?) {
                     if (gen != generation) return
                     val before = LinkState.flow.value as? UiLink.Connected
-                    if (before?.pad != pad || player != null && before.player != player) ButtonState.reset()
-                    LinkState.updateConnected { it.copy(pad = PadPreference.effective(it.mode, pad), player = player ?: it.player) }
+                    val resolved = if (before?.mode == LinkState.MODE_SWITCH && role == LinkState.ROLE_WIIMOTE) {
+                        PadPreference.resolveSwitchPad(pad, AppPrefs.pad(this@LinkForegroundService, LinkState.MODE_SWITCH))
+                    } else {
+                        PadPreference.effective(before?.mode ?: LinkState.MODE_POINTER, pad)
+                    }
+                    if (before?.pad != resolved || player != null && before.player != player) ButtonState.reset()
+                    LinkState.updateConnected {
+                        val nextPad = if (it.mode == LinkState.MODE_SWITCH && role == LinkState.ROLE_WIIMOTE) {
+                            PadPreference.resolveSwitchPad(pad, AppPrefs.pad(this@LinkForegroundService, LinkState.MODE_SWITCH))
+                        } else {
+                            PadPreference.effective(it.mode, pad)
+                        }
+                        it.copy(pad = nextPad, player = player ?: it.player)
+                    }
                     syncRetroLayout()
                 }
 

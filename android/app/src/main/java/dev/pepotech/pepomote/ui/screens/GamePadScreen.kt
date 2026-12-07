@@ -1481,9 +1481,14 @@ private fun GamePadHeaderCard(
                 onSelect = { next ->
                     if (next == LinkState.PAD_JOYCON_L || next == LinkState.PAD_JOYCON_R) {
                         AppPrefs.setJoyConSide(ctx, next)
+                        LinkState.setPadMouse(false)
                     }
                     AppPrefs.setPad(ctx, LinkState.MODE_SWITCH, next)
-                    LinkState.sendPad?.invoke(next)
+                    if (link.mode == LinkState.MODE_SWITCH) {
+                        LinkState.sendPad?.invoke(next)
+                    } else if (next == LinkState.PAD_JOYCON_L || next == LinkState.PAD_JOYCON_R) {
+                        LinkState.requestJoyCon(next)
+                    }
                 }
             )
         }

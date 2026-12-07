@@ -155,6 +155,8 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
         var inputHz = 0.0
         var retroPad = RetroPadKind.RetroPad
         var retroLayout: String? = null
+        /** Switch / Switch 2: layout pedido por el móvil (`pro`, `joycons`, `joycon_l`, `joycon_r`). */
+        var switchPad = "pro"
         /** RetroArch: ya se soltó todo tras el último paquete (entrada caducada). */
         var retroReleased = true
     }
@@ -386,7 +388,12 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
                 else changeModeLocked(run, requested, byReceiver = false)
             }
             "pad" -> {
-                if (mode == ReceiverMode.RetroArch) {
+                if (mode == ReceiverMode.Eden) {
+                    val requestedPad = message.optString("pad")
+                    if (requestedPad in setOf("pro", "joycons", "joycon_l", "joycon_r")) {
+                        peer.switchPad = requestedPad
+                    }
+                } else if (mode == ReceiverMode.RetroArch) {
                     // RetroPad o Mando Wii de lado, y la plantilla de consola que enseña (solo para el panel);
                     // la pistola necesita un ratón que mover: en este Android no la hay
                     val kind = RetroPadKind.parse(message.optString("pad"))
@@ -460,6 +467,7 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
         peer.session = session
         peer.name = message.optString("name", "Controller").filter { !it.isISOControl() }.take(80).ifBlank { "Controller" }
         peer.ownNunchuk = message.optString("nunchuk", "none") == "own"
+        message.optString("pad").takeIf { it in setOf("pro", "joycons", "joycon_l", "joycon_r") }?.let { peer.switchPad = it }
         RetroPadKind.parse(message.optString("pad"))?.takeIf { it != RetroPadKind.Gun }?.let { peer.retroPad = it }
         peer.retroLayout = layoutId(message)
         peer.lastTraffic = now
@@ -481,7 +489,7 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
         .put("text_input", false).put("pair_token", config.token)
 
     private fun effectivePad(peer: Peer) = when (mode) {
-        ReceiverMode.Eden -> "pro"
+        ReceiverMode.Eden -> peer.switchPad
         ReceiverMode.RetroArch -> peer.retroPad.wire
         ReceiverMode.Dolphin -> "wiimote"
     }

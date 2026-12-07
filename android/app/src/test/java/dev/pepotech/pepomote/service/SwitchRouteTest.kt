@@ -76,4 +76,12 @@ class SwitchRouteTest {
         assertEquals("joycon_l", PadPreference.normalize("switch", "joycon_l"))
         assertNull(PadPreference.key("pointer"))
     }
+
+    @Test fun resolveSwitchPadConservaJoyConAnteReceptorAntiguo() {
+        assertEquals("joycon_l", PadPreference.resolveSwitchPad(received = "pro", preferred = "joycon_l"))
+        assertEquals("joycon_r", PadPreference.resolveSwitchPad(received = "pro", preferred = "joycon_r"))
+        assertEquals("joycons", PadPreference.resolveSwitchPad(received = "pro", preferred = "joycons"))
+        assertEquals("pro", PadPreference.resolveSwitchPad(received = "pro", preferred = "pro"))
+        assertEquals("joycon_r", PadPreference.resolveSwitchPad(received = "joycon_r", preferred = "joycon_l"))
+    }
 }
