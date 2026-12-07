@@ -194,19 +194,28 @@ def main():
         q = Phone("Switch test two", token=p.ok.get("token"))
         phones.append(q)
         eventually(lambda: value("player_1_type") == "0", "Second Pro configured")
-        for old in ["joycons", "joycon_side", "joycon_r"]:
+        for old in ["joycons", "joycon_side"]:
             for phone, player in [(p, 1), (q, 2)]:
                 echo = phone.pad(old, "pro")
                 check(echo.get("pad") == "pro" and echo.get("player") == player
                       and echo.get("half") is None and echo.get("side") is None,
                       f"Legacy {old} becomes independent Pro player {player}")
         check(q.pad("wiimote", "pro")["pad"] == "pro", "Cemu pad rejected in Switch")
-        check(value("player_0_type") == "0" and value("player_1_type") == "0", "Only Pro types configured")
+        check(value("player_0_type") == "0" and value("player_1_type") == "0", "Pro types configured")
         for player, slot in [(0, 4), (1, 5)]:
             for key in ["lstick", "rstick", "motionleft", "motionright"]:
                 check(f"pad:{slot}," in value(f"player_{player}_{key}"), f"Player {player+1} owns {key}")
+        # Single vertical Joy-Con per phone: J1 Right Joy-Con (3), J2 Left Joy-Con (2).
+        check(p.pad("joycon_r")["pad"] == "joycon_r", "J1 Right Joy-Con accepted")
+        check(q.pad("joycon_l")["pad"] == "joycon_l", "J2 Left Joy-Con accepted")
+        eventually(lambda: value("player_0_type") == "3" and value("player_1_type") == "2",
+                   "Two phones configured as Right and Left Joy-Con")
+        check(value("player_0_lstick") == "[empty]" and "pad:4," in value("player_0_rstick"), "J1 Right Joy-Con stick")
+        check(value("player_1_rstick") == "[empty]" and "pad:5," in value("player_1_lstick"), "J2 Left Joy-Con stick")
+        check(p.pad("pro")["pad"] == "pro" and q.pad("pro")["pad"] == "pro", "Back to Pro")
+        eventually(lambda: value("player_0_type") == "0" and value("player_1_type") == "0", "Restored Pro types")
         # Stored choices from a previous build also migrate during hello.
-        legacy = Phone("Legacy stored choice", token=p.ok.get("token"), pad="joycon_r")
+        legacy = Phone("Legacy stored choice", token=p.ok.get("token"), pad="joycon_side")
         phones.append(legacy)
         check(legacy.ok.get("pad") == "pro" and legacy.ok.get("player") == 3
               and legacy.ok.get("half") is None and legacy.ok.get("side") is None, "Legacy hello is a third Pro")
