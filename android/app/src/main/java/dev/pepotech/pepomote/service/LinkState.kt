@@ -104,6 +104,7 @@ object LinkState {
 
     const val PAD_GAMEPAD = "gamepad"
     const val PAD_PRO = "pro"
+    const val PAD_JOYCONS = "joycons"
     const val PAD_JOYCON_R = "joycon_r"
     const val PAD_JOYCON_L = "joycon_l"
     const val PAD_WIIMOTE = "wiimote"

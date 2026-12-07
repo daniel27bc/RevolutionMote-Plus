@@ -92,9 +92,11 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
     val isLeft = localSide == LinkState.PAD_JOYCON_L
     val accent = if (isLeft) JoyConLeftAccent else JoyConRightAccent
 
-    val selectSide: (String) -> Unit = { next ->
-        localSide = next
-        AppPrefs.setJoyConSide(context, next)
+    val selectLayout: (String) -> Unit = { next ->
+        if (next == LinkState.PAD_JOYCON_L || next == LinkState.PAD_JOYCON_R) {
+            localSide = next
+            AppPrefs.setJoyConSide(context, next)
+        }
         AppPrefs.setPad(context, LinkState.MODE_SWITCH, next)
         ButtonState.setStick(0, 0)
         ButtonState.setStick2(0, 0)
@@ -141,6 +143,11 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
             val btnSize = if (compact) 52.dp else 62.dp * grow
             val stickSize = if (compact) 144.dp else minOf(maxWidth * 0.46f, 176.dp * grow)
             val triggerHeight = if (compact) 60.dp else 76.dp * grow
+            val shellShape = if (isLeft) {
+                RoundedCornerShape(topStart = 36.dp, bottomStart = 36.dp, topEnd = 12.dp, bottomEnd = 12.dp)
+            } else {
+                RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp, topEnd = 36.dp, bottomEnd = 36.dp)
+            }
 
             Column(
                 modifier = Modifier
@@ -148,15 +155,17 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                     .fillMaxHeight()
                     .widthIn(max = 460.dp * grow)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .background(accent.copy(alpha = 0.06f), shellShape)
+                    .border(2.dp, accent.copy(alpha = 0.55f), shellShape)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 JoyConHeader(
                     link = link,
                     isLeft = isLeft,
-                    accent = accent,
-                    onSelectSide = selectSide,
+                    onSelectLayout = selectLayout,
                     onDisconnect = onDisconnect
                 )
 
@@ -346,8 +355,7 @@ private fun JoyConDiamond(
 private fun JoyConHeader(
     link: UiLink,
     isLeft: Boolean,
-    accent: Color,
-    onSelectSide: (String) -> Unit,
+    onSelectLayout: (String) -> Unit,
     onDisconnect: () -> Unit
 ) {
     val context = LocalContext.current
@@ -387,58 +395,10 @@ private fun JoyConHeader(
             }
         }
         Spacer(Modifier.height(6.dp))
-        // Selector rápido de Joy-Con izquierdo / derecho (cada móvil elige el suyo)
-        val pill = RoundedCornerShape(50)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PepoColors.Card, pill)
-                .border(1.5.dp, PepoColors.CardBorder, pill)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            SidePill(
-                label = stringResource(R.string.joycon_left),
-                selected = isLeft,
-                accent = JoyConLeftAccent,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectSide(LinkState.PAD_JOYCON_L) }
-            )
-            SidePill(
-                label = stringResource(R.string.joycon_right),
-                selected = !isLeft,
-                accent = JoyConRightAccent,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectSide(LinkState.PAD_JOYCON_R) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun SidePill(
-    label: String,
-    selected: Boolean,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) accent else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 7.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) Color.White else PepoColors.TextDim
-            ),
-            maxLines = 1
+        // Selector de layout de Switch / Switch 2: Pro, 2 Joy-Con, Joy-Con I o Joy-Con D
+        dev.pepotech.pepomote.ui.components.SwitchLayoutBar(
+            current = if (isLeft) LinkState.PAD_JOYCON_L else LinkState.PAD_JOYCON_R,
+            onSelect = onSelectLayout
         )
     }
 }

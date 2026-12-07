@@ -552,6 +552,45 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                 .displayCutoutPadding()
                 .slideCanvas()
         ) {
+            // En modo 2 Joy-Con (Dual Joy-Con), cada mitad del mando muestra el
+            // acento azul/rojo característico de los dos Joy-Con en la interfaz
+            if (switchPad && connected?.pad == LinkState.PAD_JOYCONS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(
+                                dev.pepotech.pepomote.ui.components.SwitchJoyConLeftColor.copy(alpha = 0.08f),
+                                RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 10.dp, bottomEnd = 10.dp)
+                            )
+                            .border(
+                                2.dp,
+                                dev.pepotech.pepomote.ui.components.SwitchJoyConLeftColor.copy(alpha = 0.55f),
+                                RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 10.dp, bottomEnd = 10.dp)
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(
+                                dev.pepotech.pepomote.ui.components.SwitchJoyConRightColor.copy(alpha = 0.08f),
+                                RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp, topEnd = 28.dp, bottomEnd = 28.dp)
+                            )
+                            .border(
+                                2.dp,
+                                dev.pepotech.pepomote.ui.components.SwitchJoyConRightColor.copy(alpha = 0.55f),
+                                RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp, topEnd = 28.dp, bottomEnd = 28.dp)
+                            )
+                    )
+                }
+            }
             // Medidas (PadMetrics, las mismas que en iOS): en una tablet los topes
             // crecen con k y los pads llenan la columna; en cualquier móvil con
             // pantalla, lo de siempre; sin pantalla, en fila o apilado según cuál
@@ -1377,6 +1416,7 @@ private fun GamePadHeaderCard(
             val padName = when {
                 wantedMode == LinkState.MODE_RETROARCH -> RetroLayouts.byId(LinkState.wouldBeRetroLayout(link, retroChoice))?.name ?: stringResource(R.string.retropad)
                 wantedMode == LinkState.MODE_GAMEPAD -> stringResource(R.string.mode_gamepad)
+                wantedMode == LinkState.MODE_SWITCH && link.pad == LinkState.PAD_JOYCONS -> stringResource(R.string.switch_layout_dual)
                 wantedMode == LinkState.MODE_SWITCH || link.pad == LinkState.PAD_PRO -> stringResource(R.string.pro_controller)
                 else -> stringResource(R.string.gamepad)
             }
@@ -1429,6 +1469,21 @@ private fun GamePadHeaderCard(
                 supportsGamepad = link.supportsGamepad,
                 androidReceiver = link.platform == "android",
                 compact = true
+            )
+        }
+        // Switch / Switch 2: selector de layout (Pro, 2 Joy-Con, 1 Joy-Con vertical I/D)
+        if (wantedMode == LinkState.MODE_SWITCH && link.supportsSwitch) {
+            val ctx = LocalContext.current
+            dev.pepotech.pepomote.ui.components.SwitchLayoutBar(
+                current = link.pad,
+                compact = true,
+                onSelect = { next ->
+                    if (next == LinkState.PAD_JOYCON_L || next == LinkState.PAD_JOYCON_R) {
+                        AppPrefs.setJoyConSide(ctx, next)
+                    }
+                    AppPrefs.setPad(ctx, LinkState.MODE_SWITCH, next)
+                    LinkState.sendPad?.invoke(next)
+                }
             )
         }
         // RetroArch: guardar/cargar estado, ranura, rebobinar, pausa…

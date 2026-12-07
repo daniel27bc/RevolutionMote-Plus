@@ -85,6 +85,7 @@ fn describe(layout: &[SwitchPlayer]) -> String {
         .map(|p| {
             let kind = match p.kind {
                 SwitchPad::Pro => tr!("eden.kind_pro"),
+                SwitchPad::JoyCons => tr!("eden.kind_joycons"),
                 SwitchPad::JoyConL => tr!("eden.kind_joycon_l"),
                 SwitchPad::JoyConR => tr!("eden.kind_joycon_r"),
             };

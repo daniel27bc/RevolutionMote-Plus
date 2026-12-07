@@ -68,9 +68,10 @@ class SwitchRouteTest {
         assertEquals("gamepad", PadPreference.normalize("cemu", "joycons"))
         assertEquals("pro", PadPreference.normalize("switch", "wiimote"))
         assertEquals("pro", PadPreference.normalize("switch", null))
-        for (pad in listOf("joycons", "joycon_side", "gamepad", "pro")) {
+        for (pad in listOf("joycon_side", "gamepad", "pro")) {
             assertEquals("pro", PadPreference.normalize("switch", pad))
         }
+        assertEquals("joycons", PadPreference.normalize("switch", "joycons"))
         assertEquals("joycon_r", PadPreference.normalize("switch", "joycon_r"))
         assertEquals("joycon_l", PadPreference.normalize("switch", "joycon_l"))
         assertNull(PadPreference.key("pointer"))

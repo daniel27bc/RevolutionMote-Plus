@@ -72,6 +72,7 @@ pub const TABLE: &[(&str, &str, &str)] = &[
     // --- Switch
     ("eden.servers_full", "Eden ya tiene ocho servidores DSU. Libera uno en su configuración de movimiento y vuelve a intentarlo.", "Eden already has eight DSU servers. Remove one in its motion settings and try again."),
     ("eden.kind_pro","Pro Controller","Pro Controller"),
+    ("eden.kind_joycons","2 Joy-Con","Dual Joy-Con"),
     ("eden.kind_joycon_l","Joy-Con izquierdo","Left Joy-Con"),
     ("eden.kind_joycon_r","Joy-Con derecho","Right Joy-Con"),
     ("eden.player_kind","J{0} {1}","P{0} {1}"),

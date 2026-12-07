@@ -19,6 +19,7 @@ class StringsParityTest {
             for (key in listOf(
                 "channel_switch", "channel_joycon", "channel_joycon_sub",
                 "joycon_left", "joycon_right", "joycon_line", "joycon_capture_short",
+                "switch_layout_pro", "switch_layout_dual", "switch_layout_left", "switch_layout_right",
                 "mode_switch", "capture", "pro_controller", "warn_needs_switch",
                 "kb_switch_title", "kb_switch_help"
             )) {

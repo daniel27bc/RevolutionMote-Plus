@@ -194,7 +194,7 @@ def main():
         q = Phone("Switch test two", token=p.ok.get("token"))
         phones.append(q)
         eventually(lambda: value("player_1_type") == "0", "Second Pro configured")
-        for old in ["joycons", "joycon_side"]:
+        for old in ["joycon_side"]:
             for phone, player in [(p, 1), (q, 2)]:
                 echo = phone.pad(old, "pro")
                 check(echo.get("pad") == "pro" and echo.get("player") == player
@@ -205,6 +205,9 @@ def main():
         for player, slot in [(0, 4), (1, 5)]:
             for key in ["lstick", "rstick", "motionleft", "motionright"]:
                 check(f"pad:{slot}," in value(f"player_{player}_{key}"), f"Player {player+1} owns {key}")
+        # Dual Joy-Con (type=1)
+        check(p.pad("joycons")["pad"] == "joycons", "J1 Dual Joy-Con accepted")
+        eventually(lambda: value("player_0_type") == "1", "J1 Dual Joy-Con configured")
         # Single vertical Joy-Con per phone: J1 Right Joy-Con (3), J2 Left Joy-Con (2).
         check(p.pad("joycon_r")["pad"] == "joycon_r", "J1 Right Joy-Con accepted")
         check(q.pad("joycon_l")["pad"] == "joycon_l", "J2 Left Joy-Con accepted")

@@ -3,7 +3,7 @@ package dev.pepotech.pepomote.service
 /** Saved requests are separate for Wii U, Switch and RetroArch. */
 object PadPreference {
     /** Mandos de Switch / Switch 2 (mensaje `pad`, PROTOCOL.md §3). */
-    val SWITCH_PADS = listOf(LinkState.PAD_PRO, LinkState.PAD_JOYCON_R, LinkState.PAD_JOYCON_L)
+    val SWITCH_PADS = listOf(LinkState.PAD_PRO, LinkState.PAD_JOYCONS, LinkState.PAD_JOYCON_R, LinkState.PAD_JOYCON_L)
 
     /** Mandos de RetroArch (mensaje `pad`, PROTOCOL.md §3). */
     val RETRO_PADS = listOf(LinkState.PAD_RETROPAD, LinkState.PAD_NES, LinkState.PAD_GUN)

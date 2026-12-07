@@ -69,7 +69,7 @@ class ControlClientTest {
                     assertTrue(confirmed.supportsCemu)
                     assertTrue("el receptor anuncia la inclinación", confirmed.supportsTilt)
                     assertTrue(confirmed.supportsFrameRotation)
-                    assertEquals("pro", confirmed.pad)
+                    assertEquals("joycons", confirmed.pad)
                     send("""{"m":"pad","pad":"joycon_r","half":"right","side":null,"player":1}""")
                     assertEquals(Pad("joycon_r", 1), pads.poll(3, TimeUnit.SECONDS))
                     send("""{"m":"pad","pad":"joycon_side","half":null,"side":"left","player":2}""")

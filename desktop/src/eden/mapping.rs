@@ -67,7 +67,7 @@ pub(super) fn managed_keys(index: u8) -> Vec<String> {
 /// - Joy-Con izquierdo (`type=2`): `slleft` ← R (2048), `srleft` ← ZR (512)
 fn button_id_for(kind: SwitchPad, name: &str, default_id: u32) -> u32 {
     match kind {
-        SwitchPad::Pro => default_id,
+        SwitchPad::Pro | SwitchPad::JoyCons => default_id,
         SwitchPad::JoyConR => match name {
             "a" | "b" | "x" | "y" | "r" | "zr" | "plus" | "home" | "rstick" => default_id,
             "slright" => 1024,
@@ -102,6 +102,7 @@ pub(super) fn player_values(pl: &SwitchPlayer, guid: &str, port: u16) -> Vec<(St
     let slot = pl.dsu_slot;
     let controller_type = match pl.kind {
         SwitchPad::Pro => "0",
+        SwitchPad::JoyCons => "1",
         SwitchPad::JoyConL => "2",
         SwitchPad::JoyConR => "3",
     };
@@ -114,19 +115,19 @@ pub(super) fn player_values(pl: &SwitchPlayer, guid: &str, port: u16) -> Vec<(St
         values.push((format!("button_{name}"), button(mapped, slot)));
     }
     let lstick = match pl.kind {
-        SwitchPad::Pro | SwitchPad::JoyConL => axis("axis_x:0,axis_y:1", slot),
+        SwitchPad::Pro | SwitchPad::JoyCons | SwitchPad::JoyConL => axis("axis_x:0,axis_y:1", slot),
         SwitchPad::JoyConR => "[empty]".to_owned(),
     };
     let rstick = match pl.kind {
-        SwitchPad::Pro | SwitchPad::JoyConR => axis("axis_x:2,axis_y:3", slot),
+        SwitchPad::Pro | SwitchPad::JoyCons | SwitchPad::JoyConR => axis("axis_x:2,axis_y:3", slot),
         SwitchPad::JoyConL => "[empty]".to_owned(),
     };
     let motion_left = match pl.kind {
-        SwitchPad::Pro | SwitchPad::JoyConL => bind("motion:0", slot),
+        SwitchPad::Pro | SwitchPad::JoyCons | SwitchPad::JoyConL => bind("motion:0", slot),
         SwitchPad::JoyConR => "[empty]".to_owned(),
     };
     let motion_right = match pl.kind {
-        SwitchPad::Pro | SwitchPad::JoyConR => bind("motion:0", slot),
+        SwitchPad::Pro | SwitchPad::JoyCons | SwitchPad::JoyConR => bind("motion:0", slot),
         SwitchPad::JoyConL => "[empty]".to_owned(),
     };
     values.extend([

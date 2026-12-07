@@ -242,6 +242,10 @@
     <string name="joycon_right">Derecho</string>
     <string name="joycon_line">Jugador %1$d · Joy-Con %2$s</string>
     <string name="joycon_capture_short">Captura</string>
+    <string name="switch_layout_pro">Pro</string>
+    <string name="switch_layout_dual">2 Joy-Con</string>
+    <string name="switch_layout_left">Joy-Con I</string>
+    <string name="switch_layout_right">Joy-Con D</string>
     <string name="mode_switch">Switch</string>
     <string name="activating_switch">Activando Switch…</string>
     <string name="capture">Capturar</string>

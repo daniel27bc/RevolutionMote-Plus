@@ -399,9 +399,11 @@ pub enum SwitchPad {
     /// Pro Controller, con movimiento si el móvil dispone del sensor.
     #[default]
     Pro,
-    /// Un único Joy-Con izquierdo en vertical (p. ej. Switch / Switch 2 Sports).
+    /// Par de Joy-Con (Dual Joy-Con, `type=1`), ambos lados con movimiento.
+    JoyCons,
+    /// Un único Joy-Con izquierdo en vertical (`type=2`, p. ej. Switch / Switch 2 Sports).
     JoyConL,
-    /// Un único Joy-Con derecho en vertical (p. ej. Switch / Switch 2 Sports).
+    /// Un único Joy-Con derecho en vertical (`type=3`, p. ej. Switch / Switch 2 Sports).
     JoyConR,
 }
 
@@ -409,6 +411,7 @@ impl SwitchPad {
     pub fn as_str(self) -> &'static str {
         match self {
             SwitchPad::Pro => "pro",
+            SwitchPad::JoyCons => "joycons",
             SwitchPad::JoyConL => "joycon_l",
             SwitchPad::JoyConR => "joycon_r",
         }
@@ -417,7 +420,8 @@ impl SwitchPad {
     /// Nombre del protocolo → tipo; None si no es vocabulario de Switch.
     pub fn parse(s: &str) -> Option<SwitchPad> {
         match s {
-            "pro" | "joycons" | "joycon_side" => Some(SwitchPad::Pro),
+            "pro" | "joycon_side" => Some(SwitchPad::Pro),
+            "joycons" => Some(SwitchPad::JoyCons),
             "joycon_l" => Some(SwitchPad::JoyConL),
             "joycon_r" => Some(SwitchPad::JoyConR),
             _ => None,
@@ -965,9 +969,7 @@ mod tests {
 
     #[test]
     fn requested_retired_switch_choices_migrate_to_pro() {
-        for old in ["joycons", "joycon_side"] {
-            assert_eq!(SwitchPad::parse(old), Some(SwitchPad::Pro), "legacy choice {old}");
-        }
+        assert_eq!(SwitchPad::parse("joycon_side"), Some(SwitchPad::Pro));
     }
 
     fn player(role: Role) -> Option<PlayerInfo> {
@@ -1024,7 +1026,7 @@ mod tests {
 
     #[test]
     fn tipos_de_mando_de_switch_por_nombre() {
-        for p in [SwitchPad::Pro, SwitchPad::JoyConL, SwitchPad::JoyConR] {
+        for p in [SwitchPad::Pro, SwitchPad::JoyCons, SwitchPad::JoyConL, SwitchPad::JoyConR] {
             assert_eq!(SwitchPad::parse(p.as_str()), Some(p));
         }
         assert_eq!(SwitchPad::parse("gamepad"), None, "vocabulario de Cemu, no de Switch");
