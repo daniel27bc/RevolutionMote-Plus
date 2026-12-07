@@ -30,17 +30,21 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.pepotech.pepomote.control.AppPrefs
 import dev.pepotech.pepomote.control.Haptics
+import dev.pepotech.pepomote.control.StickFollow
 import dev.pepotech.pepomote.control.StickMap
 import dev.pepotech.pepomote.ui.theme.PepoColors
 import kotlin.math.roundToInt
 
 /**
- * Stick analógico virtual del Nunchuk. El pomo sigue al pulgar dentro del
- * círculo (posición respecto al centro: tocar el borde = tope) y al soltar
- * vuelve al centro con un muelle. Salida −127..127, +y arriba, zona muerta
- * pequeña (StickMap); tic háptico al salir del centro.
+ * Stick analógico virtual. El pomo sigue al pulgar dentro del círculo
+ * (posición respecto al centro: tocar el borde = tope). Al arrastrar más allá
+ * del borde, la base acompaña ligeramente al dedo ([StickFollow]) para dar
+ * margen de maniobrabilidad y respuesta inmediata al cambiar de dirección; al
+ * soltar, base y pomo vuelven al centro con un muelle. Salida −127..127, +y
+ * arriba, zona muerta pequeña ([StickMap]); tic háptico al salir del centro.
  */
 @Composable
 fun AnalogStick(
@@ -61,12 +65,13 @@ fun AnalogStick(
     val adz by rememberUpdatedState(antiDeadzone)
     val sens by rememberUpdatedState(sensitivity)
     val float by rememberUpdatedState(floating)
+    val emit by rememberUpdatedState(onStick)
     // Flotante: la base es más pequeña que la zona, para poder moverse dentro
     val baseDp = if (floating) sizeDp * 0.68f else sizeDp
     val knobDp = baseDp * 0.46f
     var active by remember { mutableStateOf(false) }
-    var knob by remember { mutableStateOf(Offset.Zero) } // desplazamiento del pomo, px
-    var origin by remember { mutableStateOf(Offset.Zero) } // desplazamiento de la base (flotante), px
+    var knob by remember { mutableStateOf(Offset.Zero) } // desplazamiento del pomo respecto a la base, px
+    var origin by remember { mutableStateOf(Offset.Zero) } // desplazamiento de la base respecto al reposo, px
     val baseShown by animateOffsetAsState(
         targetValue = if (active) origin else Offset.Zero,
         animationSpec = if (active) snap() else spring(stiffness = Spring.StiffnessMediumLow),
@@ -82,46 +87,60 @@ fun AnalogStick(
     Box(
         modifier = Modifier
             .size(sizeDp)
+            .zIndex(if (active) 1f else 0f)
             .then(
                 if (floating) Modifier.border(1.dp, PepoColors.CardBorder.copy(alpha = 0.5f), CircleShape)
                 else Modifier
             )
             .pointerInput(sizeDp, floating) {
+                val follow = StickFollow()
                 var centered = true
                 awaitEachGesture {
                     // Geometría por gesto: siempre la del layout actual
                     val boxCenter = Offset(size.width / 2f, size.height / 2f)
-                    var center = boxCenter
-                    val travel = (baseDp.toPx() - knobDp.toPx()) / 2f // recorrido del pomo
+                    val sizePx = minOf(size.width, size.height).toFloat()
+                    val basePx = baseDp.toPx()
+                    val travel = (basePx - knobDp.toPx()) / 2f // recorrido del pomo
+                    val maxDrift = StickFollow.maxDrift(sizePx, basePx, travel)
                     fun move(pos: Offset) {
-                        val d = pos - center
-                        val len = d.getDistance()
-                        knob = if (len > travel) d * (travel / len) else d
-                        val (x, y) = StickMap.map(d.x, d.y, travel, dz, adz, sens)
+                        val sample = follow.update(
+                            fingerX = pos.x - boxCenter.x,
+                            fingerY = pos.y - boxCenter.y,
+                            travel = travel,
+                            maxDrift = maxDrift
+                        )
+                        origin = Offset(sample.baseX, sample.baseY)
+                        knob = Offset(sample.knobX, sample.knobY)
+                        val (x, y) = StickMap.map(sample.dx, sample.dy, travel, dz, adz, sens)
                         val atCenter = x == 0 && y == 0
                         if (centered && !atCenter) {
                             Haptics.tap(view, HapticFeedbackConstants.CLOCK_TICK, Haptics.Source.STICK)
                         }
                         centered = atCenter
-                        onStick(x, y)
+                        emit(x, y)
                     }
                     val down = awaitFirstDown()
                     down.consume()
-                    if (float) {
-                        // El centro, donde ha caído el pulgar
-                        center = down.position
-                        origin = down.position - boxCenter
-                    }
+                    follow.start(
+                        fingerX = down.position.x - boxCenter.x,
+                        fingerY = down.position.y - boxCenter.y,
+                        floating = float
+                    )
                     active = true
-                    move(down.position)
-                    drag(down.id) { change ->
-                        change.consume()
-                        move(change.position)
+                    try {
+                        move(down.position)
+                        drag(down.id) { change ->
+                            change.consume()
+                            move(change.position)
+                        }
+                    } finally {
+                        active = false
+                        follow.reset()
+                        origin = Offset.Zero
+                        knob = Offset.Zero
+                        centered = true
+                        emit(0, 0)
                     }
-                    active = false
-                    knob = Offset.Zero
-                    centered = true
-                    onStick(0, 0)
                 }
             },
         contentAlignment = Alignment.Center
