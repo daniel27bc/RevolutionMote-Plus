@@ -1,100 +1,44 @@
 # Traspaso de la versión 1.4
 
-Estado a 13 de noviembre de 2026. Rama de trabajo: `feat/v1.4`.
+Estado tras la publicación de la serie 1.4.0–1.4.5 y el pulido de `feat/v1.4.6-polish`.
 
-## Lo último que se hizo
+## Publicado en 1.4.0 – 1.4.5
 
-El mando universal por Bluetooth (sin receptor). El primer intento falló en
-la CI por un orden de inicialización en `BtPadReport` (`NEUTRAL` se creaba
-antes que `BUTTONS`); está corregido en el commit siguiente. La CI de ese commit (`fa544fd`) quedó en verde y la
-captura `22_mando_bluetooth.png` de `ci-out/feat/v1.4` muestra el mando
-universal con la cabecera «Mando Bluetooth».
+- **1.4.0**: barra de navegación (Inicio, Conexión, Ajustes), «Continuar», favoritos fijables, equipos vinculados, Wake-on-LAN, conexión por cable USB, mando universal por Bluetooth, macros, capa Shift, gestos (volante y agitar), perfiles por QR, DSU directo, 5 pestañas en Teclado y ratón, portapapeles compartido y micrófono.
+- **1.4.1**: micrófono en Otras herramientas con VB-CABLE integrado en el receptor de Windows; diálogo automático al detectar conexión por cable USB; correcciones de modo ratón, apaisado y giroscopio.
+- **1.4.2**: corrección de teclado, ratón y mando universal con otro Android.
+- **1.4.3**: firma fija del APK (actualizaciones encima desde la app); nombre Bluetooth «RevolutionMote+ Mando» / «RevolutionMote+ Teclado» y conexión automática al terminar de emparejar.
+- **1.4.4**: tarjeta **Joy-Con** en Inicio con pantalla vertical bloqueada para jugar con una mano en Switch y Switch 2 (Eden, Lichii, Eglantine, Eden-NX2), con selector rápido Izquierdo/Derecho y multijugador independiente.
+- **1.4.5**: selector de layout en la cabecera del mando de Switch y Switch 2 (**Pro**, **2 Joy-Con** con interfaz azul/rojo neón, **Joy-Con I** y **Joy-Con D** en vertical).
 
-Después se añadió la barra de navegación del inicio (commit `6d7e81a`, CI en
-verde): pestañas Inicio (Favoritos, Mandos, Otras herramientas) y Conexión
-(vincular por QR o alojar como servidor), más el acceso a Ajustes. Sin nada
-vinculado ni servidor en marcha, la app se abre por Conexión
-(`HomeLayout.startsOnConnection`). La pastilla del mando Bluetooth ya dice
-«Mando Bluetooth».
+## Pulido de 1.4.6 (`feat/v1.4.6-polish`)
 
-Lo último (commit `778e436`, CI en verde): la pestaña Conexión enseña los
-equipos vinculados (`HomeDevice`, `DeviceRow` en `HomeScreen.kt`; los datos
-salen de `PairStore` en `MainActivity.kt`). Cada equipo ofrece «Conectar
-ahora», «Desconectar», «Usar» (cambia de equipo) y «Olvidar». También está
-ahí «Encender PC» cuando hay una MAC guardada.
+- **Sticks con seguimiento dinámico**: los sticks en todos los modos acompañan el desplazamiento del pulgar con margen de maniobrabilidad seguro y vuelven al centro al soltar.
+- **Teclado y ratón**: selector de modo de entrada del teclado (**Directo** en tiempo real tecla a tecla vs **Al enviar**).
+- **Auditoría de interfaz y textos**: corrección de desbordamientos/truncados en pantallas compactas y apaisado (`JoyConScreen`, `ControllerLandscapeScreen`, `ControllerScreen`, `SettingsScreen`, etc.), paridad y limpieza de `strings.xml` (es/en) y documentación actualizada.
 
-Pendiente en esa pestaña:
+## Cosas del mando Bluetooth que conviene saber
 
-- «Olvidar» borra la vinculación sin pedir confirmación.
-- «Encender PC» sale dos veces sin conexión: como chip junto a la píldora de
-  estado y como tarjeta. Quitar el chip en la pestaña Conexión.
-- La IP del equipo en uso se corta en pantallas estrechas.
-- Cambiar de equipo y olvidar uno no se han probado en un móvil.
-
-Cosas del mando Bluetooth que conviene saber:
-
-- En Windows aparece como mando genérico (DirectInput), no como mando de Xbox.
-  Los juegos que solo aceptan XInput necesitan Steam Input u otro traductor.
+- En Windows aparece como mando genérico (DirectInput), no como mando de Xbox. Los juegos que solo aceptan XInput necesitan Steam Input u otro traductor.
 - Los gatillos son botones, no ejes analógicos.
-- No se ha probado con ningún equipo real.
+- Si cambia el descriptor HID, hay que olvidar y volver a emparejar el móvil con cada equipo.
 
-## Micrófono, cable y arreglos (14 de noviembre)
+## Por probar en hardware real
 
-- Micrófono como herramienta del inicio (`HomeEntry.Microphone`). Si falta
-  VB-CABLE, el móvil ofrece «Instalar en el PC»: el receptor de Windows lo
-  lleva dentro (`desktop/src/net/vbcable.rs`, la CI lo descarga) y lanza su
-  instalador con la ventana de permiso. Si no se puede, abre la carpeta del
-  instalador en el PC y el móvil explica los pasos.
-- La conexión por cable ya no es una tarjeta: al abrir un mando con la
-  conexión USB compartida activa sale «Conectado por cable» (`CablePrompt`,
-  `CableDialog`); Ajustes › Conexión por cable: preguntar, siempre o nunca.
-  Si el cable no llega al receptor, se sigue por la red.
-- Arreglado: el botón mando/ratón no volvía al mando; los modos en apaisado
-  se deslizan; el apuntado por giro ignora la muñeca girada (móvil y receptor).
-- Conexión: olvidar pide confirmación y la IP ya no se corta.
-- Sin probar en hardware: la instalación de VB-CABLE (el modo silencioso
-  `-i -h` y si Windows enseña el cable sin reiniciar) y el cable USB.
-
-## Por probar en un móvil (nada está verificado en hardware)
-
-- Inicio nuevo, favoritos, barra de navegación y arranque por Conexión.
-- Pestaña Conexión: conectar, desconectar, cambiar de equipo y olvidar.
-- Mando universal por Bluetooth.
-- Pestañas de Teclado y ratón, por la app y por Bluetooth. Las teclas
-  multimedia y los operadores del numérico por la app necesitan el receptor
-  de Windows nuevo.
-- Volante: el sentido de giro se dedujo sin dispositivo; hay un interruptor
-  para invertirlo.
-- Agitar, macros y Shift.
-- Bluetooth: como cambió el descriptor (multimedia y mando), hay que volver a
-  emparejar el móvil con cada equipo.
+- Sticks con base dinámica en todos los modos (Universal, Switch, Joy-Con, Wii U, Nunchuk, RetroArch).
+- Entrada de teclado **Directo** en tiempo real con distintos teclados Android (Gboard, acentos, retroceso, pegado) tanto con receptor como por Bluetooth.
+- Instalación silenciosa de VB-CABLE y reconexión automática por cable USB.
+- Mando Bluetooth y pestañas multimedia/numérico en distintos equipos.
 
 ## Ideas comentadas y aún sin decidir
 
-Daniel tiene que decir cuáles quiere y cuáles no:
-
 1. Widget de escritorio con «Continuar».
-2. Perfiles por juego automáticos (el receptor avisa de qué juego está en
-   primer plano). Toca protocolo y receptor.
-3. Inicio que se adapta a lo que hay abierto en el PC. Toca receptor.
-4. Portapapeles compartido entre móvil y PC. Toca receptor.
-5. Segundo móvil como complemento del mismo jugador. Toca receptor.
-6. Micrófono del móvil como micrófono del PC (tipo WO Mic). Necesita un
-   controlador de audio virtual en Windows; lo realista es apoyarse en
-   VB-Cable.
-7. Cámara del móvil como webcam. Se recomendó dejarla fuera.
-8. Conexión por cable con el receptor, usando la conexión USB compartida del
-   móvil. Falta comprobar que el emparejamiento elige bien esa red.
-9. DSU directo: que Dolphin, Cemu o los emuladores de Switch lean el móvil
-   sin receptor, también por cable. La app ya tiene un servidor DSU para el
-   modo Android (`server/`).
-10. Ideas del fork HolmanAlv/PepoMote-AndroidHost-Dolphin: party por QR,
-    compartir los INI como archivo, herramienta de diagnóstico DSU. A Daniel
-    no le parecieron atractivas.
-11. Modo ahorro: se dio por cubierto con el tema OLED.
+2. Perfiles por juego automáticos (el receptor avisa de qué juego está en primer plano).
+3. Inicio que se adapta a lo que hay abierto en el PC.
+4. Segundo móvil como complemento del mismo jugador.
+5. Cámara del móvil como webcam (se recomendó dejarla fuera).
 
 ## Antes de publicar
 
-- Notas de versión en `docs/releases/`.
-- Revisar README (es/en) para las funciones nuevas.
-- Pasar `feat/v1.4` a `main` solo cuando Daniel lo pida.
+- Notas de versión en `docs/releases/v1.4.6.md` y `docs/releases/v1.4.6.notes.json` (borrador en `docs/releases/unreleased.json`).
+- Pasar a `main` solo cuando Daniel lo pida.

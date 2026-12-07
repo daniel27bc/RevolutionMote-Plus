@@ -1,8 +1,12 @@
 {
   "es": [
-    "Novedades desde la 1.13.3: por escribir."
+    "Sticks más cómodos en todos los modos: la base acompaña al dedo con margen de maniobrabilidad y vuelve al centro al soltar.",
+    "Teclado y ratón: nuevo selector para escribir en directo tecla a tecla o esperar a pulsar Enviar.",
+    "Ajustes de diseño, textos y pantallas compactas en Joy-Con, Switch, Ajustes y RetroArch."
   ],
   "en": [
-    "Changes since 1.13.3: to be written."
+    "More comfortable sticks in every mode: the base follows your thumb with extra manoeuvring margin and resets on release.",
+    "Keyboard & mouse: new toggle to type live keystroke by keystroke or wait until you tap Send.",
+    "Layout, text and compact-screen polish across Joy-Con, Switch, Settings and RetroArch."
   ]
 }

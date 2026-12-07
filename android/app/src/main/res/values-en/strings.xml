@@ -18,7 +18,6 @@
     <string name="channel_nunchuk">Nunchuk</string>
     <string name="channel_nunchuk_sub">The other hand</string>
     <string name="channel_settings">Settings</string>
-    <string name="channel_settings_sub">Sensitivity and more</string>
     <string name="status_disconnected">No connection</string>
     <string name="status_disconnected_pc">No connection · %1$s</string>
     <string name="status_connecting">Connecting…</string>
@@ -117,7 +116,6 @@
     <string name="side_ask_gamepad">Is the GamePad the right way up?</string>
     <string name="link_other_pc">Pair with another PC</string>
     <string name="link_other_pc_sub">Scan a new QR</string>
-    <string name="sens_note">The pointer sensitivity is set in the receiver window on the PC.</string>
     <string name="update_title">Notify about new versions</string>
     <string name="update_sub">Checks versions and release notes on GitHub at startup and hourly while you use the app. No personal identifiers.</string>
     <string name="update_available">RevolutionMote+ %1$s available</string>
@@ -171,7 +169,7 @@
     <string name="gyro_warn_ok">Got it</string>
 
     <!-- first run -->
-    <string name="onboarding_sub">Your phone, your PC\'s controller in 3 steps</string>
+    <string name="onboarding_sub">Your phone, a controller for your PC or Android in 3 steps</string>
     <string name="ob1_title">Choose where to play</string>
     <string name="ob1_body">Open the receiver on your PC, or tap Server on the Android where you will run Dolphin, Eden or RetroArch.</string>
     <string name="ob2_title">Scan the QR</string>
@@ -237,7 +235,7 @@
     <string name="channel_switch">Switch</string>
     <string name="channel_switch_sub">Pro Controller</string>
     <string name="channel_joycon">Joy-Con</string>
-    <string name="channel_joycon_sub">Vertical Joy-Con (Switch / Switch 2)</string>
+    <string name="channel_joycon_sub">Single vertical Joy-Con</string>
     <string name="joycon_left">Left</string>
     <string name="joycon_right">Right</string>
     <string name="joycon_line">Player %1$d · %2$s Joy-Con</string>
@@ -295,14 +293,13 @@
     <string name="hotkey_pause">Pause</string>
     <string name="hotkey_screenshot">Screenshot</string>
     <string name="hotkey_reset">Reset</string>
-    <string name="hotkeys_hint">Rewind is held down; the rest are a tap</string>
+    <string name="hotkeys_hint">Hold Rewind; tap the rest</string>
 
     <!-- Local Android receiver -->
     <string name="channel_server">Server</string>
     <string name="channel_server_sub">Play on this Android</string>
     <string name="mode_eden">Eden</string>
     <string name="android_receiver_hint">Android · %1$s · Tap to connect</string>
-    <string name="server_enter_code">Enter the code shown on the other phone’s Server screen. You can also scan its QR code.</string>
     <string name="server_pair_code">Pairing code</string>
     <string name="server_running_short">Android server running</string>
     <string name="server_intro">This phone runs Dolphin, Eden or RetroArch. Another phone with RevolutionMote+ becomes your controller.</string>
@@ -319,39 +316,27 @@
     <string name="server_pair_hint">Use the same Wi-Fi or this phone’s hotspot. On the controller: Connect → Scan QR, or Connect with code → choose this server and enter the 4 digits.</string>
     <string name="server_qr_description">QR code to connect another phone to this Android server</string>
     <string name="server_no_network">Connect this phone to Wi-Fi or enable its hotspot to show the pairing QR code.</string>
-    <string name="server_players">Connected controllers</string>
-    <string name="server_waiting_player">Waiting for the first controller… Up to 4 players.</string>
     <string name="server_player">Player %1$d · %2$s</string>
     <string name="server_receiving">Receiving controls · %1$d Hz</string>
     <string name="server_waiting_input">Waiting for controller input…</string>
     <string name="server_emulator_connected">An emulator is requesting controller input.</string>
     <string name="server_emulator_waiting">The emulator has not requested controller input yet.</string>
-    <string name="server_setup_step">2. Set up the emulator</string>
     <string name="server_setup_hint">RevolutionMote+ maps the buttons and saves a copy of your previous controls. Setup is needed only the first time or when changing controllers.</string>
     <string name="server_dolphin_details">Official Dolphin · Wii Remote, buttons, motion and Nunchuk on the same phone.</string>
     <string name="server_eden_details">Eden · Pro Controller with buttons and both sticks.</string>
     <string name="server_eden_motion_limit">Motion in Eden: current versions mix the controller’s gyroscope with the server phone’s sensors. This can interfere with remote motion. Buttons and sticks do not depend on those sensors.</string>
-    <string name="server_select">Use</string>
-    <string name="server_selected">Active</string>
-    <string name="server_prepare">Set up controls</string>
     <string name="server_preparing">Saving the backup and checking settings…</string>
     <string name="server_open_emulator">Open %1$s</string>
     <string name="server_install_first">Install the current official version of %1$s and open it once before setting up its controls.</string>
     <string name="server_emulator_missing">The emulator could not be found. Install it and open it once before continuing.</string>
     <string name="server_restore">Restore previous controls</string>
     <string name="server_restore_hint">The settings RevolutionMote+ changed in %1$s will be restored. Changes you made afterward will be kept. You will then need to fully stop the emulator and open it again.</string>
-    <string name="server_setup_done">%1$s controls saved and verified. Finish the last step to start playing.</string>
-    <string name="server_setup_error">The setup could not be completed. %1$s</string>
     <string name="server_no_picker">The Android file picker could not be found. Enable the system Files app and try again.</string>
-    <string name="server_restart_step">3. Restart the emulator</string>
-    <string name="server_restart_hint">For %1$s to read the new controls, open its app information and tap Force stop. Then return here and open it. Swiping it away from recent apps may not be enough. Do this without a game running.</string>
-    <string name="server_app_info">Open app information</string>
     <string name="server_app_info_missing">Open Android Settings → Apps → the emulator → Force stop. Then return to RevolutionMote+.</string>
     <string name="server_change_players_hint">If you add players or change the Nunchuk, set up controls again with those controllers connected and restart the emulator. Player 1 can switch between Dolphin, Eden and RetroArch from their controller.</string>
     <string name="server_preserved_changes">%1$d changes you made after the backup were preserved.</string>
     <string name="server_done">Got it</string>
     <string name="server_code_failed">The code is incorrect or has changed. Tap Connect with code, choose the PC or phone and enter its current code. You can also scan its QR.</string>
-    <string name="server_restart_confirmed_open">I have force stopped it: open</string>
     <string name="setup_error_access">Cannot access the emulator folder. Close the emulator and select its folder again. Saved backups are retained.</string>
     <string name="setup_error_selection">Choose the emulator’s own folder. In the Android picker sidebar, tap Dolphin or Eden, then Use this folder. Do not select Android/data or another folder.</string>
     <string name="setup_error_permission">Read and write permission is missing. Select the emulator folder again and allow access so controls can be saved and restored.</string>
@@ -439,7 +424,7 @@
     <string name="server_notification_retroarch">RetroArch is answering · connection checked</string>
     <string name="server_retroarch_connection_ready">RetroArch connection checked</string>
     <string name="server_retroarch_check_pad">If buttons do not work, check that “Network RetroPad” and each controller\'s user are enabled in RetroArch.</string>
-    <string name="server_retroarch_details">RetroArch · Each console\'s pad (NES, SNES, Mega Drive, N64, PlayStation…), the Wii Remote Remote and hotkeys. No light gun on Android.</string>
+    <string name="server_retroarch_details">RetroArch · Each console\'s pad (NES, SNES, Mega Drive, N64, PlayStation…), the Wii Remote and hotkeys. No light gun on Android.</string>
     <string name="server_retroarch_install_first">Install RetroArch (retroarch.com or Google Play) and open it once.</string>
     <string name="server_retroarch_missing">RetroArch was not found. Install it and open it once before continuing.</string>
     <string name="server_retroarch_setup_title">Enable the network gamepad in RetroArch (once)</string>
@@ -485,10 +470,8 @@
     <string name="pad_aim_ask_body">Turning the phone moves the right stick and the game reacts: in The Binding of Isaac you shoot wherever you move it, and in Until Dawn you have to hold it still. You can change this in Settings.</string>
     <string name="pad_aim_no">No motion</string>
     <string name="pad_aim_yes">Use motion</string>
-    <string name="pad_aim_title">Moving the phone aims (universal controller)</string>
-    <string name="pad_aim_sub">Universal controller only: turning the phone moves the right stick. The on-screen right stick always wins over the gyro.</string>
 
-    <!-- New settings for Fork -->
+    <!-- Universal controller and customisation -->
     <string name="vol_up_label">Volume + Action</string>
     <string name="vol_down_label">Volume − Action</string>
     <string name="right_stick_title">Right Stick &amp; Trackpad Mode</string>
@@ -497,11 +480,8 @@
     <string name="mode_trackpad">Trackpad Mode</string>
     <string name="anti_deadzone_title">Anti-Deadzone</string>
     <string name="anti_deadzone_sub">Compensates for the inner deadzone of PC games so the stick reacts instantly to the slightest touch</string>
-    <string name="sensitivity_title">Trackpad Sensitivity</string>
     <string name="layout_reset_title">Button Layout</string>
     <string name="layout_reset_btn">Delete all layout profiles</string>
-    <string name="layout_reset_done">Controls reset</string>
-    <string name="layout_edit_banner">EDIT MODE: Drag controls across the screen</string>
     <string name="layout_save">Save Layout</string>
     <string name="layout_reset">Reset</string>
     <string name="layout_edit_btn">Edit Layout</string>
@@ -535,9 +515,6 @@
     <string name="ed_copy_suffix"> (copy)</string>
     <string name="orientation_lock">Lock the current orientation</string>
     <string name="orientation_unlock">Unlock the orientation</string>
-    <string name="pad_aim_hold_title">Only while holding ZL / LT</string>
-    <string name="pad_aim_hold_sub">Gyro aiming: motion aims only while you hold the aim trigger</string>
-    <string name="pad_aim_scale_title">Motion sensitivity</string>
     <string name="haptic_title">Button vibration</string>
     <string name="haptic_sub">A short crisp click, like a real button. Medium and Strong also tick on release; in Custom you choose strength and type.</string>
     <string name="haptic_off">Off</string>
@@ -552,8 +529,6 @@
     <string name="ed_gyro_button">Gyro button</string>
     <string name="ed_pad_settings">Pad settings</string>
     <string name="gyro_short">GYRO</string>
-    <string name="gyro_on">Gyro on</string>
-    <string name="gyro_off">Gyro off</string>
     <string name="look_title">Camera on free space</string>
     <string name="look_sub">Like CoD Mobile: swipe on any spot without controls to turn the camera. The right stick or trackpad still works for moving through menus</string>
     <string name="look_off">Off</string>
@@ -592,19 +567,14 @@
     <string name="inertia_title">Inertia</string>
     <string name="inertia_sub">When you lift a moving finger, the turn keeps going for a moment and slows down</string>
     <string name="inertia_amount">Inertia length</string>
-    <string name="pointer_trackpad_chip">Trackpad</string>
     <string name="pointer_trackpad_title">Mouse with your finger (pointer mode)</string>
     <string name="pointer_trackpad_sub">In pointer mode (Wii Remote or the universal pad\'s mouse mode), swipe on any free spot to move the PC mouse, like a laptop trackpad. While it is on, moving the phone does not move the cursor</string>
-    <string name="pointer_trackpad_enable">Move the mouse with your finger</string>
     <string name="mouse_mode_badge">Mouse</string>
-    <string name="mouse_mode_title">Mouse mode (motion = mouse, A / B = clicks)</string>
     <string name="input_mode_title">Pad or mouse</string>
     <string name="input_mode_mouse">Mouse</string>
     <string name="input_mode_pad">Pad</string>
     <string name="mousepad_label_mouse">MOUSE</string>
     <string name="mousepad_label_pad">CAMERA</string>
-    <string name="mouse_left_short">LEFT</string>
-    <string name="mouse_right_short">RIGHT</string>
     <string name="keyboard_short">KEYBOARD</string>
     <string name="ed_mouse_pad">Mouse touchpad</string>
     <string name="ed_mouse_left">Left click</string>
@@ -653,7 +623,10 @@
     <string name="kbm_bt_visible">Make visible</string>
     <string name="kbm_type_here">Type here</string>
     <string name="kbm_send">Send</string>
-    <!-- v1.3: diagnóstico, ajustes por secciones, acento, puntero de tres modos -->
+    <string name="kbm_input_direct">Live</string>
+    <string name="kbm_input_on_send">On send</string>
+    <string name="kbm_type_direct">Type live…</string>
+    <!-- v1.3: diagnostics, sectioned settings, accent, three-mode pointer -->
     <string name="accent_title">Accent colour</string>
     <string name="accent_sub">The colour of buttons, switches and selections</string>
     <string name="accent_red">Red</string>
@@ -712,7 +685,6 @@
     <string name="diag_haptic_try">Try a tap</string>
     <string name="ed_undo">Undo</string>
     <string name="ed_snap">Snap</string>
-    <string name="ed_mirror">Mirror (left-handed)</string>
     <string name="ed_precision">Precision (hold)</string>
     <string name="ed_recenter">Recenter</string>
     <string name="mode_chips_expand">Show the modes</string>
@@ -823,7 +795,7 @@
     <string name="present_prev">Previous</string>
     <string name="present_next">Next</string>
     <string name="present_vol_hint">The volume buttons also change slides</string>
-    <string name="kbm_media_app_hint">Over the app, needs receiver 1.4</string>
+    <string name="kbm_media_app_hint">Over the app, needs receiver 1.4 or later</string>
     <string name="share_qr">Share by QR</string>
     <string name="share_qr_scan">Scan QR</string>
     <string name="share_qr_scan_prompt">Point at the profile QR on the other phone</string>
@@ -932,7 +904,7 @@
     <string name="microphone_manual_title">Install it by hand</string>
     <string name="microphone_manual_folder">The installer folder is now open on the PC:</string>
     <string name="microphone_manual_web">Download VB-CABLE from vb-cable.com and unzip it on the PC.</string>
-    <string name="microphone_manual_steps">Right-click VBCABLE_Setup_x64.exe, choose «Run as administrator», press «Install Driver» and restart the PC.</string>
+    <string name="microphone_manual_steps">Right-click VBCABLE_Setup_x64.exe, choose “Run as administrator”, press “Install Driver” and restart the PC.</string>
     <string name="cable_prompt_title">Connected by cable</string>
     <string name="cable_prompt_text">We detected that you are connected by cable. Do you want to use it?</string>
     <string name="cable_prompt_yes">Use the cable</string>

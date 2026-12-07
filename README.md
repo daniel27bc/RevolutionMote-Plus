@@ -14,41 +14,41 @@ On top of that base, RevolutionMote+ adds **versatility, features and customisat
 
 ## What RevolutionMote+ adds
 
-**A universal (Xbox) controller built your way**
+**A universal (Xbox & Bluetooth) controller built your way**
+- **With the PC receiver or over Bluetooth**: acts as an Xbox controller with rumble through the receiver, or as a standard **Bluetooth** gamepad with nothing installed on the host.
 - Full layout editor: drag and pinch every control, with snapping, undo and a left-handed mirror.
-- A ⚙ per control: size, deadzone, anti-deadzone, sensitivity, stick or trackpad, function and turbo.
-- Named profiles you can export and import. To get started there are Xbox, Nintendo, PlayStation and Touchpad templates.
-- **Floating sticks**: the stick appears where your thumb lands, like in mobile games.
+- A ⚙ per control: size, deadzone, anti-deadzone, sensitivity, stick or trackpad, function, **Shift** (second layer), **macros** and turbo.
+- Named profiles you can export, import and **share by QR** from phone to phone. To get started there are Xbox, Nintendo, PlayStation and Touchpad templates.
+- **Floating sticks & dynamic base**: the stick appears where your thumb lands and the base follows your finger with extra manoeuvring margin so you never lose control while moving.
 - **Free-space camera**, CoD Mobile style, with optional inertia.
 - **Gyro aiming**:
   - activation always on, on hold or toggled (with a button or with LT/ZL);
   - separate portrait and landscape sensitivity;
   - smoothing and axis swap.
+- **Motion gestures**: tilt the phone as a **steering wheel** and **shake** to press a button.
 - **Precision** and **recenter** buttons.
 - **Physical or telescopic controllers** (Kishi, Backbone, GameSir…) forwarded to the PC.
 
-**Keyboard and mouse**
+**Switch & Switch 2 (Eden, Lichii, Eglantine, Eden-NX2)**
+- **On-the-fly layout selector**: switch right from the controller header between **Pro Controller**, **Dual Joy-Con** (neon blue & red) and **single vertical Joy-Con** (left or right) without leaving the game.
+- Dedicated **Joy-Con** card on Home for one-handed motion games; connect multiple phones at once as independent players (`P1`, `P2`…).
+
+**Keyboard, mouse & desktop tools**
+- Dedicated **keyboard and mouse screen** with five tabs (**Touchpad**, customisable **Shortcuts**, **Media**, **Num** and **Present** using the volume keys), plus a **Live** (keystroke-by-keystroke) vs **On send** keyboard input selector.
+- Works three ways: with the RevolutionMote+ receiver, over **Bluetooth** with nothing installed, or with PepoTech's original receiver in pointer mode.
 - **Mouse mode** on the universal controller: A and B click, and if you hold them and slide, they drag. Empty space works as a touchpad.
-- **Full touchpad**, like a laptop's:
-  - tap, double tap, and double tap held to grab and drag;
-  - two-finger right click and scroll, pinch to zoom;
-  - with three fingers, task view, desktop and window switching.
-- Dedicated **keyboard and mouse screen**, which works three ways:
-  - with the RevolutionMote+ receiver;
-  - over **Bluetooth**, with nothing installed on the PC;
-  - with PepoTech's original receiver, in pointer mode.
+- **Full touchpad**, like a laptop's: tap, double tap, double tap held to drag, two-finger right click and scroll, pinch to zoom and three-finger gestures.
+- **Phone microphone** as a Windows audio input (with VB-CABLE installer bundled inside the receiver).
+- **Shared clipboard** with Windows, **Wake-on-LAN**, **USB cable connection** and **Direct DSU** mode without a PC receiver.
 
 **Improved Wii pointer**
 - Three ways to move the cursor: pointing the phone, using your finger as a trackpad, or both at once.
 - Pointer settings inside the controller itself and a foldable mode selector.
 
 **Comfort**
-- **Vibration** that feels like a real button:
-  - Soft, Medium and Strong levels, or a **custom** vibration (strength, hit type and length);
-  - you choose which controls vibrate.
-- iPhone-style **settings** with sections and search.
-- **Appearance:** light, dark or OLED theme and accent colour.
-- A **diagnostics screen** that shows live what the phone reads and sends.
+- **Navigation bar Home** (Home, Connection and Settings): "Continue", pinnable favourites (press and hold a card) and linked device management.
+- **Vibration** that feels like a real button: Soft, Medium and Strong levels, or **custom** vibration (strength, hit type, length and which controls vibrate).
+- Sectioned **settings** with search, light, dark or OLED theme, accent colour and a live **diagnostics screen**.
 - Orientation lock, configurable landscape side, first-time hints and TalkBack descriptions.
 
 ## What it inherits from PepoMote
@@ -56,25 +56,26 @@ On top of that base, RevolutionMote+ adds **versatility, features and customisat
 - **Pointer**: point the phone and the PC cursor goes right there.
 - **Dolphin**: the phone becomes a Wiimote with full motion; Nunchuk too.
 - **Wii U (Cemu)**: GamePad with gyro, touch screen and dual screen.
-- **Switch (Eden)**: Pro Controller.
+- **Switch (Eden)**: Pro Controller, now expanded to Switch 2 and Joy-Con.
 - **RetroArch**: each console's controller, the RetroPad or a light gun.
 - **Android server**: another Android phone runs Dolphin, Eden or RetroArch and this one is the controller.
 
-Detailed guides: [Switch](docs/SETUP-SWITCH.md) · [RetroArch](docs/SETUP-RETROARCH.md) · [Android server](docs/ANDROID-SERVER.md) · [Linux](docs/LINUX.md) · [macOS](docs/MACOS.md).
+Detailed guides: [Switch & Switch 2](docs/SETUP-SWITCH.md) · [RetroArch](docs/SETUP-RETROARCH.md) · [Android server](docs/ANDROID-SERVER.md) · [Linux](docs/LINUX.md) · [macOS](docs/MACOS.md).
 
 ## Downloads
 
 | Piece | Platform | Where |
 |---|---|---|
-| App | Android 8.0 or later | `RevolutionMote-Plus-vX.apk` in [Releases](https://github.com/daniel27bc/RevolutionMote-Plus/releases/latest) |
-| Receiver with keyboard and mouse | Windows 10/11 | `RevolutionMote-Plus-Receptor-Windows-vX.exe` in [Releases](https://github.com/daniel27bc/RevolutionMote-Plus/releases/latest) |
-| Original receiver | Windows, Linux, macOS | [PepoMote](https://github.com/pepitolas13/PepoMote/releases): compatible, except for individual keys and simultaneous mouse |
+| App | Android 8.0 or later | `RevolutionMote-Plus.apk` in [Releases](https://github.com/daniel27bc/RevolutionMote-Plus/releases/latest) (self-updates from the app) |
+| App (iOS) | iPhone / iPad | Unsigned `RevolutionMote-Plus-iOS-vX.ipa` (AltStore / Sideloadly) in [Releases](https://github.com/daniel27bc/RevolutionMote-Plus/releases/latest) |
+| Receiver | Windows 10/11, macOS, Linux | `.exe`, `.dmg`, `.AppImage` and `.tar.gz` in [Releases](https://github.com/daniel27bc/RevolutionMote-Plus/releases/latest) |
+| Original receiver | Windows, Linux, macOS | [PepoMote](https://github.com/pepitolas13/PepoMote/releases): compatible, except for individual keys, media keys, clipboard, microphone and Switch 2 |
 
 ## Install
 
-1. **PC (Windows):** open the receiver `.exe`. No installation needed. If the firewall asks, allow access on *private networks*.
-2. **Phone:** install the APK (allow "unknown sources"). Open the app, tap **Connect** and scan the QR code shown on the PC.
-3. **No PC receiver:** **Keyboard and mouse over Bluetooth** works with any computer that has Bluetooth.
+1. **PC:** open the receiver (`.exe` on Windows, `.dmg` on macOS or `.AppImage`/`.tar.gz` on Linux). No installation needed on Windows; if the firewall asks, allow access on *private networks*.
+2. **Phone:** install the APK (allow "unknown sources"). Open the app, go to **Connection** and scan the QR code shown on the PC (or connect over USB tethering).
+3. **No PC receiver:** **Keyboard and mouse** and **Universal controller over Bluetooth** work with any computer that has Bluetooth; **Direct DSU** connects straight to emulators on the same network.
 
 RevolutionMote+ installs as a separate app (`dev.daniel27bc.revolutionmote`) and can live alongside the official PepoMote.
 

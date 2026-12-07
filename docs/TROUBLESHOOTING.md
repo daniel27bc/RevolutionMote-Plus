@@ -858,17 +858,17 @@ en SideStore o AltStore; Sideloadly requiere el ordenador. Consulta
 Las versiones antiguas solo muestran un enlace a GitHub y requieren una primera
 instalación de la versión que incorpora el actualizador.
 
-## Switch / Eden
+## Switch / Switch 2 (Eden, Lichii, Eglantine)
 
 - **No aparece Switch o se avisa de receptor antiguo:** usa el APK y receptor de la misma compilación; cierra el receptor anterior antes de abrir el nuevo.
-- **El mando no funciona tras cambiar el número de jugadores:** cierra Eden, espera a que PepoMote confirme la configuración y vuelve a abrirlo. Revisa Ajustes → Carpeta de Eden si tienes varias instalaciones.
-- **Otro servidor DSU ya estaba configurado:** su orden se conserva; PepoMote puede usar UDP Controller 4, 8 u otro número. No cambies manualmente ese número al slot físico del móvil.
-- **Tenía un Joy-Con elegido:** esta versión usa solo Pro Controller. Las preferencias anteriores se convierten automáticamente; conecta todos los móviles con Eden cerrado para actualizar sus mandos.
-- **Mi móvil no tiene giroscopio:** los botones y sticks funcionan igualmente. Actualiza el APK y el receptor de esta prueba; el movimiento de giro requiere un giroscopio físico (el puntero del PC sí puede ir por inclinación: ver «Mi móvil no tiene giroscopio» más arriba).
+- **El mando no funciona tras cambiar el número de jugadores:** cierra el emulador (Eden, Lichii, Eglantine o Eden-NX2), espera a que el receptor confirme la configuración y vuelve a abrirlo. Revisa Ajustes → Carpeta de Eden si tienes varias instalaciones.
+- **Otro servidor DSU ya estaba configurado:** su orden se conserva; el receptor puede usar UDP Controller 4, 8 u otro número. No cambies manualmente ese número al slot físico del móvil.
+- **Quiero usar un Joy-Con único en vertical o cambiar de diseño:** abre la tarjeta **Joy-Con** en Inicio, o usa el selector de layout en la cabecera del mando de Switch (**Pro**, **2 Joy-Con**, **Joy-Con I** o **Joy-Con D**). Cada móvil conectado actúa como un jugador independiente (`J1`, `J2`…).
+- **Mi móvil no tiene giroscopio:** los botones y sticks funcionan igualmente. Actualiza el APK y el receptor; el movimiento de giro requiere un giroscopio físico (el puntero del PC sí puede ir por inclinación: ver «Mi móvil no tiene giroscopio» más arriba).
 - **Al cerrar el emulador cambia de modo:** desmarca Ajustes del receptor → Volver al puntero al cerrar un emulador. Desactivado conserva el modo, también en Dolphin y Wii U.
-- **Quiero recuperar mis mandos:** Restaurar mis mandos de Eden. La restauración apaga la autoconfiguración de Switch; vuelve a activarla si después quieres usar PepoMote automáticamente.
-- **No entra el texto:** abre el teclado del juego dentro de Eden. En Linux deja Eden en primer plano; Windows/macOS necesitan poder activar su ventana.
-- **Hay un perfil específico de juego:** la integración escribe el perfil global. Si ese juego fuerza otro perfil, selecciona la configuración global de mandos en Eden.
+- **Quiero recuperar mis mandos:** Restaurar mis mandos de Eden. La restauración apaga la autoconfiguración de Switch; vuelve a activarla si después quieres usar el receptor automáticamente.
+- **No entra el texto:** abre el teclado del juego dentro del emulador. En Linux déjalo en primer plano; Windows/macOS necesitan poder activar su ventana.
+- **Hay un perfil específico de juego:** la integración escribe el perfil global. Si ese juego fuerza otro perfil, selecciona la configuración global de mandos en el emulador.
 
 Guía completa: [SETUP-SWITCH.md](SETUP-SWITCH.md).
 
@@ -905,16 +905,18 @@ Guía completa: [SETUP-RETROARCH.md](SETUP-RETROARCH.md).
 - **El puntero (o el mando emulado) se va solo al parar de vibrar:** ver «El puntero se va solo después de vibrar», más arriba: desde 1.13 el receptor no aprende el sesgo del giroscopio mientras el motor está encendido, ni Dolphin calibra por su cuenta.
 - **Sigue vibrando con el juego en pausa o cerrado:** si pausas Dolphin, cierras el juego o el emulador se cuelga mientras pide vibración, el mando virtual del PC se queda con la última orden (igual que un mando de Xbox de verdad tras un cierre brusco; Dolphin no apaga el motor del Mando de Wii al pausar). Desde la 1.13.2 el receptor de Windows da por acabado un motor que el emulador no toca en 10 s, la misma cota que Dolphin pone a sus mandos SDL y evdev, y lo apunta en `receptor.log`. En Linux no hace falta: allí los efectos de vibración traen su duración y se borran al cerrarse el emulador.
 
-## Mando universal
+## Mando universal y Bluetooth
 
-- **No aparece «Mando universal» en el móvil:** el PC tiene que anunciarlo (`gamepad` entre sus modos). Actualiza PepoMote en el PC. No sale con servidor Android ni en macOS: allí no se puede crear un mando virtual.
-- **Windows: «Sin el mando virtual no hay mando»:** el driver del mando virtual (ViGEmBus) va dentro de PepoMote y se instala solo la primera vez que se abre la ventana del receptor, con un permiso de administrador de Windows. Si la cancelaste, pulsa «Instalar el mando virtual» en la ventana del receptor; PepoMote lo detecta al momento, sin reiniciar. Es el mismo driver que usa la vibración de los juegos. Para quitarlo: Configuración → Aplicaciones → «Nefarius Virtual Gamepad Emulation Bus».
+- **No aparece «Mando universal» con el receptor:** el PC tiene que anunciarlo (`gamepad` entre sus modos). Actualiza el receptor de RevolutionMote+ en el PC. Si no usas receptor (o estás en macOS / otro Android), puedes abrir **Mando universal → Por Bluetooth** para emparejar el móvil como mando Bluetooth estándar.
+- **En Bluetooth, algunos juegos de Windows no ven el mando:** por Bluetooth el móvil se anuncia como mando genérico (DirectInput), no como mando de Xbox (XInput). En juegos que solo aceptan XInput, activa Steam Input o usa el receptor de Windows.
+- **No conecta por Bluetooth tras una actualización:** olvida el emparejamiento en ambos equipos y vuelve a emparejarlos con la pantalla de Mando Bluetooth o Teclado y ratón abierta.
+- **Windows: «Sin el mando virtual no hay mando»:** el driver del mando virtual (ViGEmBus) va dentro del receptor y se instala solo la primera vez que se abre la ventana, con un permiso de administrador de Windows. Si la cancelaste, pulsa «Instalar el mando virtual» en la ventana del receptor; se detecta al momento, sin reiniciar. Es el mismo driver que usa la vibración de los juegos. Para quitarlo: Configuración → Aplicaciones → «Nefarius Virtual Gamepad Emulation Bus».
 - **Linux: no hay mando:** es el permiso de `/dev/uinput`, el mismo que la vibración; la reparación está en la propia ventana del receptor.
-- **Windows Server: el mando virtual «no contesta» o PepoMote no termina de cerrarse:** ViGEmBus crea un mando de Xbox 360 y necesita el driver de clase de Windows (`xusb22`), que las ediciones Server no traen. Sin él el mando nunca está listo, la ventana lo dice y el puntero y los emuladores siguen funcionando, pero al cerrar el receptor puede quedarse un proceso «terminando» hasta reiniciar. Instala el driver de mando de Xbox 360 de Microsoft o usa PepoMote sin mando universal ni vibración.
+- **Windows Server: el mando virtual «no contesta» o el receptor no termina de cerrarse:** ViGEmBus crea un mando de Xbox 360 y necesita el driver de clase de Windows (`xusb22`), que las ediciones Server no traen. Sin él el mando nunca está listo, la ventana lo dice y el puntero y los emuladores siguen funcionando, pero al cerrar el receptor puede quedarse un proceso «terminando» hasta reiniciar. Instala el driver de mando de Xbox 360 de Microsoft o usa el receptor sin mando universal ni vibración.
 - **Los botones salen cambiados en Steam:** Steam tiene su propia capa de mando (Steam Input) y puede remapear cualquier mando a su manera, no solo este. En Steam → Ajustes → Mando, desactiva la compatibilidad para ese juego, o configúralo allí como harías con un mando de Xbox de verdad.
 - **Escribir o buscar dentro del juego:** toca **Teclado** en la cabecera del mando. «Enviar» pega el texto en la ventana que tenga el foco en el PC y «**Enviar + ⏎**» lo manda y pulsa Intro, que es lo que abre la búsqueda. Mientras el teclado está abierto el giro se para, para que la cámara no se vaya sola al mover el móvil escribiendo.
-- **El juego hace cosas raras al mover el móvil:** es el apuntado por giro, que mueve el stick derecho (en The Binding of Isaac, por ejemplo, disparas hacia donde muevas el mando). El móvil lo pregunta la primera vez que conectas en mando universal; para cambiarlo, Ajustes → «Mover el móvil apunta».
-- **Mover el móvil ya no apunta:** ese ajuste está apagado. En Ajustes → «Mover el móvil apunta» se vuelve a encender; vale al momento, sin reconectar. Solo afecta al mando universal: el puntero, Cemu, Dolphin, Switch y RetroArch no lo miran.
-- **La cámara gira sola:** deja el móvil quieto un momento. Si sigue, tu giroscopio deriva más de lo normal: usa el stick derecho de la pantalla, que manda sobre el giro mientras lo tocas, o apaga «Mover el móvil apunta» en Ajustes.
+- **El juego hace cosas raras al mover el móvil:** es el apuntado por giro, que mueve el stick derecho (en The Binding of Isaac, por ejemplo, disparas hacia donde muevas el mando). El móvil lo pregunta la primera vez que conectas en mando universal; para cambiarlo, **Ajustes → Mando y controles → Apuntar con el giroscopio** (o dentro del propio mando en **Mando → Ajustes del mando → Giroscopio**).
+- **Mover el móvil ya no apunta:** ese ajuste está apagado. En **Ajustes → Mando y controles → Apuntar con el giroscopio** (o en los ajustes del perfil dentro del mando) se vuelve a encender; vale al momento, sin reconectar. Solo afecta al mando universal: el puntero, Cemu, Dolphin, Switch y RetroArch no lo miran.
+- **La cámara gira sola:** deja el móvil quieto un momento. Si sigue, tu giroscopio deriva más de lo normal: usa el stick derecho de la pantalla, que manda sobre el giro mientras lo tocas, o apaga «Apuntar con el giroscopio» en Ajustes.
 - **Se ha quedado un botón pulsado:** no debería: el receptor suelta el mando si el móvil deja de mandar durante un segundo. Si pasa, mira `receptor.log` y ábrelo como incidencia.
 - **El juego no ve el mando:** ábrelo después de conectar el móvil. Muchos juegos solo miran los mandos al arrancar.

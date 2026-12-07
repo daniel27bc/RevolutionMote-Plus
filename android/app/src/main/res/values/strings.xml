@@ -18,7 +18,6 @@
     <string name="channel_nunchuk">Nunchuk</string>
     <string name="channel_nunchuk_sub">La otra mano</string>
     <string name="channel_settings">Ajustes</string>
-    <string name="channel_settings_sub">Sensibilidad y más</string>
     <string name="status_disconnected">Sin conexión</string>
     <string name="status_disconnected_pc">Sin conexión · %1$s</string>
     <string name="status_connecting">Conectando…</string>
@@ -117,7 +116,6 @@
     <string name="side_ask_gamepad">¿El GamePad está bien así?</string>
     <string name="link_other_pc">Vincular con otro PC</string>
     <string name="link_other_pc_sub">Escanear un QR nuevo</string>
-    <string name="sens_note">La sensibilidad del puntero se ajusta en la ventana del receptor del PC.</string>
     <string name="update_title">Avisar de versiones nuevas</string>
     <string name="update_sub">Busca versiones y novedades en GitHub al abrir la app y cada hora mientras la usas. Sin identificadores personales.</string>
     <string name="update_available">RevolutionMote+ %1$s disponible</string>
@@ -237,7 +235,7 @@
     <string name="channel_switch">Switch</string>
     <string name="channel_switch_sub">Pro Controller</string>
     <string name="channel_joycon">Joy-Con</string>
-    <string name="channel_joycon_sub">Joy-Con vertical (Switch / Switch 2)</string>
+    <string name="channel_joycon_sub">1 Joy-Con vertical</string>
     <string name="joycon_left">Izquierdo</string>
     <string name="joycon_right">Derecho</string>
     <string name="joycon_line">Jugador %1$d · Joy-Con %2$s</string>
@@ -295,14 +293,13 @@
     <string name="hotkey_pause">Pausa</string>
     <string name="hotkey_screenshot">Captura</string>
     <string name="hotkey_reset">Reiniciar</string>
-    <string name="hotkeys_hint">Rebobinar se mantiene pulsado; el resto son un toque</string>
+    <string name="hotkeys_hint">Mantén Rebobinar; el resto, un toque</string>
 
     <!-- Local Android receiver -->
     <string name="channel_server">Servidor</string>
     <string name="channel_server_sub">Juega en este Android</string>
     <string name="mode_eden">Eden</string>
     <string name="android_receiver_hint">Android · %1$s · Toca para conectar</string>
-    <string name="server_enter_code">Escribe el código que aparece en la pantalla Servidor del otro móvil. También puedes escanear su QR.</string>
     <string name="server_pair_code">Código de conexión</string>
     <string name="server_running_short">Servidor Android activo</string>
     <string name="server_intro">Este móvil ejecuta Dolphin, Eden o RetroArch. Otro móvil con RevolutionMote+ se convierte en tu mando.</string>
@@ -319,39 +316,27 @@
     <string name="server_pair_hint">Usa la misma Wi-Fi o el punto de acceso de este móvil. En el mando: Conectar → Escanear QR, o Conectar con código → elige este servidor y escribe los 4 dígitos.</string>
     <string name="server_qr_description">QR para conectar otro móvil a este servidor Android</string>
     <string name="server_no_network">Conecta este móvil a una Wi-Fi o activa su punto de acceso para mostrar el QR de conexión.</string>
-    <string name="server_players">Mandos conectados</string>
-    <string name="server_waiting_player">Esperando al primer mando… Hasta 4 jugadores.</string>
     <string name="server_player">Jugador %1$d · %2$s</string>
     <string name="server_receiving">Recibiendo controles · %1$d Hz</string>
     <string name="server_waiting_input">Esperando datos del mando…</string>
     <string name="server_emulator_connected">Un emulador está solicitando los controles.</string>
     <string name="server_emulator_waiting">El emulador todavía no ha solicitado los controles.</string>
-    <string name="server_setup_step">2. Prepara el emulador</string>
     <string name="server_setup_hint">RevolutionMote+ asigna los botones y guarda una copia de tus controles anteriores. Solo hay que configurarlo la primera vez o al cambiar los mandos.</string>
     <string name="server_dolphin_details">Dolphin oficial · Mando de Wii, botones, movimiento y Nunchuk en el mismo móvil.</string>
     <string name="server_eden_details">Eden · Mando Pro con botones y los dos sticks.</string>
     <string name="server_eden_motion_limit">Movimiento en Eden: las versiones actuales mezclan el giroscopio del mando con los sensores del móvil servidor. Por eso el movimiento remoto puede interferirse. Los botones y sticks no dependen de esos sensores.</string>
-    <string name="server_select">Usar</string>
-    <string name="server_selected">Activo</string>
-    <string name="server_prepare">Preparar controles</string>
     <string name="server_preparing">Guardando la copia y comprobando los ajustes…</string>
     <string name="server_open_emulator">Abrir %1$s</string>
     <string name="server_install_first">Instala la versión oficial actual de %1$s y ábrela una vez antes de preparar sus controles.</string>
     <string name="server_emulator_missing">No se encuentra el emulador. Instálalo y ábrelo una vez antes de continuar.</string>
     <string name="server_restore">Restaurar controles anteriores</string>
     <string name="server_restore_hint">Se restaurarán los ajustes que RevolutionMote+ cambió en %1$s. Los cambios que hayas hecho después se conservarán. Después deberás cerrar completamente el emulador y abrirlo de nuevo.</string>
-    <string name="server_setup_done">Controles de %1$s guardados y comprobados. Termina el último paso para empezar a jugar.</string>
-    <string name="server_setup_error">No se han podido completar los ajustes. %1$s</string>
     <string name="server_no_picker">No se encuentra el selector de archivos de Android. Habilita la aplicación Archivos del sistema y vuelve a intentarlo.</string>
-    <string name="server_restart_step">3. Reinicia el emulador</string>
-    <string name="server_restart_hint">Para que %1$s lea los nuevos controles, abre su información de aplicación y pulsa Forzar detención. Luego vuelve aquí y ábrelo. Deslizarlo de recientes puede no ser suficiente. Hazlo sin una partida abierta.</string>
-    <string name="server_app_info">Abrir información de la aplicación</string>
     <string name="server_app_info_missing">Abre Ajustes de Android → Aplicaciones → el emulador → Forzar detención. Después vuelve a RevolutionMote+.</string>
     <string name="server_change_players_hint">Si añades jugadores o cambias el Nunchuk, vuelve a preparar los controles con esos mandos conectados y reinicia el emulador. El jugador 1 puede cambiar entre Dolphin, Eden y RetroArch desde su mando.</string>
     <string name="server_preserved_changes">Se han conservado %1$d cambios que hiciste después de la copia.</string>
     <string name="server_done">Entendido</string>
     <string name="server_code_failed">El código no es correcto o ha cambiado. Pulsa Conectar con código, elige el PC o móvil e introduce el código que muestra ahora. También puedes escanear su QR.</string>
-    <string name="server_restart_confirmed_open">Ya he forzado la detención: abrir</string>
     <string name="setup_error_access">No se puede acceder a la carpeta del emulador. Cierra el emulador y selecciona de nuevo su carpeta. Las copias guardadas se conservan.</string>
     <string name="setup_error_selection">Elige la carpeta del propio emulador. En el menú lateral del selector de Android, toca Dolphin o Eden y pulsa Usar esta carpeta. No selecciones Android/data ni otra carpeta.</string>
     <string name="setup_error_permission">Falta permiso para leer y escribir. Selecciona de nuevo la carpeta del emulador y permite el acceso para poder guardar y restaurar los controles.</string>
@@ -485,10 +470,8 @@
     <string name="pad_aim_ask_body">Girar el móvil mueve el stick derecho y el juego lo nota: en The Binding of Isaac disparas hacia donde lo muevas y en Until Dawn hay que dejarlo quieto. Se cambia en Ajustes.</string>
     <string name="pad_aim_no">Sin giro</string>
     <string name="pad_aim_yes">Con giro</string>
-    <string name="pad_aim_title">Mover el móvil apunta (mando universal)</string>
-    <string name="pad_aim_sub">Solo en el mando universal: girar el móvil mueve el stick derecho. El stick derecho de la pantalla siempre manda sobre el giro.</string>
 
-    <!-- Nuevos ajustes para Fork -->
+    <!-- Mando universal y personalización -->
     <string name="vol_up_label">Acción de Volumen +</string>
     <string name="vol_down_label">Acción de Volumen −</string>
     <string name="right_stick_title">Stick Derecho y Modo Trackpad</string>
@@ -497,11 +480,8 @@
     <string name="mode_trackpad">Modo Trackpad</string>
     <string name="anti_deadzone_title">Anti-Zona Muerta</string>
     <string name="anti_deadzone_sub">Compensa la zona muerta interna de los juegos de PC para que el stick responda al más mínimo toque</string>
-    <string name="sensitivity_title">Sensibilidad Trackpad</string>
     <string name="layout_reset_title">Disposición de controles</string>
     <string name="layout_reset_btn">Borrar todos los perfiles de diseño</string>
-    <string name="layout_reset_done">Controles restablecidos</string>
-    <string name="layout_edit_banner">MODO EDICIÓN: Arrastra los controles por la pantalla</string>
     <string name="layout_save">Guardar diseño</string>
     <string name="layout_reset">Restablecer</string>
     <string name="layout_edit_btn">Editar diseño</string>
@@ -535,9 +515,6 @@
     <string name="ed_copy_suffix"> (copia)</string>
     <string name="orientation_lock">Bloquear la orientación actual</string>
     <string name="orientation_unlock">Desbloquear la orientación</string>
-    <string name="pad_aim_hold_title">Solo al mantener ZL / LT</string>
-    <string name="pad_aim_hold_sub">Gyro aiming: el giro apunta solo mientras mantienes el gatillo de apuntar</string>
-    <string name="pad_aim_scale_title">Sensibilidad del giro</string>
     <string name="haptic_title">Vibración de los botones</string>
     <string name="haptic_sub">Un clic corto y seco, como un botón de verdad. «Media» y «Fuerte» también hacen un tic al soltar; en «Personalizada» eliges fuerza y tipo.</string>
     <string name="haptic_off">Apagada</string>
@@ -552,8 +529,6 @@
     <string name="ed_gyro_button">Botón de giroscopio</string>
     <string name="ed_pad_settings">Ajustes del mando</string>
     <string name="gyro_short">GIRO</string>
-    <string name="gyro_on">Giro sí</string>
-    <string name="gyro_off">Giro no</string>
     <string name="look_title">Cámara en el espacio libre</string>
     <string name="look_sub">Como en CoD Mobile: desliza el dedo en cualquier hueco sin controles para girar la cámara. El stick o trackpad derecho sigue funcionando para moverte por menús</string>
     <string name="look_off">Apagada</string>
@@ -592,19 +567,14 @@
     <string name="inertia_title">Inercia</string>
     <string name="inertia_sub">Al soltar el dedo en movimiento, el giro sigue un poco y se va frenando</string>
     <string name="inertia_amount">Duración de la inercia</string>
-    <string name="pointer_trackpad_chip">Trackpad</string>
     <string name="pointer_trackpad_title">Ratón con el dedo (modo puntero)</string>
     <string name="pointer_trackpad_sub">En modo puntero (mando de Wii o modo ratón del mando universal), desliza el dedo en cualquier hueco para mover el ratón del PC, como el trackpad de un portátil. Mientras está activo, mover el móvil no mueve el cursor</string>
-    <string name="pointer_trackpad_enable">Mover el ratón con el dedo</string>
     <string name="mouse_mode_badge">Ratón</string>
-    <string name="mouse_mode_title">Modo ratón (giro = ratón, A / B = clics)</string>
     <string name="input_mode_title">Mando o ratón</string>
     <string name="input_mode_mouse">Ratón</string>
     <string name="input_mode_pad">Mando</string>
     <string name="mousepad_label_mouse">RATÓN</string>
     <string name="mousepad_label_pad">CÁMARA</string>
-    <string name="mouse_left_short">IZQ</string>
-    <string name="mouse_right_short">DER</string>
     <string name="keyboard_short">TECLADO</string>
     <string name="ed_mouse_pad">Touchpad de ratón</string>
     <string name="ed_mouse_left">Clic izquierdo</string>
@@ -653,6 +623,9 @@
     <string name="kbm_bt_visible">Hacerse visible</string>
     <string name="kbm_type_here">Escribe aquí</string>
     <string name="kbm_send">Enviar</string>
+    <string name="kbm_input_direct">Directo</string>
+    <string name="kbm_input_on_send">Al enviar</string>
+    <string name="kbm_type_direct">Escribe en directo…</string>
     <!-- v1.3: diagnóstico, ajustes por secciones, acento, puntero de tres modos -->
     <string name="accent_title">Color de acento</string>
     <string name="accent_sub">El color de los botones, interruptores y lo seleccionado</string>
@@ -712,7 +685,6 @@
     <string name="diag_haptic_try">Probar un toque</string>
     <string name="ed_undo">Deshacer</string>
     <string name="ed_snap">Imán</string>
-    <string name="ed_mirror">Espejo (zurdos)</string>
     <string name="ed_precision">Precisión (mantener)</string>
     <string name="ed_recenter">Recentrar</string>
     <string name="mode_chips_expand">Mostrar los modos</string>
@@ -824,7 +796,7 @@
     <string name="present_prev">Anterior</string>
     <string name="present_next">Siguiente</string>
     <string name="present_vol_hint">Los botones de volumen también pasan diapositivas</string>
-    <string name="kbm_media_app_hint">Por la app, necesita el receptor 1.4</string>
+    <string name="kbm_media_app_hint">Por la app, necesita receptor 1.4 o superior</string>
     <string name="share_qr">Compartir por QR</string>
     <string name="share_qr_scan">Leer QR</string>
     <string name="share_qr_scan_prompt">Apunta al QR del perfil en el otro móvil</string>

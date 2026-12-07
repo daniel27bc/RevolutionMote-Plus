@@ -1,34 +1,47 @@
-# Jugar a la Switch con PepoMote
+# Jugar a Switch y Switch 2 con RevolutionMote+
 
-El modo **Switch** convierte el móvil en un **Pro Controller** para
-**Eden**, con botones, sticks y movimiento cuando el móvil tiene giroscopio. Usa el servidor DSU del receptor;
-no necesita un driver de mando virtual. Ryujinx requiere otra integración y
-no está incluido en este modo todavía.
+El modo **Switch** convierte el móvil en un **Pro Controller**, un par de
+**Joy-Con** o un **Joy-Con único en vertical** (izquierdo o derecho) para
+**Eden** (Switch) y **Lichii**, **Eglantine** o **Eden-NX2** (Switch 2), con
+botones, sticks y movimiento cuando el móvil tiene giroscopio. Usa el servidor
+DSU del receptor; no necesita un driver de mando virtual. Ryujinx requiere otra
+integración y no está incluido en este modo todavía.
 
 ## Primera partida
 
-1. Abre el receptor de PepoMote en el PC y conecta el móvil al mismo PC.
-2. **Cierra Eden**. En el móvil toca **Switch**: se abre directamente el Pro Controller.
-3. Espera el aviso de que Switch está listo. Abre Eden y juega.
+1. Abre el receptor de RevolutionMote+ en el PC y conecta el móvil al mismo PC.
+2. **Cierra el emulador** (Eden, Lichii, Eglantine o Eden-NX2). En el móvil toca
+   **Switch** (apaisado) o **Joy-Con** (vertical para jugar con una mano).
+3. Espera el aviso de que Switch está listo. Abre el emulador y juega.
 
-PepoMote escribe los mandos en `qt-config.ini`, con una copia de seguridad en
-`qt-config.ini.pepomote.bak`. Si Eden está abierto, espera a que lo cierres:
-Eden guarda su propia configuración al salir y no puede recibir estos cambios
-en caliente. Cambia el número de mandos con Eden cerrado.
+El receptor escribe los mandos en `qt-config.ini`, con una copia de seguridad en
+`qt-config.ini.pepomote.bak`. Si el emulador está abierto, espera a que lo
+cierres: guarda su propia configuración al salir y no puede recibir estos
+cambios en caliente. Cambia el número de mandos con el emulador cerrado.
 
 La configuración permanece entre sesiones. Después de configurarlo una vez,
-puedes conectar el móvil antes o después de abrir Eden. Si cambias el reparto,
-cierra y vuelve a abrir Eden.
+puedes conectar el móvil antes o después de abrir el emulador. Si cambias el
+reparto de jugadores, ciérralo y vuelve a abrirlo.
 
-## Pro Controller y multijugador
+## Selector de layout, Joy-Con vertical y multijugador
 
-Cada móvil es un Pro Controller completo e independiente: dos sticks con sus
-pulsaciones, cruceta, A/B/X/Y, L/R/ZL/ZR, −/+, Home y Capturar. Puedes conectar
-hasta cuatro móviles, uno por jugador. Conecta los mandos con Eden cerrado
-para que se configure el reparto antes de abrir el juego.
+En la cabecera del mando de Switch puedes cambiar al instante entre cuatro
+diseños sin salir de la partida:
 
-Las preferencias de Joy-Con de las primeras pruebas se convierten a Pro
-Controller automáticamente. Ya no hay selector de tipos de mando en Switch.
+- **Pro** (*Pro Controller*, apaisado): dos sticks con sus pulsaciones, cruceta,
+  A/B/X/Y, L/R/ZL/ZR, −/+, Home y Capturar.
+- **2 Joy-Con** (*Dual Joy-Con*, apaisado): interfaz visual con los dos Joy-Con
+  en azul y rojo neón.
+- **Joy-Con I** y **Joy-Con D** (un único Joy-Con en **modo vertical**): pensado
+  para jugar con una sola mano a juegos de movimiento (como *Nintendo Switch 2
+  Sports Resort*), con `L`/`ZL`/`SL`/`SR`/`−`/`Captura` o
+  `R`/`ZR`/`SL`/`SR`/`+`/`Home`, stick y sensores en vertical. También puedes
+  entrar directamente desde la tarjeta **Joy-Con** en Inicio.
+
+Puedes conectar hasta cuatro móviles a la vez: cada móvil se configura como un
+jugador independiente (`J1`, `J2`…) con el diseño o lado que elija. Conecta los
+mandos con el emulador cerrado para que se configure el reparto antes de abrir
+el juego.
 
 **Capturar** y **Home** corresponden a los botones de Switch. El modo no usa
 pantalla táctil, transmisión de vídeo ni micrófono de Wii U. El rol Nunchuk no
