@@ -2,7 +2,7 @@
 use crate::ini::{
     self, parse_ini, qt_effective, quoted, serialize_ini, set_qt_key, set_section, Ini,
 };
-use crate::state::SwitchPlayer;
+use crate::state::{SwitchPad, SwitchPlayer};
 use std::net::Ipv4Addr;
 
 pub(super) const DSU_IP: Ipv4Addr = Ipv4Addr::new(127, 0, 0, 1);
@@ -59,6 +59,31 @@ pub(super) fn managed_keys(index: u8) -> Vec<String> {
         .collect()
 }
 
+/// Qué botón DSU lleva cada botón del emulador según el tipo de mando.
+///
+/// En un único Joy-Con, los hombros del lado contrario no existen y sirven
+/// para SL/SR sin ampliar el protocolo PMP/DSU:
+/// - Joy-Con derecho (`type=3`): `slright` ← L (1024), `srright` ← ZL (256)
+/// - Joy-Con izquierdo (`type=2`): `slleft` ← R (2048), `srleft` ← ZR (512)
+fn button_id_for(kind: SwitchPad, name: &str, default_id: u32) -> u32 {
+    match kind {
+        SwitchPad::Pro => default_id,
+        SwitchPad::JoyConR => match name {
+            "a" | "b" | "x" | "y" | "r" | "zr" | "plus" | "home" | "rstick" => default_id,
+            "slright" => 1024,
+            "srright" => 256,
+            _ => 0,
+        },
+        SwitchPad::JoyConL => match name {
+            "dleft" | "dup" | "dright" | "ddown" | "l" | "zl" | "minus" | "screenshot"
+            | "lstick" => default_id,
+            "slleft" => 2048,
+            "srleft" => 512,
+            _ => 0,
+        },
+    }
+}
+
 pub(super) fn player_values(pl: &SwitchPlayer, guid: &str, port: u16) -> Vec<(String, String)> {
     let bind = |fields: &str, slot: u8| {
         quoted(&format!(
@@ -75,18 +100,40 @@ pub(super) fn player_values(pl: &SwitchPlayer, guid: &str, port: u16) -> Vec<(St
         }
     };
     let slot = pl.dsu_slot;
+    let controller_type = match pl.kind {
+        SwitchPad::Pro => "0",
+        SwitchPad::JoyConL => "2",
+        SwitchPad::JoyConR => "3",
+    };
     let mut values = vec![
-        ("type".into(), "0".into()),
+        ("type".into(), controller_type.into()),
         ("connected".into(), "true".into()),
     ];
     for (name, id) in BUTTONS {
-        values.push((format!("button_{name}"), button(id, slot)));
+        let mapped = button_id_for(pl.kind, name, id);
+        values.push((format!("button_{name}"), button(mapped, slot)));
     }
+    let lstick = match pl.kind {
+        SwitchPad::Pro | SwitchPad::JoyConL => axis("axis_x:0,axis_y:1", slot),
+        SwitchPad::JoyConR => "[empty]".to_owned(),
+    };
+    let rstick = match pl.kind {
+        SwitchPad::Pro | SwitchPad::JoyConR => axis("axis_x:2,axis_y:3", slot),
+        SwitchPad::JoyConL => "[empty]".to_owned(),
+    };
+    let motion_left = match pl.kind {
+        SwitchPad::Pro | SwitchPad::JoyConL => bind("motion:0", slot),
+        SwitchPad::JoyConR => "[empty]".to_owned(),
+    };
+    let motion_right = match pl.kind {
+        SwitchPad::Pro | SwitchPad::JoyConR => bind("motion:0", slot),
+        SwitchPad::JoyConL => "[empty]".to_owned(),
+    };
     values.extend([
-        ("lstick".into(), axis("axis_x:0,axis_y:1", slot)),
-        ("rstick".into(), axis("axis_x:2,axis_y:3", slot)),
-        ("motionleft".into(), bind("motion:0", slot)),
-        ("motionright".into(), bind("motion:0", slot)),
+        ("lstick".into(), lstick),
+        ("rstick".into(), rstick),
+        ("motionleft".into(), motion_left),
+        ("motionright".into(), motion_right),
     ]);
     values
         .into_iter()

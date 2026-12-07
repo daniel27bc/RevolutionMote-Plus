@@ -236,6 +236,12 @@
     <string name="kb_click_sub">El botón Teclado hace primero un clic izquierdo donde apuntas, para dejar el cursor en el campo. Apagado, haz tú el clic con A antes de escribir.</string>
     <string name="channel_switch">Switch</string>
     <string name="channel_switch_sub">Pro Controller</string>
+    <string name="channel_joycon">Joy-Con</string>
+    <string name="channel_joycon_sub">Joy-Con vertical (Switch / Switch 2)</string>
+    <string name="joycon_left">Izquierdo</string>
+    <string name="joycon_right">Derecho</string>
+    <string name="joycon_line">Jugador %1$d · Joy-Con %2$s</string>
+    <string name="joycon_capture_short">Captura</string>
     <string name="mode_switch">Switch</string>
     <string name="activating_switch">Activando Switch…</string>
     <string name="capture">Capturar</string>

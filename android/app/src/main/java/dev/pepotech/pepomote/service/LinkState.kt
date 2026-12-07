@@ -104,6 +104,8 @@ object LinkState {
 
     const val PAD_GAMEPAD = "gamepad"
     const val PAD_PRO = "pro"
+    const val PAD_JOYCON_R = "joycon_r"
+    const val PAD_JOYCON_L = "joycon_l"
     const val PAD_WIIMOTE = "wiimote"
     /** Modo RetroArch: mando apaisado de dos sticks, mando de NES (de lado) o pistola de luz. */
     const val PAD_RETROPAD = "retropad"
@@ -300,6 +302,30 @@ object LinkState {
         } else {
             pendingDriverPrompt = selected == MODE_GAMEPAD && driverPrompt
             pendingMode = selected
+        }
+    }
+
+    /**
+     * Abre el modo Switch como un único Joy-Con en vertical (`joycon_r` o `joycon_l`).
+     * Si ya estamos en modo Switch, cambia el tipo de mando directamente; si no,
+     * pide el modo Switch con intención optimista [PadIntent.JoyCon].
+     */
+    fun requestJoyCon(side: String) {
+        val normalized = if (side == PAD_JOYCON_L) PAD_JOYCON_L else PAD_JOYCON_R
+        val connected = _flow.value as? UiLink.Connected
+        ButtonState.reset()
+        if (connected != null && connected.mode == MODE_SWITCH && connected.supportsSwitch) {
+            _intent.value = PadIntent.None
+            sendPad?.invoke(normalized)
+            return
+        }
+        _intent.value = PadIntent.JoyCon
+        val send = sendMode
+        if (send != null && connected != null) {
+            send(MODE_SWITCH)
+        } else {
+            pendingDriverPrompt = false
+            pendingMode = MODE_SWITCH
         }
     }
 

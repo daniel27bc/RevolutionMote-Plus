@@ -399,46 +399,53 @@ pub enum SwitchPad {
     /// Pro Controller, con movimiento si el móvil dispone del sensor.
     #[default]
     Pro,
+    /// Un único Joy-Con izquierdo en vertical (p. ej. Switch / Switch 2 Sports).
+    JoyConL,
+    /// Un único Joy-Con derecho en vertical (p. ej. Switch / Switch 2 Sports).
+    JoyConR,
 }
 
 impl SwitchPad {
     pub fn as_str(self) -> &'static str {
         match self {
             SwitchPad::Pro => "pro",
+            SwitchPad::JoyConL => "joycon_l",
+            SwitchPad::JoyConR => "joycon_r",
         }
     }
 
     /// Nombre del protocolo → tipo; None si no es vocabulario de Switch.
     pub fn parse(s: &str) -> Option<SwitchPad> {
         match s {
-            // Migración de las primeras versiones de prueba: nunca se vuelve
-            // a configurar un Joy-Con ni a compartir jugador entre móviles.
-            "pro" | "joycons" | "joycon_side" | "joycon_r" => Some(SwitchPad::Pro),
+            "pro" | "joycons" | "joycon_side" => Some(SwitchPad::Pro),
+            "joycon_l" => Some(SwitchPad::JoyConL),
+            "joycon_r" => Some(SwitchPad::JoyConR),
             _ => None,
         }
     }
 }
 
-/// Un jugador tal como se configura en Eden (`player_{index}_*`).
+/// Un jugador tal como se configura en Eden / Lichii (`player_{index}_*`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SwitchPlayer {
-    /// Índice del jugador en Eden (jugador − 1).
+    /// Índice del jugador en el emulador (jugador − 1).
     pub index: u8,
     pub kind: SwitchPad,
     /// Pad DSU del móvil: todos los botones, sticks y movimiento del jugador.
     pub dsu_slot: u8,
 }
 
-/// Reparto para Eden: cada móvil mando es un Pro Controller independiente
-/// (J1.. por slot). Los Nunchuk no tienen papel en Switch.
+/// Reparto para Switch: cada móvil mando es un jugador independiente (J1..
+/// por slot) con el mando que eligió (Pro o Joy-Con único en vertical). Los
+/// Nunchuk no tienen papel en Switch.
 pub fn switch_layout(players: &[Option<PlayerInfo>]) -> Vec<SwitchPlayer> {
     (0..players.len())
         .filter_map(|i| players[i].as_ref().map(|p| (i as u8, p)))
         .filter(|(_, p)| p.role == Role::Wiimote)
         .enumerate()
-        .map(|(index, (slot, _))| SwitchPlayer {
+        .map(|(index, (slot, p))| SwitchPlayer {
             index: index as u8,
-            kind: SwitchPad::Pro,
+            kind: p.switch_pad,
             dsu_slot: slot,
         })
         .collect()
@@ -958,7 +965,7 @@ mod tests {
 
     #[test]
     fn requested_retired_switch_choices_migrate_to_pro() {
-        for old in ["joycons", "joycon_side", "joycon_r"] {
+        for old in ["joycons", "joycon_side"] {
             assert_eq!(SwitchPad::parse(old), Some(SwitchPad::Pro), "legacy choice {old}");
         }
     }
@@ -1017,7 +1024,7 @@ mod tests {
 
     #[test]
     fn tipos_de_mando_de_switch_por_nombre() {
-        for p in [SwitchPad::Pro] {
+        for p in [SwitchPad::Pro, SwitchPad::JoyConL, SwitchPad::JoyConR] {
             assert_eq!(SwitchPad::parse(p.as_str()), Some(p));
         }
         assert_eq!(SwitchPad::parse("gamepad"), None, "vocabulario de Cemu, no de Switch");
@@ -1027,14 +1034,14 @@ mod tests {
 
     #[test]
     fn reparto_para_switch() {
-        // Dos Pro; el Nunchuk y los slots vacíos no cuentan como jugadores.
-        let p = [switch_player(SwitchPad::Pro), None, switch_player(SwitchPad::Pro), player(Role::Nunchuk)];
+        // Dos mandos (Pro + Joy-Con derecho); Nunchuk y slots vacíos no cuentan.
+        let p = [switch_player(SwitchPad::Pro), None, switch_player(SwitchPad::JoyConR), player(Role::Nunchuk)];
         assert_eq!(switch_layout(&p), vec![
             SwitchPlayer { index: 0, kind: SwitchPad::Pro, dsu_slot: 0 },
-            SwitchPlayer { index: 1, kind: SwitchPad::Pro, dsu_slot: 2 },
+            SwitchPlayer { index: 1, kind: SwitchPad::JoyConR, dsu_slot: 2 },
         ]);
         assert_eq!(effective_pad(Mode::Switch, &p, 0), "pro");
-        assert_eq!(effective_pad(Mode::Switch, &p, 2), "pro");
+        assert_eq!(effective_pad(Mode::Switch, &p, 2), "joycon_r");
         assert_eq!(effective_pad(Mode::Switch, &p, 3), "nunchuk", "sin papel en Switch");
         assert_eq!(effective_pad(Mode::Switch, &p, 1), "pro", "slot vacío: valor por defecto");
         assert_eq!(effective_pad(Mode::Cemu, &p, 0), "gamepad");
@@ -1043,17 +1050,19 @@ mod tests {
     }
 
     #[test]
-    fn preferencias_antiguas_dan_jugadores_pro_independientes() {
-        let p = ["pro", "joycons", "joycon_r", "joycon_side"]
-            .map(|name| switch_player(SwitchPad::parse(name).unwrap()));
+    fn dos_moviles_con_joycon_son_dos_jugadores_independientes() {
+        let p = [switch_player(SwitchPad::JoyConR), switch_player(SwitchPad::JoyConL), None, None];
         let layout = switch_layout(&p);
-        assert_eq!(layout.len(), 4, "ningún móvil comparte jugador");
-        for (slot, pl) in layout.iter().enumerate() {
-            assert_eq!(*pl, SwitchPlayer { index: slot as u8, kind: SwitchPad::Pro, dsu_slot: slot as u8 });
-            assert_eq!(pad_state(Mode::Switch, &p, slot as u8), PadState {
-                mode: Mode::Switch, pad: "pro", player: slot as u8 + 1,
-            });
-        }
+        assert_eq!(layout, vec![
+            SwitchPlayer { index: 0, kind: SwitchPad::JoyConR, dsu_slot: 0 },
+            SwitchPlayer { index: 1, kind: SwitchPad::JoyConL, dsu_slot: 1 },
+        ]);
+        assert_eq!(pad_state(Mode::Switch, &p, 0), PadState {
+            mode: Mode::Switch, pad: "joycon_r", player: 1,
+        });
+        assert_eq!(pad_state(Mode::Switch, &p, 1), PadState {
+            mode: Mode::Switch, pad: "joycon_l", player: 2,
+        });
     }
 
     #[test]

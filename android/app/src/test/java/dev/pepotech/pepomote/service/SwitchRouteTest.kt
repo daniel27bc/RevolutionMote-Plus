@@ -30,16 +30,24 @@ class SwitchRouteTest {
         assertEquals(PadScreen.Wii, Route.route(UiLink.Disconnected, PadIntent.Switch))
     }
 
-    @Test fun staleJoyConAssignmentsAlwaysUseTheFullProController() {
-        for (pad in listOf("pro", "joycons", "joycon_r", "joycon_side", "wiimote", "unknown")) {
+    @Test fun staleJoyConAssignmentsUseProWhileVerticalJoyConUsesJoyConScreen() {
+        for (pad in listOf("pro", "joycons", "joycon_side", "wiimote", "unknown")) {
             assertEquals(PadScreen.GamePad, Route.route(link(pad), PadIntent.None))
             assertTrue(Route.forcesLandscape(link(pad), PadIntent.None))
         }
+        for (pad in listOf(LinkState.PAD_JOYCON_R, LinkState.PAD_JOYCON_L)) {
+            assertEquals(PadScreen.JoyCon, Route.route(link(pad), PadIntent.None))
+            assertFalse(Route.forcesLandscape(link(pad), PadIntent.None))
+            assertTrue(Route.isJoyCon(link(pad)))
+            assertFalse(Route.isGamePad(link(pad)))
+        }
     }
 
-    @Test fun switchOffersOnlyProController() {
-        assertEquals(listOf(PadScreen.GamePad, PadScreen.Wii, PadScreen.Nunchuk), PadScreen.entries)
+    @Test fun switchOffersProControllerAndVerticalJoyCon() {
+        assertEquals(listOf(PadScreen.GamePad, PadScreen.JoyCon, PadScreen.Wii, PadScreen.Nunchuk), PadScreen.entries)
         assertTrue(Route.forcesLandscape(link(), PadIntent.None))
+        assertEquals(PadScreen.JoyCon, Route.route(UiLink.Connecting, PadIntent.JoyCon))
+        assertEquals("switch", Route.displayMode(link().copy(mode = "pointer"), PadIntent.JoyCon))
     }
 
     @Test fun failedSwitchRequestCanRecoverToTheConfirmedMode() {
@@ -48,8 +56,10 @@ class SwitchRouteTest {
         assertEquals(PadIntent.None, rejected.intent)
         assertEquals(Route.WARN_NEEDS_SWITCH, rejected.warning)
         assertEquals(PadScreen.Wii, Route.route(old, rejected.intent))
+        assertEquals(Route.WARN_NEEDS_SWITCH, Route.afterModeEcho(PadIntent.JoyCon, "pointer", old).warning)
         assertEquals(Route.WARN_PLAYER_1, Route.afterModeEcho(PadIntent.Switch, "pointer", link().copy(slot = 1)).warning)
         assertNull(Route.afterModeEcho(PadIntent.Switch, "switch", link()).warning)
+        assertNull(Route.afterModeEcho(PadIntent.JoyCon, "switch", link()).warning)
         assertNull(Route.afterModeEcho(PadIntent.Switch, "dolphin", link(), byPc = true).warning)
     }
 
@@ -58,9 +68,11 @@ class SwitchRouteTest {
         assertEquals("gamepad", PadPreference.normalize("cemu", "joycons"))
         assertEquals("pro", PadPreference.normalize("switch", "wiimote"))
         assertEquals("pro", PadPreference.normalize("switch", null))
-        for (pad in listOf("joycons", "joycon_side", "joycon_r", "gamepad", "pro")) {
+        for (pad in listOf("joycons", "joycon_side", "gamepad", "pro")) {
             assertEquals("pro", PadPreference.normalize("switch", pad))
         }
+        assertEquals("joycon_r", PadPreference.normalize("switch", "joycon_r"))
+        assertEquals("joycon_l", PadPreference.normalize("switch", "joycon_l"))
         assertNull(PadPreference.key("pointer"))
     }
 }

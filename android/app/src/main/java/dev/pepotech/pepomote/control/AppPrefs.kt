@@ -25,6 +25,28 @@ object AppPrefs {
         }
     }
 
+    /** Lado preferido del Joy-Con único en vertical (`joycon_r` por defecto, o `joycon_l`). */
+    fun joyConSide(context: Context): String {
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("joyConSide", dev.pepotech.pepomote.service.LinkState.PAD_JOYCON_R)
+        return if (saved == dev.pepotech.pepomote.service.LinkState.PAD_JOYCON_L) {
+            dev.pepotech.pepomote.service.LinkState.PAD_JOYCON_L
+        } else {
+            dev.pepotech.pepomote.service.LinkState.PAD_JOYCON_R
+        }
+    }
+
+    fun setJoyConSide(context: Context, side: String) {
+        val normalized = if (side == dev.pepotech.pepomote.service.LinkState.PAD_JOYCON_L) {
+            dev.pepotech.pepomote.service.LinkState.PAD_JOYCON_L
+        } else {
+            dev.pepotech.pepomote.service.LinkState.PAD_JOYCON_R
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString("joyConSide", normalized)
+        }
+    }
+
     /** RetroArch: mando de consola elegido a mano (JSON de [RetroLayoutChoice]). */
     fun retroLayoutChoice(context: Context): RetroLayoutChoice =
         RetroLayoutChoice.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("retroLayouts", null))

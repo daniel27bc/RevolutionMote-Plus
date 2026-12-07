@@ -105,7 +105,8 @@ fun HomeScreen(
     onDeviceDisconnect: () -> Unit = {},
     onDeviceForget: (String) -> Unit = {},
     onDirectDsu: (() -> Unit)? = null,
-    onMicrophone: () -> Unit = {}
+    onMicrophone: () -> Unit = {},
+    onJoyCon: () -> Unit = {}
 ) {
     // Qué hace cada tarjeta de modo (las de siempre; aquí solo se reparten)
     val open: (HomeEntry) -> Unit = { e ->
@@ -114,6 +115,7 @@ fun HomeScreen(
             HomeEntry.Dolphin -> onDolphin()
             HomeEntry.WiiU -> onWiiU()
             HomeEntry.Switch -> onSwitch()
+            HomeEntry.JoyCon -> onJoyCon()
             HomeEntry.RetroArch -> onRetroArch()
             HomeEntry.Nunchuk -> onNunchuk()
             HomeEntry.Gamepad -> onGamepad()
@@ -478,6 +480,7 @@ private fun entryTitle(e: HomeEntry, androidReceiver: Boolean): String = stringR
         HomeEntry.Dolphin -> R.string.channel_dolphin
         HomeEntry.WiiU -> R.string.channel_wiiu
         HomeEntry.Switch -> if (androidReceiver) R.string.mode_eden else R.string.channel_switch
+        HomeEntry.JoyCon -> R.string.channel_joycon
         HomeEntry.RetroArch -> R.string.channel_retroarch
         HomeEntry.Nunchuk -> R.string.channel_nunchuk
         HomeEntry.Gamepad -> R.string.channel_gamepad
@@ -514,6 +517,12 @@ private fun EntryCard(
         HomeEntry.Switch -> ChannelCard(
             title = title, subtitle = subtitle ?: stringResource(R.string.channel_switch_sub),
             glyph = ChannelGlyph.Switch, image = R.drawable.logo_switch, accent = PepoColors.Error,
+            wide = wide, onLongClick = onLongClick, onClick = onClick
+        )
+        // Joy-Con único en vertical (Switch / Switch 2: Lichii, Eglantine, Eden)
+        HomeEntry.JoyCon -> ChannelCard(
+            title = title, subtitle = subtitle ?: stringResource(R.string.channel_joycon_sub),
+            glyph = ChannelGlyph.JoyCon, accent = Color(0xFFFF3C28),
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // RetroArch: la pistola necesita el ratón del receptor de PC.

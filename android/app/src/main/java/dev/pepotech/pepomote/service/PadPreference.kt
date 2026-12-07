@@ -2,6 +2,9 @@ package dev.pepotech.pepomote.service
 
 /** Saved requests are separate for Wii U, Switch and RetroArch. */
 object PadPreference {
+    /** Mandos de Switch / Switch 2 (mensaje `pad`, PROTOCOL.md §3). */
+    val SWITCH_PADS = listOf(LinkState.PAD_PRO, LinkState.PAD_JOYCON_R, LinkState.PAD_JOYCON_L)
+
     /** Mandos de RetroArch (mensaje `pad`, PROTOCOL.md §3). */
     val RETRO_PADS = listOf(LinkState.PAD_RETROPAD, LinkState.PAD_NES, LinkState.PAD_GUN)
 
@@ -13,17 +16,17 @@ object PadPreference {
     }
 
     fun normalize(mode: String, pad: String?): String = when (mode) {
-        "switch" -> "pro"
+        "switch" -> if (pad in SWITCH_PADS) pad!! else LinkState.PAD_PRO
         "retroarch" -> if (pad in RETRO_PADS) pad!! else LinkState.PAD_RETROPAD
         else -> if (pad == "wiimote") "wiimote" else "gamepad"
     }
 
     /**
-     * Switch always uses Pro, including obsolete saved or received controller
-     * names; RetroArch only its three pads (anything else is the RetroPad).
+     * Switch acepta Pro y Joy-Con único vertical (derecho o izquierdo);
+     * RetroArch solo sus tres mandos (cualquier otro pasa a RetroPad).
      */
     fun effective(mode: String, pad: String): String = when (mode) {
-        "switch" -> "pro"
+        "switch" -> normalize(mode, pad)
         "retroarch" -> normalize(mode, pad)
         else -> pad
     }

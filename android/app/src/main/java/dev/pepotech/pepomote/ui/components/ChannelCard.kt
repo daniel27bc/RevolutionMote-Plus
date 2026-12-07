@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import dev.pepotech.pepomote.ui.theme.PepoColors
 
 // Glifos propios, dibujados a mano — nada de iconografía ajena.
-enum class ChannelGlyph { Qr, Pad, Pointer, Stick, GamePad, Switch, Gear, Server, Retro, Keyboard, Wiimote, Nunchuk, Dolphin, Xbox, Invader, WiiU, Kbm }
+enum class ChannelGlyph { Qr, Pad, Pointer, Stick, GamePad, Switch, JoyCon, Gear, Server, Retro, Keyboard, Wiimote, Nunchuk, Dolphin, Xbox, Invader, WiiU, Kbm }
 
 /** `wide`: tarjeta apaisada a todo el ancho (glifo a la izquierda, textos al lado). */
 @OptIn(ExperimentalFoundationApi::class)
@@ -164,6 +164,7 @@ private fun DrawScope.drawGlyph(glyph: ChannelGlyph, accent: Color, ink: Color, 
         ChannelGlyph.Stick -> drawStickGlyph(accent)
         ChannelGlyph.GamePad -> drawGamePadGlyph(accent)
         ChannelGlyph.Switch -> drawSwitchSplitGlyph()
+        ChannelGlyph.JoyCon -> drawJoyConGlyph(accent, card)
         ChannelGlyph.Gear -> drawGearGlyph(accent)
         ChannelGlyph.Server -> drawServerGlyph(accent)
         ChannelGlyph.Retro -> drawRetroGlyph(accent)
@@ -518,6 +519,58 @@ private fun DrawScope.drawGearGlyph(accent: Color) {
     }
     drawCircle(color = accent, radius = rOut * 0.72f, center = c, style = Stroke(width = size.width * 0.10f))
     drawCircle(color = accent, radius = rIn, center = c)
+}
+
+/**
+ * Un único Joy-Con en vertical: silueta con borde izquierdo recto (raíl) y
+ * lado derecho redondeado, botón +, cuatro botones en diamante, stick y Home.
+ */
+private fun DrawScope.drawJoyConGlyph(accent: Color, hole: Color) {
+    val w = size.width
+    val h = size.height
+    val left = w * 0.28f
+    val right = w * 0.76f
+    val top = h * 0.05f
+    val bottom = h * 0.95f
+    val rBig = w * 0.20f
+    val rSmall = w * 0.05f
+    val body = androidx.compose.ui.graphics.Path().apply {
+        moveTo(left + rSmall, top)
+        lineTo(right - rBig, top)
+        quadraticTo(right, top, right, top + rBig)
+        lineTo(right, bottom - rBig)
+        quadraticTo(right, bottom, right - rBig, bottom)
+        lineTo(left + rSmall, bottom)
+        quadraticTo(left, bottom, left, bottom - rSmall)
+        lineTo(left, top + rSmall)
+        quadraticTo(left, top, left + rSmall, top)
+        close()
+    }
+    // Raíl lateral sutil
+    drawRoundRect(
+        color = accent.copy(alpha = 0.45f),
+        topLeft = o(left - w * 0.05f, h * 0.14f),
+        size = sz(w * 0.05f, h * 0.72f),
+        cornerRadius = cr(w * 0.02f)
+    )
+    drawPath(body, accent)
+    val cx = (left + right) / 2f
+    // Botón + arriba-izquierda
+    drawLine(hole, o(left + w * 0.07f, h * 0.17f), o(left + w * 0.17f, h * 0.17f), strokeWidth = w * 0.032f, cap = StrokeCap.Round)
+    drawLine(hole, o(left + w * 0.12f, h * 0.12f), o(left + w * 0.12f, h * 0.22f), strokeWidth = w * 0.032f, cap = StrokeCap.Round)
+    // Diamante de 4 botones (X, A, B, Y)
+    val dy = h * 0.34f
+    val spread = w * 0.085f
+    val btnR = w * 0.038f
+    drawCircle(hole, btnR, o(cx, dy - spread))
+    drawCircle(hole, btnR, o(cx, dy + spread))
+    drawCircle(hole, btnR, o(cx - spread, dy))
+    drawCircle(hole, btnR, o(cx + spread, dy))
+    // Stick analógico
+    drawCircle(hole, w * 0.105f, o(cx, h * 0.62f))
+    drawCircle(accent, w * 0.05f, o(cx, h * 0.62f))
+    // Botón Home
+    drawCircle(hole, w * 0.042f, o(left + w * 0.14f, h * 0.80f))
 }
 
 private fun DrawScope.rotate(degrees: Float, pivot: androidx.compose.ui.geometry.Offset, block: DrawScope.() -> Unit) {

@@ -54,12 +54,19 @@ class AppPrefsTest {
     @Test fun savedJoyConChoicesMigrateToProWithoutChangingWiiUPreferences() {
         val context: Context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
-        for (old in listOf("joycons", "joycon_side", "joycon_r")) {
+        for (old in listOf("joycons", "joycon_side")) {
             prefs.edit().putString("switchPad", old).putString("cemuPad", "wiimote").commit()
             assertEquals("pro", AppPrefs.pad(context, "switch"))
             assertEquals("pro", prefs.getString("switchPad", null))
             assertEquals("wiimote", AppPrefs.pad(context, "cemu"))
         }
+        for (valid in listOf("joycon_r", "joycon_l")) {
+            AppPrefs.setPad(context, "switch", valid)
+            assertEquals(valid, AppPrefs.pad(context, "switch"))
+        }
+        assertEquals("joycon_r", AppPrefs.joyConSide(context))
+        AppPrefs.setJoyConSide(context, "joycon_l")
+        assertEquals("joycon_l", AppPrefs.joyConSide(context))
         AppPrefs.setPad(context, "switch", "joycons")
         assertEquals("pro", prefs.getString("switchPad", null))
         AppPrefs.setPad(context, "cemu", "gamepad")

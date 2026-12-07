@@ -236,6 +236,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Tarjeta «Joy-Con»: un único Joy-Con en vertical para Switch / Switch 2 (Lichii, Eglantine, Eden). */
+    internal fun openJoyCon() {
+        val side = AppPrefs.joyConSide(this)
+        AppPrefs.setPad(this, LinkState.MODE_SWITCH, side)
+        controllerDolphinOnly = false
+        linkRole = LinkState.ROLE_WIIMOTE
+        when {
+            LinkState.flow.value.alive && !linkIsNunchuk() -> {
+                LinkState.requestJoyCon(side)
+                currentScreen = Screen.Controller
+            }
+            PairStore.load(this) != null -> {
+                LinkState.requestJoyCon(side)
+                LinkForegroundService.start(this)
+                currentScreen = Screen.Controller
+            }
+            else -> {
+                LinkState.requestJoyCon(side)
+                openPair()
+            }
+        }
+    }
+
     /**
      * Herramienta «Micrófono»: necesita el enlace con el receptor de Windows
      * (el audio viaja por su conexión); si no estaba, se abre.
@@ -643,6 +666,9 @@ private fun Root(activity: MainActivity) {
     val padMouse by LinkState.padMouse.collectAsState()
     val btPad by dev.pepotech.pepomote.control.BtPad.active.collectAsState()
     val directDsuPlaying = activity.currentScreen == Screen.DirectDsu && activity.directDsuPlaying
+    val wantPortrait = !directDsuPlaying && activity.currentScreen == Screen.Controller &&
+        !btPad && !(padMouse && LinkState.mouseOverride(link)) &&
+        Route.route(link, padIntent) == PadScreen.JoyCon
     val wantLandscape = directDsuPlaying || activity.currentScreen == Screen.Controller &&
         (btPad || Route.forcesLandscape(link, padIntent) || (padMouse && LinkState.mouseOverride(link)))
     val landscapeSide = when {
@@ -650,7 +676,7 @@ private fun Root(activity: MainActivity) {
         !directDsuPlaying && Route.wiiLandscapeNunchuk(link) -> LandscapeSide.effective(nunchukSaved, nunchukProvisional)
         else -> LandscapeSide.effective(gamePadSaved, gamePadProvisional)
     }
-    val freeOrientation = activity.currentScreen == Screen.Controller && !wantLandscape
+    val freeOrientation = activity.currentScreen == Screen.Controller && !wantLandscape && !wantPortrait
     LaunchedEffect(freeOrientation) {
         RotationSuggester.active = freeOrientation
     }
@@ -660,12 +686,13 @@ private fun Root(activity: MainActivity) {
     // apaisados: un mando apaisado no se pone en vertical)
     val orientationLock by OrientationLock.state.collectAsState()
     val inController = activity.currentScreen == Screen.Controller || directDsuPlaying
-    LaunchedEffect(wantLandscape, landscapeSide, acceptedOrientation, orientationLock, inController) {
+    LaunchedEffect(wantLandscape, wantPortrait, landscapeSide, acceptedOrientation, orientationLock, inController) {
         val locked = orientationLock.takeIf {
             inController && it != AppPrefs.ORIENTATION_FREE &&
-                (!wantLandscape || OrientationLock.isLandscape(it))
+                (!wantLandscape || OrientationLock.isLandscape(it)) && !wantPortrait
         }
         activity.requestedOrientation = when {
+            wantPortrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             locked != null -> locked
             !wantLandscape -> acceptedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             else -> when (landscapeSide.orientation) {
@@ -779,7 +806,17 @@ private fun Root(activity: MainActivity) {
                 onController = { viaCable { activity.openPad() } },
                 onDolphin = { viaCable { activity.openController(LinkState.MODE_DOLPHIN, dolphinOnly = true) } },
                 onWiiU = { viaCable { activity.openController(LinkState.MODE_CEMU, dolphinOnly = false) } },
-                onSwitch = { viaCable { activity.openController(LinkState.MODE_SWITCH, dolphinOnly = false) } },
+                onSwitch = {
+                    viaCable {
+                        AppPrefs.setPad(context, LinkState.MODE_SWITCH, LinkState.PAD_PRO)
+                        val cur = LinkState.flow.value as? UiLink.Connected
+                        if (cur != null && cur.mode == LinkState.MODE_SWITCH && cur.pad != LinkState.PAD_PRO) {
+                            LinkState.sendPad?.invoke(LinkState.PAD_PRO)
+                        }
+                        activity.openController(LinkState.MODE_SWITCH, dolphinOnly = false)
+                    }
+                },
+                onJoyCon = { viaCable { activity.openJoyCon() } },
                 onRetroArch = { viaCable { activity.openController(LinkState.MODE_RETROARCH, dolphinOnly = false) } },
                 onGamepad = {
                     // Con el receptor ya conectado, por él. Si no, por donde se
@@ -984,6 +1021,8 @@ private fun ControllerRoute(activity: MainActivity, link: UiLink) {
     val padMouse by LinkState.padMouse.collectAsState()
     when (if (padMouse && LinkState.mouseOverride(link)) PadScreen.GamePad else Route.route(link, intent)) {
         PadScreen.GamePad -> GamePadScreen(link = link, onDisconnect = onDisconnect)
+
+        PadScreen.JoyCon -> dev.pepotech.pepomote.ui.screens.JoyConScreen(link = link, onDisconnect = onDisconnect)
 
         PadScreen.Nunchuk -> NunchukScreen(link = link, onDisconnect = onDisconnect)
 

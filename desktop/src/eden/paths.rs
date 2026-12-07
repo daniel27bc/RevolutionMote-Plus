@@ -17,9 +17,33 @@ pub(super) struct ConfigFile {
     pub why: &'static str,
 }
 
+/// Emuladores de Switch / Switch 2 que comparten el formato `qt-config.ini`
+/// y el motor `cemuhookudp`. Lichii va primero por ser el objetivo principal.
+const SWITCH_EMU_PROFILES: [&str; 3] = ["lichii", "eglantine", "eden"];
+
+fn profile_for_exe_dir(dir: &Path) -> &'static str {
+    let has = |name: &str| {
+        #[cfg(windows)]
+        {
+            dir.join(format!("{name}.exe")).is_file()
+        }
+        #[cfg(not(windows))]
+        {
+            dir.join(name).is_file()
+        }
+    };
+    if has("lichii") {
+        "lichii"
+    } else if has("eglantine") {
+        "eglantine"
+    } else {
+        "eden"
+    }
+}
+
 pub(super) fn resolve_config_files(env: &Env) -> Vec<ConfigFile> {
     let mut found = Vec::new();
-    let mut non_portable = false;
+    let mut non_portable_profiles: Vec<&'static str> = Vec::new();
     for exe in &env.exe_dirs {
         let user = exe.join("user");
         if user.is_dir() {
@@ -31,26 +55,36 @@ pub(super) fn resolve_config_files(env: &Env) -> Vec<ConfigFile> {
                 });
             }
         } else {
-            non_portable = true;
+            let profile = profile_for_exe_dir(exe);
+            if !non_portable_profiles.contains(&profile) {
+                non_portable_profiles.push(profile);
+            }
         }
     }
-    let roaming = if let Some(appdata) = &env.appdata {
-        Some(appdata.join("eden/config/qt-config.ini"))
-    } else {
+    let config_root = env.appdata.clone().or_else(|| {
         env.xdg_config_home
             .as_ref()
             .filter(|p| !p.as_os_str().is_empty())
             .cloned()
             .or_else(|| env.home.as_ref().map(|p| p.join(".config")))
-            .map(|p| p.join("eden/qt-config.ini"))
-    };
-    if let Some(path) = roaming {
-        let evidence = path.parent().is_some_and(|p| p.is_dir());
-        if non_portable || evidence {
-            found.push(ConfigFile {
-                path,
-                why: tr!("eden.why_roaming"),
-            });
+    });
+    let is_windows_appdata = env.appdata.is_some();
+    if let Some(root) = config_root {
+        for profile in SWITCH_EMU_PROFILES {
+            let path = if is_windows_appdata {
+                root.join(profile).join("config/qt-config.ini")
+            } else {
+                root.join(profile).join("qt-config.ini")
+            };
+            let evidence = path.parent().is_some_and(|p| p.is_dir());
+            if (non_portable_profiles.contains(&profile) || evidence)
+                && !found.iter().any(|c: &ConfigFile| c.path == path)
+            {
+                found.push(ConfigFile {
+                    path,
+                    why: tr!("eden.why_roaming"),
+                });
+            }
         }
     }
     found
@@ -100,14 +134,19 @@ pub(super) fn config_files_with(cfg: &Config) -> Vec<ConfigFile> {
 
 fn name_has_eden(p: &Path) -> bool {
     p.file_name()
-        .map(|n| n.to_string_lossy().to_lowercase().contains("eden"))
+        .map(|n| {
+            let lower = n.to_string_lossy().to_lowercase();
+            lower.contains("lichii") || lower.contains("eglantine") || lower.contains("eden")
+        })
         .unwrap_or(false)
 }
 
-/// ¿Este directorio contiene el ejecutable de Eden?
+/// ¿Este directorio contiene el ejecutable de Lichii, Eglantine o Eden?
 #[cfg(windows)]
 fn has_exe(dir: &Path) -> bool {
-    dir.join("eden.exe").is_file() || dir.join("eden-cli.exe").is_file()
+    ["lichii.exe", "eglantine.exe", "eden.exe", "eden-nx2.exe", "eden-cli.exe"]
+        .iter()
+        .any(|f| dir.join(f).is_file())
 }
 
 #[cfg(not(windows))]
@@ -118,7 +157,9 @@ fn has_exe(dir: &Path) -> bool {
     rd.flatten().any(|e| {
         let n = e.file_name().to_string_lossy().to_lowercase();
         e.path().is_file()
-            && (n == "eden" || n == "eden-cli" || (n.contains("eden") && n.ends_with(".appimage")))
+            && (matches!(n.as_str(), "lichii" | "eglantine" | "eden" | "eden-nx2" | "eden-cli")
+                || ((n.contains("lichii") || n.contains("eglantine") || n.contains("eden"))
+                    && n.ends_with(".appimage")))
     })
 }
 
@@ -259,8 +300,11 @@ pub fn running_exe() -> (bool, Option<PathBuf>) {
                         .unwrap_or(entry.szExeFile.len())],
                 )
                 .to_lowercase();
-                // Eden.exe, Eden_release.exe…
-                if matches!(name.as_str(), "eden.exe" | "eden-cli.exe") {
+                // Lichii, Eglantine, Eden / Eden-NX2…
+                if matches!(
+                    name.as_str(),
+                    "lichii.exe" | "eglantine.exe" | "eden.exe" | "eden-nx2.exe" | "eden-cli.exe"
+                ) {
                     running = true;
                     if dir.is_none() {
                         if let Ok(h) = OpenProcess(
@@ -307,8 +351,11 @@ pub fn running_exe() -> (bool, Option<PathBuf>) {
         let Ok(comm) = std::fs::read_to_string(e.path().join("comm")) else {
             continue;
         };
-        // Eden, Eden_release, eden (AppImage, Flatpak y paquetes)
-        if !matches!(comm.trim().to_lowercase().as_str(), "eden" | "eden-cli") {
+        // Lichii, Eglantine, Eden (AppImage, Flatpak y paquetes)
+        if !matches!(
+            comm.trim().to_lowercase().as_str(),
+            "lichii" | "eglantine" | "eden" | "eden-nx2" | "eden-cli"
+        ) {
             continue;
         }
         running = true;
@@ -344,10 +391,16 @@ pub fn running_exe() -> (bool, Option<PathBuf>) {
     (running, dir)
 }
 
-/// macOS: `Eden.app/Contents/MacOS/Eden` (por libproc, sin bifurcar `ps`).
+/// macOS: `Lichii.app`, `Eglantine.app`, `Eden.app` (por libproc, sin bifurcar `ps`).
 #[cfg(target_os = "macos")]
 pub fn running_exe() -> (bool, Option<PathBuf>) {
-    crate::procs::running_with_prefix("eden")
+    for prefix in SWITCH_EMU_PROFILES {
+        let res = crate::procs::running_with_prefix(prefix);
+        if res.0 {
+            return res;
+        }
+    }
+    (false, None)
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]

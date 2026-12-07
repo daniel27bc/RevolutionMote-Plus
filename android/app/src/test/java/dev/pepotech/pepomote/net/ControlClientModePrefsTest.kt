@@ -86,7 +86,7 @@ class ControlClientModePrefsTest {
         assertEquals("mode", reader.control().getString("m"))
         val pad = reader.control()
         assertEquals("pad", pad.getString("m"))
-        assertEquals("pro", pad.getString("pad"))
+        assertEquals("joycon_r", pad.getString("pad"))
         assertEquals("text", reader.control().getString("m"))
     }
 }

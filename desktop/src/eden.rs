@@ -83,7 +83,11 @@ fn describe(layout: &[SwitchPlayer]) -> String {
     layout
         .iter()
         .map(|p| {
-            let kind = tr!("eden.kind_pro");
+            let kind = match p.kind {
+                SwitchPad::Pro => tr!("eden.kind_pro"),
+                SwitchPad::JoyConL => tr!("eden.kind_joycon_l"),
+                SwitchPad::JoyConR => tr!("eden.kind_joycon_r"),
+            };
             tr!("eden.player_kind", p.index + 1, kind)
         })
         .collect::<Vec<_>>()
@@ -570,5 +574,71 @@ mod tests {
             serde_json::to_value(c).unwrap()["eden_restore_pending"],
             true
         );
+    }
+
+    #[test]
+    fn joycon_derecho_e_izquierdo_configuran_tipo_stick_movimiento_y_sl_sr() {
+        let j1 = SwitchPlayer {
+            index: 0,
+            kind: SwitchPad::JoyConR,
+            dsu_slot: 0,
+        };
+        let j2 = SwitchPlayer {
+            index: 1,
+            kind: SwitchPad::JoyConL,
+            dsu_slot: 1,
+        };
+        let text = apply_layout("", &[j1, j2], GUID, 26760);
+
+        // J1 = Joy-Con derecho (type=3)
+        assert_eq!(val(&text, "player_0_type"), "3");
+        assert_eq!(val(&text, "player_0_connected"), "true");
+        assert_eq!(val(&text, "player_0_lstick"), "[empty]");
+        assert!(val(&text, "player_0_rstick").contains("axis_x:2,axis_y:3") && val(&text, "player_0_rstick").contains("pad:0,"));
+        assert_eq!(val(&text, "player_0_motionleft"), "[empty]");
+        assert!(val(&text, "player_0_motionright").contains("motion:0") && val(&text, "player_0_motionright").contains("pad:0,"));
+        assert!(val(&text, "player_0_button_a").contains("button:8192"));
+        assert!(val(&text, "player_0_button_slright").contains("button:1024"));
+        assert!(val(&text, "player_0_button_srright").contains("button:256"));
+        assert_eq!(val(&text, "player_0_button_dup"), "[empty]");
+
+        // J2 = Joy-Con izquierdo (type=2)
+        assert_eq!(val(&text, "player_1_type"), "2");
+        assert_eq!(val(&text, "player_1_connected"), "true");
+        assert!(val(&text, "player_1_lstick").contains("axis_x:0,axis_y:1") && val(&text, "player_1_lstick").contains("pad:1,"));
+        assert_eq!(val(&text, "player_1_rstick"), "[empty]");
+        assert!(val(&text, "player_1_motionleft").contains("motion:0") && val(&text, "player_1_motionleft").contains("pad:1,"));
+        assert_eq!(val(&text, "player_1_motionright"), "[empty]");
+        assert!(val(&text, "player_1_button_dup").contains("button:16"));
+        assert!(val(&text, "player_1_button_slleft").contains("button:2048"));
+        assert!(val(&text, "player_1_button_srleft").contains("button:512"));
+        assert_eq!(val(&text, "player_1_button_a"), "[empty]");
+    }
+
+    #[test]
+    fn detecta_lichii_eglantine_y_eden_juntos() {
+        let root = temp("multi-emu");
+        let appdata = root.join("AppData");
+        std::fs::create_dir_all(appdata.join("lichii/config")).unwrap();
+        std::fs::create_dir_all(appdata.join("eden/config")).unwrap();
+        let portable = root.join("EglantinePortable");
+        std::fs::create_dir_all(portable.join("user/config")).unwrap();
+
+        let env = paths::Env {
+            exe_dirs: vec![portable.clone()],
+            appdata: Some(appdata.clone()),
+            xdg_config_home: None,
+            home: None,
+        };
+        let files = paths::resolve_config_files(&env);
+        let paths_found: Vec<PathBuf> = files.into_iter().map(|f| f.path).collect();
+        assert!(paths_found.contains(&portable.join("user/config/qt-config.ini")));
+        assert!(paths_found.contains(&appdata.join("lichii/config/qt-config.ini")));
+        assert!(paths_found.contains(&appdata.join("eden/config/qt-config.ini")));
+        assert!(
+            !paths_found.contains(&appdata.join("eglantine/config/qt-config.ini")),
+            "no debe crear perfil roaming para un emulador ausente"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -71,7 +71,7 @@ class ControlClientTest {
                     assertTrue(confirmed.supportsFrameRotation)
                     assertEquals("pro", confirmed.pad)
                     send("""{"m":"pad","pad":"joycon_r","half":"right","side":null,"player":1}""")
-                    assertEquals(Pad("pro", 1), pads.poll(3, TimeUnit.SECONDS))
+                    assertEquals(Pad("joycon_r", 1), pads.poll(3, TimeUnit.SECONDS))
                     send("""{"m":"pad","pad":"joycon_side","half":null,"side":"left","player":2}""")
                     assertEquals(Pad("pro", 2), pads.poll(3, TimeUnit.SECONDS))
                     send("""{"m":"pad","pad":"pro","half":"unknown","side":"unknown"}""")

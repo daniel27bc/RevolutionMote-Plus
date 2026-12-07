@@ -18,6 +18,7 @@ enum class HomeEntry(val id: String, val group: HomeGroup, val pcOnly: Boolean =
     Dolphin("dolphin", HomeGroup.Controllers),
     WiiU("wiiu", HomeGroup.Controllers, pcOnly = true),
     Switch("switch", HomeGroup.Controllers),
+    JoyCon("joycon", HomeGroup.Controllers),
     RetroArch("retroarch", HomeGroup.Controllers),
     Nunchuk("nunchuk", HomeGroup.Controllers, pcOnly = true),
     Kbm("kbm", HomeGroup.Tools),
