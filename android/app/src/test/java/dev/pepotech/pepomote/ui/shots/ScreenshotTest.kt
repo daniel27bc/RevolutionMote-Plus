@@ -338,4 +338,45 @@ class ScreenshotTest {
             )
         )
     }
+
+    @Test @Config(qualifiers = "es-rES-w420dp-h860dp-port-xhdpi")
+    fun joyconDerechoVertical() {
+        AppPrefs.setJoyConSide(compose.activity, LinkState.PAD_JOYCON_R)
+        shot("30_joycon_derecho") {
+            dev.pepotech.pepomote.ui.screens.JoyConScreen(
+                link = UiLink.Connected(
+                    "TorreDaniel", LinkState.MODE_SWITCH, 4f, 200f,
+                    supportsSwitch = true, pad = LinkState.PAD_JOYCON_R, player = 1
+                ),
+                onDisconnect = {}
+            )
+        }
+    }
+
+    @Test @Config(qualifiers = "es-rES-w420dp-h860dp-port-xhdpi")
+    fun joyconIzquierdoVertical() {
+        AppPrefs.setJoyConSide(compose.activity, LinkState.PAD_JOYCON_L)
+        shot("31_joycon_izquierdo") {
+            dev.pepotech.pepomote.ui.screens.JoyConScreen(
+                link = UiLink.Connected(
+                    "TorreDaniel", LinkState.MODE_SWITCH, 4f, 200f,
+                    supportsSwitch = true, pad = LinkState.PAD_JOYCON_L, player = 2
+                ),
+                onDisconnect = {}
+            )
+        }
+    }
+
+    @Test
+    fun switchDosJoyconApaisado() {
+        shot("32_switch_dos_joycon") {
+            GamePadScreen(
+                link = UiLink.Connected(
+                    "TorreDaniel", LinkState.MODE_SWITCH, 4f, 200f,
+                    supportsSwitch = true, pad = LinkState.PAD_JOYCONS, player = 1
+                ),
+                onDisconnect = {}
+            )
+        }
+    }
 }
