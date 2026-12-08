@@ -1,6 +1,6 @@
 # LEGAL — checklist de originalidad
 
-PepoMote es un proyecto independiente. No está afiliado, respaldado ni patrocinado por Nintendo. Esta checklist se audita antes de cada release (obligatoria en h5).
+RevolutionMote+ es un proyecto independiente derivado de [PepoMote](https://github.com/pepitolas13/PepoMote) (creado por PepoTech bajo GPL-3.0). No está afiliado, respaldado ni patrocinado por Nintendo. Esta checklist se audita antes de cada release.
 
 ## Reglas
 

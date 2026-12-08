@@ -2,7 +2,9 @@
 
 **English** · [Español](CODE_OF_CONDUCT.es.md)
 
-PepoMote should be a welcoming place to learn, play and build together. You can participate in English or Spanish, whether you are reporting your first bug or contributing code.
+RevolutionMote+ should be a welcoming place to learn, play and build together. You can participate in English or Spanish, whether you are reporting your first bug or contributing code.
+
+> RevolutionMote+ is an independent fork of [PepoMote](https://github.com/pepitolas13/PepoMote) (created by PepoTech under GPL-3.0). This Code of Conduct applies solely to the RevolutionMote+ community and spaces.
 
 ## Our Pledge
 
@@ -40,7 +42,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to **Daniel (PepoTech)** at **[pepo@pepotech.es](mailto:pepo@pepotech.es)** or by **private message to PepoTech in [the project's Discord](https://discord.gg/Vx3MPuMPxb)**. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the RevolutionMote+ maintainer (**daniel27bc**) via [GitHub](https://github.com/daniel27bc/RevolutionMote-Plus). All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

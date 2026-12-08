@@ -1,11 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions and setup help / Dudas y configuración
-    url: https://github.com/pepitolas13/PepoMote/discussions
-    about: Ask the community in English or Spanish / Pregunta a la comunidad en español o inglés.
-  - name: PepoTech Discord
-    url: https://discord.gg/Vx3MPuMPxb
-    about: Chat, share your setup and get help / Conversa, comparte tu configuración y pide ayuda.
+  - name: Support guide / Guía de ayuda
+    url: https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/SUPPORT.es.md
+    about: Check setup guides and troubleshooting / Consulta las guías de configuración y solución de problemas.
   - name: Security vulnerability / Vulnerabilidad de seguridad
-    url: https://github.com/pepitolas13/PepoMote/security/advisories/new
-    about: Report privately to the maintainer; email fallback in the security policy / Avisa en privado; correo alternativo en la política de seguridad.
+    url: https://github.com/daniel27bc/RevolutionMote-Plus/security/advisories/new
+    about: Report privately to the maintainer / Avisa en privado al mantenedor.

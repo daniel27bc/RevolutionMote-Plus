@@ -8,7 +8,7 @@ body:
         **English or Spanish is welcome; answer once, in your preferred language.**
         **Puedes responder en español o en inglés; no hace falta hacerlo en los dos.**
         A confusing step, a poor translation or a difficult interaction is worth reporting. / Un paso confuso, una traducción poco clara o una interacción difícil merecen un aviso.
-        Please search [existing issues](https://github.com/pepitolas13/PepoMote/issues) first. / Busca primero en las incidencias existentes.
+        Please search [existing issues](https://github.com/daniel27bc/RevolutionMote-Plus/issues) first. / Busca primero en las incidencias existentes.
   - type: dropdown
     id: kind
     attributes:
@@ -40,4 +40,4 @@ body:
       description: Optional. A draft, screenshot or workaround can help. Remove personal data and pairing secrets. / Opcional. Puede ayudar un texto, una captura o una alternativa. Oculta datos personales y secretos de emparejamiento.
   - type: markdown
     attributes:
-      value: "Thank you / Gracias. [Code of Conduct](https://github.com/pepitolas13/PepoMote/blob/main/CODE_OF_CONDUCT.md) · [Código de conducta](https://github.com/pepitolas13/PepoMote/blob/main/CODE_OF_CONDUCT.es.md)."
+      value: "Thank you / Gracias. [Code of Conduct](https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/CODE_OF_CONDUCT.md) · [Código de conducta](https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/CODE_OF_CONDUCT.es.md)."

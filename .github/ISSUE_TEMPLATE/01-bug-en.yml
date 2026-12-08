@@ -7,20 +7,20 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report a problem. A few concrete details make it much easier to help.
-        Please search [existing issues](https://github.com/pepitolas13/PepoMote/issues) first. For setup questions, try [Discussions](https://github.com/pepitolas13/PepoMote/discussions) or the [support guide](https://github.com/pepitolas13/PepoMote/blob/main/SUPPORT.md).
-        **Security concern?** Use a [private report](https://github.com/pepitolas13/PepoMote/security/advisories/new) or email pepo@pepotech.es instead. Hide pairing QR codes, tokens and personal information in anything you attach.
+        Please search [existing issues](https://github.com/daniel27bc/RevolutionMote-Plus/issues) first. For setup questions, try [Discussions](https://github.com/daniel27bc/RevolutionMote-Plus/issues) or the [support guide](https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/SUPPORT.md).
+        **Security concern?** Use a [private report](https://github.com/daniel27bc/RevolutionMote-Plus/security/advisories/new). Hide pairing QR codes, tokens and personal information in anything you attach.
   - type: textarea
     id: problem
     attributes:
       label: What happened, and what did you expect?
       description: Describe the task you were trying to complete and the result you saw.
-      placeholder: "When I…, PepoMote…. I expected…."
+      placeholder: "When I…, RevolutionMote+…. I expected…."
     validations:
       required: true
   - type: input
     id: versions
     attributes:
-      label: PepoMote versions on both devices
+      label: RevolutionMote+ versions on both devices
       description: Include the controller and receiver/server versions. If built from source, include the commit. If unknown, say so.
       placeholder: "Controller: 1.10.0; receiver/server: 1.10.0"
     validations:
@@ -77,4 +77,4 @@ body:
       description: Optional. Attach only what helps explain the problem. Remove pairing secrets, credentials and personal information first; do not attach games or ROMs.
   - type: markdown
     attributes:
-      value: "Please follow our [Code of Conduct](https://github.com/pepitolas13/PepoMote/blob/main/CODE_OF_CONDUCT.md). A report does not need to be perfect to be useful."
+      value: "Please follow our [Code of Conduct](https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/CODE_OF_CONDUCT.md). A report does not need to be perfect to be useful."

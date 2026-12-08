@@ -7,20 +7,20 @@ body:
     attributes:
       value: |
         Gracias por dedicarle tiempo. Unos pocos datos concretos nos ayudan mucho a encontrar el problema.
-        Busca primero en las [incidencias existentes](https://github.com/pepitolas13/PepoMote/issues). Para dudas de configuración, consulta [Discussions](https://github.com/pepitolas13/PepoMote/discussions) o la [guía de ayuda](https://github.com/pepitolas13/PepoMote/blob/main/SUPPORT.es.md).
-        **¿Es un problema de seguridad?** Utiliza un [aviso privado](https://github.com/pepitolas13/PepoMote/security/advisories/new) o escribe a pepo@pepotech.es. Oculta los QR de emparejamiento, tokens y datos personales en lo que adjuntes.
+        Busca primero en las [incidencias existentes](https://github.com/daniel27bc/RevolutionMote-Plus/issues). Para dudas de configuración, consulta [Discussions](https://github.com/daniel27bc/RevolutionMote-Plus/issues) o la [guía de ayuda](https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/SUPPORT.es.md).
+        **¿Es un problema de seguridad?** Utiliza un [aviso privado](https://github.com/daniel27bc/RevolutionMote-Plus/security/advisories/new). Oculta los QR de emparejamiento, tokens y datos personales en lo que adjuntes.
   - type: textarea
     id: problem
     attributes:
       label: ¿Qué ha ocurrido y qué esperabas?
       description: Explica qué estabas intentando hacer y qué resultado has visto.
-      placeholder: "Cuando hago…, PepoMote…. Esperaba que…."
+      placeholder: "Cuando hago…, RevolutionMote+…. Esperaba que…."
     validations:
       required: true
   - type: input
     id: versions
     attributes:
-      label: Versiones de PepoMote en los dos dispositivos
+      label: Versiones de RevolutionMote+ en los dos dispositivos
       description: Incluye la versión del mando y del receptor/servidor. Si has compilado el código, indica el commit. Si no conoces la versión, dilo.
       placeholder: "Mando: 1.10.0; receptor/servidor: 1.10.0"
     validations:
@@ -77,4 +77,4 @@ body:
       description: Opcional. Adjunta solo lo que ayude a entender el problema. Elimina antes los secretos de emparejamiento, credenciales y datos personales; no adjuntes juegos ni ROMs.
   - type: markdown
     attributes:
-      value: "Respeta nuestro [código de conducta](https://github.com/pepitolas13/PepoMote/blob/main/CODE_OF_CONDUCT.es.md). Un aviso no necesita ser perfecto para resultar útil."
+      value: "Respeta nuestro [código de conducta](https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/CODE_OF_CONDUCT.es.md). Un aviso no necesita ser perfecto para resultar útil."

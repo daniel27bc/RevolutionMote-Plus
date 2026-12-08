@@ -1,8 +1,8 @@
 <!--
 Thanks for contributing! Write in English OR Spanish; you do not need to answer twice.
 ¡Gracias por contribuir! Escribe en español O en inglés; no hace falta responder dos veces.
-Guide / Guía: https://github.com/pepitolas13/PepoMote/blob/main/CONTRIBUTING.md
-Security / Seguridad: https://github.com/pepitolas13/PepoMote/security/advisories/new
+Guide / Guía: https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/CONTRIBUTING.md
+Security / Seguridad: https://github.com/daniel27bc/RevolutionMote-Plus/security/advisories/new
 -->
 
 ## What does this improve? / ¿Qué mejora?

@@ -1,5 +1,5 @@
 name: Proponer una mejora (Español)
-description: Cuéntanos qué haría PepoMote más útil para ti.
+description: Cuéntanos qué haría RevolutionMote+ más útil para ti.
 title: "[Feature]: "
 labels: [enhancement]
 body:
@@ -7,13 +7,13 @@ body:
     attributes:
       value: |
         ¿Tienes una idea? Empieza por lo que te gustaría poder hacer. No necesitas un diseño técnico ni una solución cerrada.
-        Revisa las [propuestas existentes](https://github.com/pepitolas13/PepoMote/issues?q=is%3Aissue+label%3Aenhancement); una reacción o un ejemplo pueden ayudar a concretar una idea ya planteada. Si prefieres explorarla conversando, utiliza [Discussions](https://github.com/pepitolas13/PepoMote/discussions).
+        Revisa las [propuestas existentes](https://github.com/daniel27bc/RevolutionMote-Plus/issues?q=is%3Aissue+label%3Aenhancement); una reacción o un ejemplo pueden ayudar a concretar una idea ya planteada. Si prefieres explorarla conversando, utiliza [Discussions](https://github.com/daniel27bc/RevolutionMote-Plus/issues).
   - type: textarea
     id: need
     attributes:
       label: ¿Qué estás intentando hacer?
       description: Describe una situación concreta, a quién afecta y qué te lo dificulta ahora.
-      placeholder: "Uso PepoMote para…. Ahora mismo tengo que…."
+      placeholder: "Uso RevolutionMote+ para…. Ahora mismo tengo que…."
     validations:
       required: true
   - type: textarea
@@ -45,4 +45,4 @@ body:
       description: Opcional. Indica tus plataformas, alguna solución provisional, un boceto o un ejemplo. Si conoces inconvenientes, cuéntalos; oculta datos personales y secretos de emparejamiento.
   - type: markdown
     attributes:
-      value: "Gracias por la propuesta. Valoramos su utilidad, la compatibilidad y el mantenimiento antes de comprometernos a añadir una función. Respeta nuestro [código de conducta](https://github.com/pepitolas13/PepoMote/blob/main/CODE_OF_CONDUCT.es.md)."
+      value: "Gracias por la propuesta. Valoramos su utilidad, la compatibilidad y el mantenimiento antes de comprometernos a añadir una función. Respeta nuestro [código de conducta](https://github.com/daniel27bc/RevolutionMote-Plus/blob/main/CODE_OF_CONDUCT.es.md)."

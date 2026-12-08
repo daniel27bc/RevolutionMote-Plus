@@ -1,8 +1,10 @@
-# Código de conducta de PepoMote
+# Código de conducta de RevolutionMote+
 
 [English](CODE_OF_CONDUCT.md) · **Español**
 
-Queremos que PepoMote sea un lugar acogedor para aprender, jugar y construir juntos. Puedes participar en español o en inglés, tanto si estás avisando de tu primer fallo como si aportas código.
+Queremos que RevolutionMote+ sea un lugar acogedor para aprender, jugar y construir juntos. Puedes participar en español o en inglés, tanto si estás avisando de tu primer fallo como si aportas código.
+
+> RevolutionMote+ es un fork independiente de [PepoMote](https://github.com/pepitolas13/PepoMote) (creado por PepoTech bajo GPL-3.0). Este código de conducta se aplica únicamente a la comunidad y espacios de RevolutionMote+.
 
 ## Nuestro compromiso
 
@@ -40,7 +42,7 @@ Este código se aplica en los espacios de la comunidad y cuando alguien la repre
 
 ## Cómo comunicar un problema
 
-Puedes avisar de acoso, abuso u otra conducta inaceptable a **Daniel (PepoTech)** en **[pepo@pepotech.es](mailto:pepo@pepotech.es)** o por **mensaje privado a PepoTech en [el Discord del proyecto](https://discord.gg/Vx3MPuMPxb)**. Los avisos se revisarán e investigarán con diligencia e imparcialidad.
+Puedes avisar de acoso, abuso u otra conducta inaceptable al mantenedor de RevolutionMote+ (**daniel27bc**) abriendo un aviso privado o contactando a través de [GitHub](https://github.com/daniel27bc/RevolutionMote-Plus). Los avisos se revisarán e investigarán con diligencia e imparcialidad.
 
 Quienes gestionen un aviso deben respetar la privacidad y la seguridad de la persona que lo presenta.
 
@@ -76,7 +78,7 @@ Las personas responsables de la comunidad seguirán estas pautas para valorar la
 
 ## Atribución
 
-Esta es la versión en español del código de PepoMote, adaptado del [Contributor Covenant](https://www.contributor-covenant.org), versión 2.1, disponible en <https://www.contributor-covenant.org/version/2/1/code_of_conduct.html>.
+Esta es la versión en español del código de conducta de RevolutionMote+, adaptado del [Contributor Covenant](https://www.contributor-covenant.org), versión 2.1, disponible en <https://www.contributor-covenant.org/version/2/1/code_of_conduct.html>.
 
 Las pautas de aplicación se inspiran en la [escala de aplicación del código de conducta de Mozilla](https://github.com/mozilla/diversity).
 
