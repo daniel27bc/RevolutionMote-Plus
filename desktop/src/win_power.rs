@@ -8,8 +8,9 @@
 //! Windows 10 1709) la llamada falla y no pasa nada.
 
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, ProcessPowerThrottling, SetProcessInformation, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-    PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+    GetCurrentProcess, GetCurrentThread, ProcessPowerThrottling, SetProcessInformation, SetThreadPriority,
+    PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+    PROCESS_POWER_THROTTLING_STATE, THREAD_PRIORITY_ABOVE_NORMAL,
 };
 
 pub fn opt_out_of_throttling() {
@@ -31,4 +32,10 @@ pub fn opt_out_of_throttling() {
         Ok(()) => crate::log_line!("Ahorro de energía de Windows (EcoQoS): desactivado para el receptor"),
         Err(e) => crate::log_line!("Ahorro de energía de Windows (EcoQoS): no se pudo desactivar ({e})"),
     }
+}
+
+/// Eleva la prioridad del hilo de telemetría para evitar tirones cuando un juego
+/// o emulador satura la CPU en primer plano. Best effort: si falla no pasa nada.
+pub fn raise_hot_thread_priority() {
+    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
 }

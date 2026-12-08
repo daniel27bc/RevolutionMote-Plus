@@ -223,4 +223,44 @@ class PmpCodecTest {
         val ping = PmpCodec.encodePing(0xAABBCCDD.toInt(), 1)
         assertNull("un PING no es RUMBLE", PmpCodec.decodeRumble(ping, ping.size))
     }
+
+    @Test
+    fun encodeInputIntoReutilizaBufferConParidadExacta() {
+        val buf = ByteArray(PmpCodec.INPUT_EXT_LEN) { 0x5A }
+        val q = floatArrayOf(1f, 0.1f, -0.2f, 0.3f)
+        val g = floatArrayOf(0.5f, -0.6f, 0.7f)
+        val a = floatArrayOf(0f, 0f, 9.81f)
+
+        val len72 = PmpCodec.encodeInputInto(
+            dst = buf, sessionId = 42, seq = 7, tSensorUs = 123456L,
+            quat = q, gyro = g, accel = a, buttons = 0x15, recenterCount = 3,
+            batteryPct = 88, touchScrollDy = -12, flags = PmpCodec.FLAG_QUAT_VALID
+        )
+        assertEquals(PmpCodec.INPUT_LEN, len72)
+        val expected72 = PmpCodec.encodeInput(
+            sessionId = 42, seq = 7, tSensorUs = 123456L,
+            quat = q, gyro = g, accel = a, buttons = 0x15, recenterCount = 3,
+            batteryPct = 88, touchScrollDy = -12, flags = PmpCodec.FLAG_QUAT_VALID
+        )
+        assertEquals(expected72.toHex(), buf.copyOf(len72).toHex())
+
+        val len80 = PmpCodec.encodeInputInto(
+            dst = buf, sessionId = 42, seq = 8, tSensorUs = 123999L,
+            quat = q, gyro = g, accel = a, buttons = (1 shl 27) or 3, recenterCount = 4,
+            batteryPct = 87, touchScrollDy = 5,
+            flags = PmpCodec.FLAG_QUAT_VALID or PmpCodec.FLAG_EXT or PmpCodec.FLAG_TOUCH,
+            stickX = 100, stickY = -100, stick2X = -50, stick2Y = 75,
+            touchX = 12345, touchY = 54321, switchPad = true
+        )
+        assertEquals(PmpCodec.INPUT_EXT_LEN, len80)
+        val expected80 = PmpCodec.encodeInput(
+            sessionId = 42, seq = 8, tSensorUs = 123999L,
+            quat = q, gyro = g, accel = a, buttons = (1 shl 27) or 3, recenterCount = 4,
+            batteryPct = 87, touchScrollDy = 5,
+            flags = PmpCodec.FLAG_QUAT_VALID or PmpCodec.FLAG_EXT or PmpCodec.FLAG_TOUCH,
+            stickX = 100, stickY = -100, stick2X = -50, stick2Y = 75,
+            touchX = 12345, touchY = 54321, switchPad = true
+        )
+        assertEquals(expected80.toHex(), buf.copyOf(len80).toHex())
+    }
 }

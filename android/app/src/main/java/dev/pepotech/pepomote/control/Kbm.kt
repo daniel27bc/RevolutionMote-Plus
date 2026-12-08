@@ -122,17 +122,19 @@ object Kbm {
     /** Atajo de teclado: pulsa [keys] en orden y las suelta al revés (Alt+Tab, Win+D…). */
     fun combo(vararg keys: String): Boolean {
         if (!keysAvailable) return false
-        for (k in keys) key(k, true)
-        for (k in keys.reversed()) key(k, false)
+        for (k in keys) keyInternal(k, down = true, flushNow = false)
+        for (k in keys.reversed()) keyInternal(k, down = false, flushNow = false)
+        if (backend == Backend.APP) flush()
         return true
     }
 
     /** Rueda con Ctrl pulsado: el zoom de casi cualquier programa. */
     fun zoom(units: Int) {
         if (units == 0 || !keysAvailable) return
-        key("ControlLeft", true)
-        wheel(units)
-        key("ControlLeft", false)
+        keyInternal("ControlLeft", down = true, flushNow = false)
+        wheelInternal(units, flushNow = false)
+        keyInternal("ControlLeft", down = false, flushNow = false)
+        if (backend == Backend.APP) flush()
     }
 
     /** Botón del ratón: 0 izquierdo, 1 derecho, 2 central. */
@@ -144,7 +146,7 @@ object Kbm {
                 0 -> ButtonState.set(ButtonState.A, down)
                 1 -> ButtonState.set(ButtonState.B, down)
             }
-            Backend.APP -> queue(JSONArray().put("btn").put(index).put(down))
+            Backend.APP -> queue(JSONArray().put("btn").put(index).put(down), flushNow = true)
             Backend.BT -> BtHid.mouseButton(index, down).also { wake() }
         }
         Diag.kbmEvents.incrementAndGet()
@@ -152,21 +154,25 @@ object Kbm {
     }
 
     /** Rueda en 1/120 de muesca (+ = hacia delante, scroll arriba). */
-    fun wheel(units: Int) {
+    fun wheel(units: Int) = wheelInternal(units, flushNow = true)
+
+    private fun wheelInternal(units: Int, flushNow: Boolean) {
         if (units == 0) return
         when (backend) {
             Backend.NONE -> Unit
             Backend.POINTER -> ButtonState.addScroll(units / 4)
-            Backend.APP -> queue(JSONArray().put("wh").put(units))
+            Backend.APP -> queue(JSONArray().put("wh").put(units), flushNow = flushNow)
             Backend.BT -> BtHid.wheel(units).also { wake() }
         }
     }
 
     /** Tecla por nombre (`KeyboardEvent.code`: «KeyW», «Escape», «F5»…). */
-    fun key(name: String, down: Boolean) {
+    fun key(name: String, down: Boolean) = keyInternal(name, down, flushNow = true)
+
+    private fun keyInternal(name: String, down: Boolean, flushNow: Boolean) {
         when (backend) {
             Backend.NONE, Backend.POINTER -> return
-            Backend.APP -> queue(JSONArray().put("key").put(name).put(down))
+            Backend.APP -> queue(JSONArray().put("key").put(name).put(down), flushNow = flushNow)
             Backend.BT -> BtHid.key(name, down).also { wake() }
         }
         Diag.kbmEvents.incrementAndGet()
@@ -175,8 +181,9 @@ object Kbm {
 
     /** Pulsar y soltar una tecla. */
     fun tap(name: String) {
-        key(name, true)
-        key(name, false)
+        keyInternal(name, down = true, flushNow = false)
+        keyInternal(name, down = false, flushNow = false)
+        if (backend == Backend.APP) flush()
     }
 
     /** Un texto entero (el receptor o el teclado Bluetooth lo teclean). */
@@ -195,7 +202,7 @@ object Kbm {
      */
     fun center() {
         when (backend) {
-            Backend.APP -> queue(JSONArray().put("ctr"))
+            Backend.APP -> queue(JSONArray().put("ctr"), flushNow = true)
             Backend.POINTER -> ButtonState.bumpRecenter()
             else -> Unit
         }
@@ -216,10 +223,7 @@ object Kbm {
             b
         }
         when (backend) {
-            Backend.APP -> {
-                queue(JSONArray().put("rel"))
-                flush()
-            }
+            Backend.APP -> queue(JSONArray().put("rel"), flushNow = true)
             Backend.BT -> BtHid.releaseAll()
             Backend.POINTER -> {
                 if (buttons[0]) ButtonState.set(ButtonState.A, false)
@@ -231,9 +235,9 @@ object Kbm {
         }
     }
 
-    private fun queue(ev: JSONArray) {
+    private fun queue(ev: JSONArray, flushNow: Boolean = false) {
         synchronized(lock) { pending.put(ev) }
-        wake()
+        if (flushNow) flush() else wake()
     }
 
     private fun flush() {
@@ -275,7 +279,8 @@ object Kbm {
         if (tick != null) return
         val e = exec ?: Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "kbm").apply { isDaemon = true } }.also { exec = it }
         lastTickNs = System.nanoTime()
-        tick = e.scheduleAtFixedRate({ runCatching { onTick() } }, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS)
+        // Arranque inmediato (0 ms) para no sumar 8 ms al primer gesto de ratón
+        tick = e.scheduleAtFixedRate({ runCatching { onTick() } }, 0L, TICK_MS, TimeUnit.MILLISECONDS)
     }
 
     @Synchronized

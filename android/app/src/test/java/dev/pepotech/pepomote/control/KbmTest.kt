@@ -50,4 +50,26 @@ class KbmTest {
         AppPrefs.setKbmInputMode(context, "valor_invalido")
         assertEquals(KbmInputMode.ON_SEND, AppPrefs.kbmInputMode(context))
     }
+
+    @Test fun eventosDiscretosSeEnvianAlInstanteSinEsperarAlTicker() {
+        val lotes = mutableListOf<String>()
+        val anterior = dev.pepotech.pepomote.service.LinkState.sendKbm
+        val backendAnterior = Kbm.backend
+        try {
+            dev.pepotech.pepomote.service.LinkState.sendKbm = { lotes.add(it.toString()) }
+            Kbm.backend = Kbm.Backend.APP
+            lotes.clear()
+
+            Kbm.button(0, true)
+            assertEquals("El clic debe enviarse sin esperar al ticker", 1, lotes.size)
+            assertTrue(lotes[0].contains("\"btn\""))
+
+            Kbm.combo("AltLeft", "Tab")
+            assertEquals("Un atajo se envía en un único lote inmediato", 2, lotes.size)
+            assertTrue(lotes[1].contains("AltLeft") && lotes[1].contains("Tab"))
+        } finally {
+            Kbm.backend = backendAnterior
+            dev.pepotech.pepomote.service.LinkState.sendKbm = anterior
+        }
+    }
 }

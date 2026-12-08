@@ -11,9 +11,27 @@ use crate::pointer::{PointerEngine, PointerOutput};
 use crate::state::{Mode, Role, SharedState};
 use serde_json::json;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use crate::tr;
+
+/// Bandera rápida para evitar adquirir el candado de `shared` en el bucle de
+/// 250 Hz cuando no hay texto ni eventos de teclado/ratón pendientes.
+static PENDING_CONTROL: AtomicBool = AtomicBool::new(false);
+/// Socket loopback que despierta al instante `recv_from` cuando `control.rs`
+/// encola texto o eventos KBM (evita esperar hasta 100 ms de timeout).
+static WAKE_TARGET: OnceLock<(UdpSocket, SocketAddr)> = OnceLock::new();
+
+/// Señala que hay texto o eventos KBM nuevos y despierta el hilo de telemetría
+/// inmediatamente sin esperar al timeout de lectura UDP.
+pub fn wake_control_input() {
+    PENDING_CONTROL.store(true, Ordering::Release);
+    if let Some((sock, addr)) = WAKE_TARGET.get() {
+        let _ = sock.send_to(&[0u8], addr);
+    }
+}
 
 /// Mapeo bit de botón → acción en modo puntero (PROTOCOL.md §4.2).
 enum Action {
@@ -95,6 +113,9 @@ pub fn run(
     pairing: PairingInfo,
     dsu: Option<Arc<Dsu>>,
 ) {
+    #[cfg(windows)]
+    crate::win_power::raise_hot_thread_priority();
+
     // El puerto del móvil puede estar un instante en manos del receptor que
     // acaba de morir (la actualización en caliente arranca este proceso menos
     // de un segundo después de cerrar el anterior): `bind_udp` espera a que
@@ -106,6 +127,14 @@ pub fn run(
         crate::ports::bind_udp(&shared, "0.0.0.0", pairing.port, what)
     });
     let _ = socket.set_read_timeout(Some(Duration::from_millis(100)));
+    // Socket de despertar local para drenar KBM/teclado sin esperar al timeout UDP
+    if let Ok(local) = socket.local_addr() {
+        let wake_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), local.port());
+        if let Ok(waker) = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)) {
+            let _ = waker.set_nonblocking(true);
+            let _ = WAKE_TARGET.set((waker, wake_addr));
+        }
+    }
     // La vibración de los juegos sale por este mismo socket (PROTOCOL.md §4.5)
     if let Ok(s) = socket.try_clone() {
         crate::rumble::set_socket(s);
@@ -234,40 +263,42 @@ pub fn run(
             }
         }
 
-        // Texto pendiente de teclear (teclado de Cemu desde el móvil)
-        let pending = std::mem::take(&mut shared.lock_tolerant().text_queue);
-        if !pending.is_empty() {
-            if let Some(inj) = injector.as_deref_mut() {
-                for p in &pending {
-                    // Eden y RetroArch: a su ventana, activada antes (donde
-                    // el SO lo permite); si no está, se avisa y no se teclea
-                    // en otra aplicación
-                    let (focused, unavailable) = match p.mode {
-                        Mode::Switch => (crate::eden::focus_keyboard(), tr!("eden.keyboard_unavailable")),
-                        Mode::RetroArch => (crate::retroarch::focus_keyboard(), tr!("retroarch.keyboard_unavailable")),
-                        _ => (true, ""),
-                    };
-                    if focused {
-                        // Lo que el backend no pudo teclear (Unicode donde no
-                        // hay forma, o una ventana que el SO protege) vuelve
-                        // al móvil que lo escribió: nunca se pierde en silencio
-                        let report = inj.type_text(&p.text);
-                        if let Some(aviso) = input::text_plan::type_notice(&report) {
-                            super::notify_slot(p.slot, &aviso);
+        // Solo bloqueamos `shared` para texto/KBM cuando control.rs avisó que
+        // hay trabajo nuevo (ahorra ~500 bloqueos de mutex por segundo a 250 Hz).
+        if PENDING_CONTROL.swap(false, Ordering::AcqRel) {
+            let (pending, kbm) = {
+                let mut s = shared.lock_tolerant();
+                (std::mem::take(&mut s.text_queue), std::mem::take(&mut s.kbm_queue))
+            };
+            if !pending.is_empty() {
+                if let Some(inj) = injector.as_deref_mut() {
+                    for p in &pending {
+                        // Eden y RetroArch: a su ventana, activada antes (donde
+                        // el SO lo permite); si no está, se avisa y no se teclea
+                        // en otra aplicación
+                        let (focused, unavailable) = match p.mode {
+                            Mode::Switch => (crate::eden::focus_keyboard(), tr!("eden.keyboard_unavailable")),
+                            Mode::RetroArch => (crate::retroarch::focus_keyboard(), tr!("retroarch.keyboard_unavailable")),
+                            _ => (true, ""),
+                        };
+                        if focused {
+                            // Lo que el backend no pudo teclear (Unicode donde no
+                            // hay forma, o una ventana que el SO protege) vuelve
+                            // al móvil que lo escribió: nunca se pierde en silencio
+                            let report = inj.type_text(&p.text);
+                            if let Some(aviso) = input::text_plan::type_notice(&report) {
+                                super::notify_slot(p.slot, &aviso);
+                            }
+                        } else {
+                            super::notify_all(unavailable);
                         }
-                    } else {
-                        super::notify_all(unavailable);
                     }
                 }
             }
-        }
-
-        // Teclado y ratón del móvil (RevolutionMote+): se aplican aquí, con
-        // el inyector; lo pulsado se recuerda para soltarlo si el móvil se va
-        let kbm = std::mem::take(&mut shared.lock_tolerant().kbm_queue);
-        if !kbm.is_empty() {
-            if let Some(inj) = injector.as_deref_mut() {
-                kbm_apply(inj, &mut kbm_held, kbm);
+            if !kbm.is_empty() {
+                if let Some(inj) = injector.as_deref_mut() {
+                    kbm_apply(inj, &mut kbm_held, kbm);
+                }
             }
         }
 

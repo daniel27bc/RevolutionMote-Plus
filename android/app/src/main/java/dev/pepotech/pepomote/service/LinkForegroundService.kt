@@ -332,11 +332,11 @@ class LinkForegroundService : Service() {
                     }
                     udp = sender
                     val engine = MotionEngine(
-                        this@LinkForegroundService, ok.sessionId,
-                        if (nunchuk) SenderKind.NUNCHUK else SenderKind.WIIMOTE
-                    ) { packet ->
-                        sender.send(packet)
-                    }
+                        context = this@LinkForegroundService,
+                        sessionId = ok.sessionId,
+                        kind = if (nunchuk) SenderKind.NUNCHUK else SenderKind.WIIMOTE,
+                        onPacketSlice = sender::send
+                    )
                     motion = engine
                     // Inclinación (acelerómetro) solo si el receptor la entiende:
                     // un receptor anterior o el servidor Android descartarían el bit

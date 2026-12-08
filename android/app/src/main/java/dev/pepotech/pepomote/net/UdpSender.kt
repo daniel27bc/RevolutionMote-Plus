@@ -37,7 +37,15 @@ class UdpSender(
     @Volatile
     private var running = true
 
+    /** Paquete de envío reutilizable para evitar ~250 asignaciones/s en la ruta caliente. */
+    private val txLock = Any()
+    private val txPacket = DatagramPacket(ByteArray(0), 0)
+
     private val listener = Thread({
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        } catch (_: Throwable) {
+        }
         val buf = ByteArray(256)
         val pkt = DatagramPacket(buf, buf.size)
         while (running) {
@@ -82,9 +90,12 @@ class UdpSender(
         }
     }, "pepomote-udp-ping").apply { isDaemon = true; start() }
 
-    fun send(data: ByteArray) {
+    fun send(data: ByteArray, length: Int = data.size) {
         try {
-            socket.send(DatagramPacket(data, data.size))
+            synchronized(txLock) {
+                txPacket.setData(data, 0, length)
+                socket.send(txPacket)
+            }
             dev.pepotech.pepomote.control.Diag.packets.incrementAndGet()
         } catch (_: Exception) {
         }

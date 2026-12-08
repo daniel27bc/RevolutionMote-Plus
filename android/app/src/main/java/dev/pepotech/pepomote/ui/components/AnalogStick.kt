@@ -1,9 +1,8 @@
 package dev.pepotech.pepomote.ui.components
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateOffsetAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,11 +10,12 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,10 +25,10 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.pepotech.pepomote.control.AppPrefs
@@ -36,7 +36,14 @@ import dev.pepotech.pepomote.control.Haptics
 import dev.pepotech.pepomote.control.StickFollow
 import dev.pepotech.pepomote.control.StickMap
 import dev.pepotech.pepomote.ui.theme.PepoColors
-import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+
+private val AXIS_DOTS = arrayOf(
+    BiasAlignment(0f, -0.84f),
+    BiasAlignment(0f, 0.84f),
+    BiasAlignment(-0.84f, 0f),
+    BiasAlignment(0.84f, 0f)
+)
 
 /**
  * Stick analógico virtual. El pomo sigue al pulgar dentro del círculo
@@ -45,6 +52,10 @@ import kotlin.math.roundToInt
  * margen de maniobrabilidad y respuesta inmediata al cambiar de dirección; al
  * soltar, base y pomo vuelven al centro con un muelle. Salida −127..127, +y
  * arriba, zona muerta pequeña ([StickMap]); tic háptico al salir del centro.
+ *
+ * Las posiciones de base y pomo se leen exclusivamente en `graphicsLayer`
+ * (fase de dibujo GPU), evitando recomposiciones y relayouts a 60–120 Hz
+ * mientras el pulgar se desplaza.
  */
 @Composable
 fun AnalogStick(
@@ -70,19 +81,30 @@ fun AnalogStick(
     val baseDp = if (floating) sizeDp * 0.68f else sizeDp
     val knobDp = baseDp * 0.46f
     var active by remember { mutableStateOf(false) }
-    var knob by remember { mutableStateOf(Offset.Zero) } // desplazamiento del pomo respecto a la base, px
-    var origin by remember { mutableStateOf(Offset.Zero) } // desplazamiento de la base respecto al reposo, px
-    val baseShown by animateOffsetAsState(
-        targetValue = if (active) origin else Offset.Zero,
-        animationSpec = if (active) snap() else spring(stiffness = Spring.StiffnessMediumLow),
-        label = "base"
-    )
-    // Bajo el dedo va directo (sin retraso); al soltar, muelle al centro
-    val shown by animateOffsetAsState(
-        targetValue = if (active) knob else Offset.Zero,
-        animationSpec = if (active) snap() else spring(stiffness = Spring.StiffnessMedium),
-        label = "knob"
-    )
+
+    // Coordenadas leídas únicamente dentro de graphicsLayer (cero recomposiciones al mover)
+    val dragBaseX = remember { mutableFloatStateOf(0f) }
+    val dragBaseY = remember { mutableFloatStateOf(0f) }
+    val dragKnobX = remember { mutableFloatStateOf(0f) }
+    val dragKnobY = remember { mutableFloatStateOf(0f) }
+    val releaseBaseX = remember { mutableFloatStateOf(0f) }
+    val releaseBaseY = remember { mutableFloatStateOf(0f) }
+    val releaseKnobX = remember { mutableFloatStateOf(0f) }
+    val releaseKnobY = remember { mutableFloatStateOf(0f) }
+    val springReady = remember { mutableStateOf(true) }
+    val baseReturn = remember { Animatable(0f) }
+    val knobReturn = remember { Animatable(0f) }
+
+    // Al soltar, devuelve base y pomo a (0, 0) con muelle suave sin parpadeo inicial
+    LaunchedEffect(active) {
+        if (!active && !springReady.value) {
+            baseReturn.snapTo(1f)
+            knobReturn.snapTo(1f)
+            springReady.value = true
+            launch { baseReturn.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
+            launch { knobReturn.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -109,8 +131,10 @@ fun AnalogStick(
                             travel = travel,
                             maxDrift = maxDrift
                         )
-                        origin = Offset(sample.baseX, sample.baseY)
-                        knob = Offset(sample.knobX, sample.knobY)
+                        dragBaseX.floatValue = sample.baseX
+                        dragBaseY.floatValue = sample.baseY
+                        dragKnobX.floatValue = sample.knobX
+                        dragKnobY.floatValue = sample.knobY
                         val (x, y) = StickMap.map(sample.dx, sample.dy, travel, dz, adz, sens)
                         val atCenter = x == 0 && y == 0
                         if (centered && !atCenter) {
@@ -126,6 +150,7 @@ fun AnalogStick(
                         fingerY = down.position.y - boxCenter.y,
                         floating = float
                     )
+                    springReady.value = false
                     active = true
                     try {
                         move(down.position)
@@ -134,10 +159,16 @@ fun AnalogStick(
                             move(change.position)
                         }
                     } finally {
+                        releaseBaseX.floatValue = dragBaseX.floatValue
+                        releaseBaseY.floatValue = dragBaseY.floatValue
+                        releaseKnobX.floatValue = dragKnobX.floatValue
+                        releaseKnobY.floatValue = dragKnobY.floatValue
+                        dragBaseX.floatValue = 0f
+                        dragBaseY.floatValue = 0f
+                        dragKnobX.floatValue = 0f
+                        dragKnobY.floatValue = 0f
                         active = false
                         follow.reset()
-                        origin = Offset.Zero
-                        knob = Offset.Zero
                         centered = true
                         emit(0, 0)
                     }
@@ -145,37 +176,55 @@ fun AnalogStick(
             },
         contentAlignment = Alignment.Center
     ) {
-      Box(
-        Modifier
-            .offset { IntOffset(baseShown.x.roundToInt(), baseShown.y.roundToInt()) }
-            .size(baseDp)
-            .background(PepoColors.Card, CircleShape)
-            .border(1.5.dp, if (active) PepoColors.Glow else PepoColors.CardBorder, CircleShape),
-        contentAlignment = Alignment.Center
-      ) {
-        // Marcas de los cuatro ejes: orientan el pulgar sin mirar
-        for ((ax, ay) in listOf(0f to -1f, 0f to 1f, -1f to 0f, 1f to 0f)) {
-            Box(
-                Modifier
-                    .align(BiasAlignment(ax * 0.84f, ay * 0.84f))
-                    .size(6.dp)
-                    .background(PepoColors.CardBorder, CircleShape)
-            )
-        }
         Box(
             Modifier
-                .offset { IntOffset(shown.x.roundToInt(), shown.y.roundToInt()) }
-                .size(knobDp)
-                .shadow(if (active) 2.dp else 6.dp, CircleShape)
-                .background(if (active) PepoColors.BlueHover else PepoColors.Blue, CircleShape),
+                .graphicsLayer {
+                    if (active) {
+                        translationX = dragBaseX.floatValue
+                        translationY = dragBaseY.floatValue
+                    } else {
+                        val f = if (springReady.value) baseReturn.value else 1f
+                        translationX = releaseBaseX.floatValue * f
+                        translationY = releaseBaseY.floatValue * f
+                    }
+                }
+                .size(baseDp)
+                .background(PepoColors.Card, CircleShape)
+                .border(1.5.dp, if (active) PepoColors.Glow else PepoColors.CardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
+            // Marcas de los cuatro ejes: orientan el pulgar sin mirar
+            for (alignment in AXIS_DOTS) {
+                Box(
+                    Modifier
+                        .align(alignment)
+                        .size(6.dp)
+                        .background(PepoColors.CardBorder, CircleShape)
+                )
+            }
             Box(
                 Modifier
-                    .size(knobDp * 0.28f)
-                    .background(PepoColors.Glow, CircleShape)
-            )
+                    .graphicsLayer {
+                        if (active) {
+                            translationX = dragKnobX.floatValue
+                            translationY = dragKnobY.floatValue
+                        } else {
+                            val f = if (springReady.value) knobReturn.value else 1f
+                            translationX = releaseKnobX.floatValue * f
+                            translationY = releaseKnobY.floatValue * f
+                        }
+                    }
+                    .size(knobDp)
+                    .shadow(if (active) 2.dp else 6.dp, CircleShape)
+                    .background(if (active) PepoColors.BlueHover else PepoColors.Blue, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .size(knobDp * 0.28f)
+                        .background(PepoColors.Glow, CircleShape)
+                )
+            }
         }
-      }
     }
 }

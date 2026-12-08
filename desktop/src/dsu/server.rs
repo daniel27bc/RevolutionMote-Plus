@@ -322,13 +322,13 @@ fn parse_request(buf: &[u8]) -> Option<(u32, &[u8])> {
     Some((msg_type, &buf[20..]))
 }
 
-/// PadData de 100 bytes (spec en protocol/DSU.md), para el slot dado.
-pub fn pad_data_packet(
+/// PadData de 100 bytes en pila sin reservas de heap (ruta caliente a 250 Hz).
+pub fn pad_data_packet_array(
     slot: u8,
     sample: &MotionSample,
     touch_pressed: bool,
     counter: u32,
-) -> Vec<u8> {
+) -> [u8; 100] {
     let (accel, mut gyro) = mapping::to_dsu(sample.accel_ms2, sample.gyro_rads);
     // La matriz de signos vive en `mapping`; aquí solo la escala del perfil
     // (Eden espera vueltas/s × 312)
@@ -386,44 +386,54 @@ pub fn pad_data_packet(
         }
     }
 
-    let mut p = Vec::with_capacity(84);
-    p.extend_from_slice(&MSG_PAD_DATA.to_le_bytes());
-    p.extend_from_slice(&pad_info(
-        slot,
-        true,
-        mapping::battery_to_dsu(sample.battery_pct),
-    ));
-    p.push(1); // connected
-    p.extend_from_slice(&counter.to_le_bytes());
-    p.push(b1);
-    p.push(b.b2);
-    p.push(b.ps);
-    p.push(touch_btn);
-    p.extend_from_slice(&sticks);
-    p.extend_from_slice(&b.dpad); // analógico L D R U ("Pad W/S/E/N")
-    p.extend_from_slice(&b.face); // analógico square cross circle triangle
-    p.extend_from_slice(&shoulders); // analógico R1 L1 R2 L2 (Wii U: ZR/ZL en R2/L2)
-    // Touch 1: activo, id, x u16, y u16 (Cemu: pantalla táctil / puntero IR)
-    match sample.touch {
-        Some((x, y)) => {
-            p.extend_from_slice(&[1, 0]);
-            p.extend_from_slice(&x.to_le_bytes());
-            p.extend_from_slice(&y.to_le_bytes());
-        }
-        None => p.extend_from_slice(&[0u8; 6]),
+    let mut out = [0u8; 100];
+    // Cabecera DSUS (bytes 0..16; payload = 84 bytes)
+    out[0..4].copy_from_slice(b"DSUS");
+    out[4..6].copy_from_slice(&PROTOCOL_VERSION.to_le_bytes());
+    out[6..8].copy_from_slice(&84u16.to_le_bytes());
+    // 8..12: CRC a cero antes del cálculo
+    out[12..16].copy_from_slice(&SERVER_ID.to_le_bytes());
+    // Payload (bytes 16..100)
+    out[16..20].copy_from_slice(&MSG_PAD_DATA.to_le_bytes());
+    out[20..31].copy_from_slice(&pad_info(slot, true, mapping::battery_to_dsu(sample.battery_pct)));
+    out[31] = 1; // connected
+    out[32..36].copy_from_slice(&counter.to_le_bytes());
+    out[36] = b1;
+    out[37] = b.b2;
+    out[38] = b.ps;
+    out[39] = touch_btn;
+    out[40..44].copy_from_slice(&sticks);
+    out[44..48].copy_from_slice(&b.dpad); // analógico L D R U ("Pad W/S/E/N")
+    out[48..52].copy_from_slice(&b.face); // analógico square cross circle triangle
+    out[52..56].copy_from_slice(&shoulders); // analógico R1 L1 R2 L2 (Wii U: ZR/ZL en R2/L2)
+    // Touch 1: activo, id, x u16, y u16 (bytes 56..62); touch 2 (62..68) queda a 0
+    if let Some((x, y)) = sample.touch {
+        out[56] = 1;
+        out[58..60].copy_from_slice(&x.to_le_bytes());
+        out[60..62].copy_from_slice(&y.to_le_bytes());
     }
-    p.extend_from_slice(&[0u8; 6]); // touch 2 inactivo
-    p.extend_from_slice(&sample.t_us.to_le_bytes()); // timestamp del SENSOR
-    for v in accel {
-        p.extend_from_slice(&v.to_le_bytes());
-    }
-    for v in gyro {
-        p.extend_from_slice(&v.to_le_bytes());
-    }
+    out[68..76].copy_from_slice(&sample.t_us.to_le_bytes()); // timestamp del SENSOR
+    out[76..80].copy_from_slice(&accel[0].to_le_bytes());
+    out[80..84].copy_from_slice(&accel[1].to_le_bytes());
+    out[84..88].copy_from_slice(&accel[2].to_le_bytes());
+    out[88..92].copy_from_slice(&gyro[0].to_le_bytes());
+    out[92..96].copy_from_slice(&gyro[1].to_le_bytes());
+    out[96..100].copy_from_slice(&gyro[2].to_le_bytes());
 
-    let out = finish(p);
-    debug_assert_eq!(out.len(), 100);
+    let crc = crc32fast::hash(&out);
+    out[8..12].copy_from_slice(&crc.to_le_bytes());
     out
+}
+
+/// PadData de 100 bytes (spec en protocol/DSU.md), para el slot dado.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn pad_data_packet(
+    slot: u8,
+    sample: &MotionSample,
+    touch_pressed: bool,
+    counter: u32,
+) -> Vec<u8> {
+    pad_data_packet_array(slot, sample, touch_pressed, counter).to_vec()
 }
 
 #[cfg(test)]
@@ -744,5 +754,22 @@ mod tests {
         p.push(0);
         let out = finish(p);
         assert_eq!(out.len(), 32);
+    }
+
+    #[test]
+    fn pad_data_array_mide_100_y_conserva_crc() {
+        let mut s = sample();
+        s.profile = DsuProfile::WiiU;
+        s.touch = Some((960, 471));
+        s.stick_x = 120;
+        s.stick_ry = -90;
+        let arr = pad_data_packet_array(1, &s, false, 99);
+        assert_eq!(arr.len(), 100);
+        assert_eq!(arr.as_slice(), pad_data_packet(1, &s, false, 99).as_slice());
+        assert_eq!(&arr[0..4], b"DSUS");
+        let crc = u32::from_le_bytes(arr[8..12].try_into().unwrap());
+        let mut copy = arr;
+        copy[8..12].fill(0);
+        assert_eq!(crc, crc32fast::hash(&copy));
     }
 }

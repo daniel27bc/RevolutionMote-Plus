@@ -53,8 +53,16 @@ class MotionEngine(
     context: Context,
     private val sessionId: Int,
     kind: SenderKind = SenderKind.WIIMOTE,
-    private val onPacket: (ByteArray) -> Unit
+    private val onPacketSlice: ((ByteArray, Int) -> Unit)? = null,
+    private val onPacket: (ByteArray) -> Unit = {}
 ) : SensorEventListener {
+    /** Sobrecarga habitual para llamadores que consumen un ByteArray propio por paquete. */
+    constructor(
+        context: Context,
+        sessionId: Int,
+        kind: SenderKind = SenderKind.WIIMOTE,
+        onPacket: (ByteArray) -> Unit
+    ) : this(context, sessionId, kind, onPacketSlice = null, onPacket = onPacket)
 
     /**
      * Qué se emula. El servicio lo fija al conectar (Wiimote o Nunchuk según
@@ -113,7 +121,10 @@ class MotionEngine(
     private val batteryManager =
         context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
 
-    private val thread = HandlerThread("pepomote-sensors").apply { start() }
+    private val thread = HandlerThread(
+        "pepomote-sensors",
+        android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY
+    ).apply { start() }
     private val handler = Handler(thread.looper)
 
     /**
@@ -164,6 +175,8 @@ class MotionEngine(
     private var hzCount = 0
 
     private val scratch = FloatArray(4)
+    /** Buffer reutilizable para codificar cada paquete INPUT sin asignaciones en la ruta de 250 Hz. */
+    private val packetBuf = ByteArray(PmpCodec.INPUT_EXT_LEN)
 
     private val buttonUpdate = object : Runnable {
         override fun run() = synchronized(this@MotionEngine) {
@@ -383,7 +396,7 @@ class MotionEngine(
         val quatFlag = (if (hasRotationVector) PmpCodec.FLAG_QUAT_VALID else 0) or
             (if (tilt) PmpCodec.FLAG_TILT else 0) or
             (if (reportFrameRotation && senderKind != SenderKind.NUNCHUK) ((packetRotation and 3) shl 5) else 0)
-        val packet = when (senderKind) {
+        val packetLen = when (senderKind) {
             SenderKind.GAMEPAD, SenderKind.SWITCH -> {
                 // Marco del mando apaisado (contrato §4) ANTES de escribir el paquete
                 val rot = packetRotation
@@ -395,7 +408,8 @@ class MotionEngine(
                 if (!padAim) gyroOut.fill(0f)
                 Frame.remapAccel(accel, rot, accelOut)
                 val touch = ButtonState.touch()
-                PmpCodec.encodeInput(
+                PmpCodec.encodeInputInto(
+                    dst = packetBuf,
                     sessionId = sessionId,
                     seq = seq,
                     tSensorUs = tSensorNs / 1000,
@@ -418,7 +432,8 @@ class MotionEngine(
                 )
             }
 
-            SenderKind.NUNCHUK -> PmpCodec.encodeInput(
+            SenderKind.NUNCHUK -> PmpCodec.encodeInputInto(
+                dst = packetBuf,
                 sessionId = sessionId,
                 seq = seq,
                 tSensorUs = tSensorNs / 1000,
@@ -441,7 +456,8 @@ class MotionEngine(
                 Frame.remapQuat(quat, if (hasRotationVector) rot else Surface.ROTATION_0, quatOut)
                 Frame.remapGyro(gyro, rot, gyroOut)
                 Frame.remapAccel(accel, rot, accelOut)
-                PmpCodec.encodeInput(
+                PmpCodec.encodeInputInto(
+                    dst = packetBuf,
                     sessionId = sessionId,
                     seq = seq,
                     tSensorUs = tSensorNs / 1000,
@@ -469,7 +485,8 @@ class MotionEngine(
                 // absoluta (el PC pasa a mover el cursor en relativo)
                 val trackpad = PointerTrackpad.active
                 if (trackpad) PointerTrackpad.fill(gyroOut)
-                PmpCodec.encodeInput(
+                PmpCodec.encodeInputInto(
+                    dst = packetBuf,
                     sessionId = sessionId,
                     seq = seq,
                     tSensorUs = tSensorNs / 1000,
@@ -484,7 +501,8 @@ class MotionEngine(
                 )
             }
         }
-        onPacket(packet)
+        val sliceSink = onPacketSlice
+        if (sliceSink != null) sliceSink(packetBuf, packetLen) else onPacket(packetBuf.copyOf(packetLen))
         // Sending/encoding can itself be delayed. Neither another packet nor
         // a queued release may shorten a pulse by using the earlier enqueue time.
         lastSendNs = SystemClock.elapsedRealtimeNanos()

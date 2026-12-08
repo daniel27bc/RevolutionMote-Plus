@@ -246,27 +246,65 @@ impl ScreenHub {
     }
 }
 
+/// Escalador reutilizable para la pantalla del GamePad: evita clonar el
+/// fotograma fuente (4 MB) y recrear las tablas del filtro en cada fotograma.
+pub struct FitScaler {
+    resizer: fast_image_resize::Resizer,
+    dst_buf: Vec<u8>,
+}
+
+impl Default for FitScaler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FitScaler {
+    pub fn new() -> Self {
+        Self {
+            resizer: fast_image_resize::Resizer::new(),
+            dst_buf: Vec::new(),
+        }
+    }
+
+    /// Reduce el fotograma para que quepa en `max_w × max_h` conservando la
+    /// relación de aspecto (sin ampliar nunca). Devuelve `(w, h, bgra)`.
+    pub fn fit<'a>(&'a mut self, frame: &'a RawFrame, max_w: u32, max_h: u32) -> (u32, u32, &'a [u8]) {
+        use fast_image_resize::{images::{Image, ImageRef}, FilterType, PixelType, ResizeAlg, ResizeOptions};
+        if frame.w <= max_w && frame.h <= max_h {
+            return (frame.w, frame.h, &frame.bgra);
+        }
+        let scale = (max_w as f32 / frame.w as f32).min(max_h as f32 / frame.h as f32);
+        let dw = ((frame.w as f32 * scale).round() as u32).max(1);
+        let dh = ((frame.h as f32 * scale).round() as u32).max(1);
+        let Ok(src) = ImageRef::new(frame.w, frame.h, &frame.bgra, PixelType::U8x4) else {
+            return (frame.w, frame.h, &frame.bgra);
+        };
+        let needed = (dw as usize) * (dh as usize) * 4;
+        if self.dst_buf.len() != needed {
+            self.dst_buf.resize(needed, 0);
+        }
+        let Ok(mut dst) = Image::from_slice_u8(dw, dh, &mut self.dst_buf, PixelType::U8x4) else {
+            return (frame.w, frame.h, &frame.bgra);
+        };
+        let opts = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear));
+        if self.resizer.resize(&src, &mut dst, Some(&opts)).is_err() {
+            return (frame.w, frame.h, &frame.bgra);
+        }
+        (dw, dh, &self.dst_buf)
+    }
+}
+
 /// Reduce el fotograma para que quepa en max_w × max_h conservando la
 /// relación de aspecto (sin ampliar nunca). Devuelve (w, h, bgra).
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn fit(frame: &RawFrame, max_w: u32, max_h: u32) -> (u32, u32, std::borrow::Cow<'_, [u8]>) {
-    use fast_image_resize::{images::Image, FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
     if frame.w <= max_w && frame.h <= max_h {
         return (frame.w, frame.h, std::borrow::Cow::Borrowed(&frame.bgra));
     }
-    let scale = (max_w as f32 / frame.w as f32).min(max_h as f32 / frame.h as f32);
-    let dw = ((frame.w as f32 * scale).round() as u32).max(1);
-    let dh = ((frame.h as f32 * scale).round() as u32).max(1);
-    let mut src_buf = frame.bgra.clone();
-    let Ok(src) = Image::from_slice_u8(frame.w, frame.h, &mut src_buf, PixelType::U8x4) else {
-        return (frame.w, frame.h, std::borrow::Cow::Borrowed(&frame.bgra));
-    };
-    let mut dst = Image::new(dw, dh, PixelType::U8x4);
-    let mut resizer = Resizer::new();
-    let opts = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear));
-    if resizer.resize(&src, &mut dst, Some(&opts)).is_err() {
-        return (frame.w, frame.h, std::borrow::Cow::Borrowed(&frame.bgra));
-    }
-    (dw, dh, std::borrow::Cow::Owned(dst.into_vec()))
+    let mut scaler = FitScaler::new();
+    let (w, h, _) = scaler.fit(frame, max_w, max_h);
+    (w, h, std::borrow::Cow::Owned(scaler.dst_buf))
 }
 
 /// BGRA → JPEG baseline 4:2:0.
@@ -358,6 +396,7 @@ pub fn cemu_admin_blocked() -> bool {
 fn capture_loop(hub: Arc<ScreenHub>) {
     let mut cap = capture::Capturer::new();
     let mut prev: Option<RawFrame> = None;
+    let mut scaler = FitScaler::new();
     let mut id: u64 = 0;
     let period = Duration::from_secs_f32(1.0 / FPS_MAX as f32);
     let mut fps_window = Instant::now();
@@ -375,12 +414,12 @@ fn capture_loop(hub: Arc<ScreenHub>) {
                 // hay imagen: al móvil no se le manda ningún estado
                 hub.set_status(String::new());
                 if !same && blank.accept(&frame) {
-                    let (w, h, data) = fit(
+                    let (w, h, data) = scaler.fit(
                         &frame,
                         hub.max_w.load(Ordering::Relaxed),
                         hub.max_h.load(Ordering::Relaxed),
                     );
-                    match encode_jpeg(&data, w, h, hub.quality.load(Ordering::Relaxed)) {
+                    match encode_jpeg(data, w, h, hub.quality.load(Ordering::Relaxed)) {
                         Ok(jpeg) => {
                             id += 1;
                             *hub.latest.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -547,5 +586,23 @@ mod tests {
         let e = hub.wait_frame(0, Duration::from_millis(20)).unwrap();
         assert_eq!(e.id, 1);
         assert!(hub.wait_frame(1, Duration::from_millis(20)).is_none(), "ya visto");
+    }
+
+    #[test]
+    fn fit_scaler_reutilizable_coincide_con_fit() {
+        let mut bgra = vec![0u8; 64 * 36 * 4];
+        for (i, b) in bgra.iter_mut().enumerate() {
+            *b = (i % 251) as u8;
+        }
+        let frame = RawFrame { w: 64, h: 36, bgra };
+        let (fw, fh, fdata) = fit(&frame, 32, 18);
+        let mut scaler = FitScaler::new();
+        let (sw1, sh1, sdata1) = scaler.fit(&frame, 32, 18);
+        assert_eq!((sw1, sh1), (fw, fh));
+        assert_eq!(sdata1, fdata.as_ref());
+        // Segunda llamada reutilizando el mismo scaler y buffer
+        let (sw2, sh2, sdata2) = scaler.fit(&frame, 32, 18);
+        assert_eq!((sw2, sh2), (fw, fh));
+        assert_eq!(sdata2, fdata.as_ref());
     }
 }

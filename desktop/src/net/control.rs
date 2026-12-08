@@ -589,6 +589,8 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
                         };
                         if lleno {
                             let _ = send(&writer, &json!({"m":"notice","text":tr!("text.queue_full")}));
+                        } else {
+                            super::telemetry::wake_control_input();
                         }
                     }
                 }
@@ -609,9 +611,17 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
                 if let Some(evs) = msg["ev"].as_array() {
                     let parsed: Vec<KbmEvent> = evs.iter().filter_map(parse_kbm).collect();
                     if !parsed.is_empty() {
-                        let mut s = shared.lock_tolerant();
-                        if s.kbm_queue.len() + parsed.len() <= MAX_KBM_QUEUE {
-                            s.kbm_queue.extend(parsed);
+                        let enqueued = {
+                            let mut s = shared.lock_tolerant();
+                            if s.kbm_queue.len() + parsed.len() <= MAX_KBM_QUEUE {
+                                s.kbm_queue.extend(parsed);
+                                true
+                            } else {
+                                false
+                            }
+                        };
+                        if enqueued {
+                            super::telemetry::wake_control_input();
                         }
                     }
                 }
@@ -626,6 +636,7 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
 
     // Lo que este móvil dejara pulsado en el teclado o el ratón se suelta
     shared.lock_tolerant().kbm_queue.push(KbmEvent::ReleaseAll);
+    super::telemetry::wake_control_input();
 
     // Limpieza de ESTA sesión. Si otra conexión del mismo móvil ya la
     // desalojó, la plaza es suya: no tocar nada.

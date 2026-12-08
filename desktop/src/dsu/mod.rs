@@ -173,32 +173,50 @@ impl Dsu {
         if slot_idx >= MAX_PLAYERS {
             return;
         }
+        let now = Instant::now();
 
         let touch = {
             let mut pulses = self.pulse.lock_tolerant();
             let p = &mut pulses[slot_idx];
             if p.last_recenter != Some(sample.recenter_count) {
                 if p.last_recenter.is_some() {
-                    p.until = Instant::now() + RECENTER_PULSE;
+                    p.until = now + RECENTER_PULSE;
                 }
                 p.last_recenter = Some(sample.recenter_count);
             }
-            Instant::now() < p.until
+            now < p.until
         };
 
-        self.last.lock_tolerant()[slot_idx] = Some((*sample, Instant::now()));
+        self.last.lock_tolerant()[slot_idx] = Some((*sample, now));
 
-        let clients = self.clients.lock_tolerant();
-        let now = Instant::now();
-        if !clients.values().any(|c| c.wants(slot_idx, CLIENT_TTL, now)) {
+        // Copiamos los destinos activos bajo el candado y enviamos fuera de él
+        // para no bloquear las renovaciones de suscripción del hilo `pmp-dsu`.
+        let mut stack_targets: [Option<SocketAddr>; 8] = [None; 8];
+        let mut stack_len = 0usize;
+        let mut overflow: Vec<SocketAddr> = Vec::new();
+        {
+            let clients = self.clients.lock_tolerant();
+            for (&addr, c) in clients.iter() {
+                if c.wants(slot_idx, CLIENT_TTL, now) {
+                    if stack_len < stack_targets.len() {
+                        stack_targets[stack_len] = Some(addr);
+                        stack_len += 1;
+                    } else {
+                        overflow.push(addr);
+                    }
+                }
+            }
+        }
+        if stack_len == 0 {
             return;
         }
         let counter = self.counter.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
-        let packet = server::pad_data_packet(slot, sample, touch, counter);
-        for (addr, c) in clients.iter() {
-            if c.wants(slot_idx, CLIENT_TTL, now) {
-                let _ = self.socket.send_to(&packet, addr);
-            }
+        let packet = server::pad_data_packet_array(slot, sample, touch, counter);
+        for addr in stack_targets[..stack_len].iter().flatten() {
+            let _ = self.socket.send_to(&packet, addr);
+        }
+        for addr in overflow {
+            let _ = self.socket.send_to(&packet, addr);
         }
     }
 }

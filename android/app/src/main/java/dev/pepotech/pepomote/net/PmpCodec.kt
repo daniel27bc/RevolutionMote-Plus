@@ -1,8 +1,5 @@
 package dev.pepotech.pepomote.net
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-
 /**
  * Codec del protocolo PMP v1. Fuente de verdad: protocol/PROTOCOL.md.
  * Paridad garantizada por los vectores dorados (PmpCodecTest ↔ tests de Rust).
@@ -52,6 +49,68 @@ object PmpCodec {
     const val FLAG_TILT = 16
 
     /**
+     * Escribe un paquete INPUT de 72 u 80 bytes directamente en [dst] sin
+     * reservar `ByteBuffer` ni `ByteArray` (ruta caliente de 250 Hz).
+     * Devuelve la longitud escrita ([INPUT_LEN] o [INPUT_EXT_LEN]).
+     */
+    fun encodeInputInto(
+        dst: ByteArray,
+        sessionId: Int,
+        seq: Int,
+        tSensorUs: Long,
+        quat: FloatArray, // w, x, y, z
+        gyro: FloatArray, // rad/s
+        accel: FloatArray, // m/s²
+        buttons: Int,
+        recenterCount: Int,
+        batteryPct: Int,
+        touchScrollDy: Int,
+        flags: Int = 0,
+        stickX: Int = 0, // Nunchuk / stick izq: −127..127, + derecha (0 en un Wiimote)
+        stickY: Int = 0, // Nunchuk / stick izq: −127..127, + arriba (0 en un Wiimote)
+        stick2X: Int = 0, // stick derecho del GamePad (solo con FLAG_EXT)
+        stick2Y: Int = 0,
+        touchX: Int = 0, // táctil 0..65535, 0 = borde izquierdo (solo con FLAG_EXT)
+        touchY: Int = 0, // táctil 0..65535, 0 = arriba
+        switchPad: Boolean = false
+    ): Int {
+        val ext = flags and FLAG_EXT != 0
+        val len = if (ext) INPUT_EXT_LEN else INPUT_LEN
+        require(dst.size >= len) { "Buffer demasiado pequeño: ${dst.size} < $len" }
+        putIntLe(dst, 0, MAGIC)
+        dst[4] = TYPE_INPUT
+        dst[5] = ((if (switchPad) flags and FLAG_TOUCH.inv() else flags) and 0xFF).toByte()
+        dst[6] = stickX.coerceIn(-127, 127).toByte()
+        dst[7] = stickY.coerceIn(-127, 127).toByte()
+        putIntLe(dst, 8, sessionId)
+        putIntLe(dst, 12, seq)
+        putLongLe(dst, 16, tSensorUs)
+        putFloatLe(dst, 24, quat[0])
+        putFloatLe(dst, 28, quat[1])
+        putFloatLe(dst, 32, quat[2])
+        putFloatLe(dst, 36, quat[3])
+        putFloatLe(dst, 40, gyro[0])
+        putFloatLe(dst, 44, gyro[1])
+        putFloatLe(dst, 48, gyro[2])
+        putFloatLe(dst, 52, accel[0])
+        putFloatLe(dst, 56, accel[1])
+        putFloatLe(dst, 60, accel[2])
+        putIntLe(dst, 64, if (switchPad) buttons and (1 shl 27).inv() else buttons)
+        dst[68] = (recenterCount and 0xFF).toByte()
+        dst[69] = batteryPct.coerceIn(0, 100).toByte()
+        putShortLe(dst, 70, touchScrollDy.coerceIn(-32768, 32767))
+        if (ext) {
+            dst[72] = stick2X.coerceIn(-127, 127).toByte()
+            dst[73] = stick2Y.coerceIn(-127, 127).toByte()
+            putShortLe(dst, 74, if (switchPad) 0 else touchX.coerceIn(0, 0xFFFF))
+            putShortLe(dst, 76, if (switchPad) 0 else touchY.coerceIn(0, 0xFFFF))
+            dst[78] = 0
+            dst[79] = 0
+        }
+        return len
+    }
+
+    /**
      * INPUT de 72 bytes, u 80 si `flags` lleva [FLAG_EXT] (entonces van
      * detrás el stick derecho, el táctil y dos bytes reservados a 0).
      */
@@ -75,63 +134,55 @@ object PmpCodec {
         touchY: Int = 0, // táctil 0..65535, 0 = arriba
         switchPad: Boolean = false
     ): ByteArray {
-        val ext = flags and FLAG_EXT != 0
-        val buf = ByteBuffer.allocate(if (ext) INPUT_EXT_LEN else INPUT_LEN)
-            .order(ByteOrder.LITTLE_ENDIAN)
-        buf.putInt(MAGIC)
-        buf.put(TYPE_INPUT)
-        buf.put(((if (switchPad) flags and FLAG_TOUCH.inv() else flags) and 0xFF).toByte())
-        buf.put(stickX.coerceIn(-127, 127).toByte())
-        buf.put(stickY.coerceIn(-127, 127).toByte())
-        buf.putInt(sessionId)
-        buf.putInt(seq)
-        buf.putLong(tSensorUs)
-        buf.putFloat(quat[0]); buf.putFloat(quat[1]); buf.putFloat(quat[2]); buf.putFloat(quat[3])
-        buf.putFloat(gyro[0]); buf.putFloat(gyro[1]); buf.putFloat(gyro[2])
-        buf.putFloat(accel[0]); buf.putFloat(accel[1]); buf.putFloat(accel[2])
-        buf.putInt(if (switchPad) buttons and (1 shl 27).inv() else buttons)
-        buf.put((recenterCount and 0xFF).toByte())
-        buf.put((batteryPct.coerceIn(0, 100)).toByte())
-        buf.putShort(touchScrollDy.coerceIn(-32768, 32767).toShort())
-        if (ext) {
-            buf.put(stick2X.coerceIn(-127, 127).toByte())
-            buf.put(stick2Y.coerceIn(-127, 127).toByte())
-            buf.putShort((if (switchPad) 0 else touchX.coerceIn(0, 0xFFFF)).toShort()) // u16 LE
-            buf.putShort((if (switchPad) 0 else touchY.coerceIn(0, 0xFFFF)).toShort())
-            buf.putShort(0) // 78-79 reservados
-        }
-        return buf.array()
+        val out = ByteArray(if (flags and FLAG_EXT != 0) INPUT_EXT_LEN else INPUT_LEN)
+        encodeInputInto(
+            dst = out,
+            sessionId = sessionId,
+            seq = seq,
+            tSensorUs = tSensorUs,
+            quat = quat,
+            gyro = gyro,
+            accel = accel,
+            buttons = buttons,
+            recenterCount = recenterCount,
+            batteryPct = batteryPct,
+            touchScrollDy = touchScrollDy,
+            flags = flags,
+            stickX = stickX,
+            stickY = stickY,
+            stick2X = stick2X,
+            stick2Y = stick2Y,
+            touchX = touchX,
+            touchY = touchY,
+            switchPad = switchPad
+        )
+        return out
     }
 
     fun encodePing(sessionId: Int, tUs: Long): ByteArray = encodePingLike(TYPE_PING, sessionId, tUs)
     fun encodePong(sessionId: Int, tUs: Long): ByteArray = encodePingLike(TYPE_PONG, sessionId, tUs)
 
     private fun encodePingLike(type: Byte, sessionId: Int, tUs: Long): ByteArray {
-        val buf = ByteBuffer.allocate(PING_LEN).order(ByteOrder.LITTLE_ENDIAN)
-        buf.putInt(MAGIC)
-        buf.put(type)
-        buf.put(0)
-        buf.putShort(0)
-        buf.putInt(sessionId)
-        buf.putLong(tUs)
-        return buf.array()
+        val out = ByteArray(PING_LEN)
+        putIntLe(out, 0, MAGIC)
+        out[4] = type
+        putIntLe(out, 8, sessionId)
+        putLongLe(out, 12, tUs)
+        return out
     }
 
     /** Devuelve el tipo del paquete o null si no es PMP. */
     fun packetType(data: ByteArray, len: Int): Byte? {
         if (len < 12) return null
-        val buf = ByteBuffer.wrap(data, 0, len).order(ByteOrder.LITTLE_ENDIAN)
-        if (buf.int != MAGIC) return null
-        return buf.get()
+        if (getIntLe(data, 0) != MAGIC) return null
+        return data[4]
     }
 
     /** Extrae el t_us de un PING/PONG. */
-    fun pingT(data: ByteArray): Long =
-        ByteBuffer.wrap(data, 12, 8).order(ByteOrder.LITTLE_ENDIAN).long
+    fun pingT(data: ByteArray): Long = getLongLe(data, 12)
 
     /** Extrae el session_id de un PING/PONG. */
-    fun pingSession(data: ByteArray): Int =
-        ByteBuffer.wrap(data, 8, 4).order(ByteOrder.LITTLE_ENDIAN).int
+    fun pingSession(data: ByteArray): Int = getIntLe(data, 8)
 
     /**
      * Un RUMBLE decodificado: es ESTADO (el receptor lo repite cada 100 ms
@@ -154,13 +205,43 @@ object PmpCodec {
      */
     fun decodeRumble(data: ByteArray, len: Int): Rumble? {
         if (len != RUMBLE_LEN || packetType(data, len) != TYPE_RUMBLE) return null
-        val buf = ByteBuffer.wrap(data, 0, len).order(ByteOrder.LITTLE_ENDIAN)
         return Rumble(
-            sessionId = buf.getInt(8),
-            seq = buf.getInt(12),
+            sessionId = getIntLe(data, 8),
+            seq = getIntLe(data, 12),
             strong = data[16].toInt() and 0xFF,
             weak = data[17].toInt() and 0xFF,
             ttlMs = ((data[19].toInt() and 0xFF) shl 8) or (data[18].toInt() and 0xFF)
         )
     }
+
+    private fun putShortLe(dst: ByteArray, off: Int, v: Int) {
+        dst[off] = (v and 0xFF).toByte()
+        dst[off + 1] = ((v ushr 8) and 0xFF).toByte()
+    }
+
+    private fun putIntLe(dst: ByteArray, off: Int, v: Int) {
+        dst[off] = (v and 0xFF).toByte()
+        dst[off + 1] = ((v ushr 8) and 0xFF).toByte()
+        dst[off + 2] = ((v ushr 16) and 0xFF).toByte()
+        dst[off + 3] = ((v ushr 24) and 0xFF).toByte()
+    }
+
+    private fun putLongLe(dst: ByteArray, off: Int, v: Long) {
+        putIntLe(dst, off, v.toInt())
+        putIntLe(dst, off + 4, (v ushr 32).toInt())
+    }
+
+    private fun putFloatLe(dst: ByteArray, off: Int, v: Float) {
+        putIntLe(dst, off, java.lang.Float.floatToRawIntBits(v))
+    }
+
+    private fun getIntLe(src: ByteArray, off: Int): Int =
+        (src[off].toInt() and 0xFF) or
+            ((src[off + 1].toInt() and 0xFF) shl 8) or
+            ((src[off + 2].toInt() and 0xFF) shl 16) or
+            ((src[off + 3].toInt() and 0xFF) shl 24)
+
+    private fun getLongLe(src: ByteArray, off: Int): Long =
+        (getIntLe(src, off).toLong() and 0xFFFF_FFFFL) or
+            (getIntLe(src, off + 4).toLong() shl 32)
 }

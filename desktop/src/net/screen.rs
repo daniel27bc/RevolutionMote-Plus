@@ -21,13 +21,26 @@ const ACK_TIMEOUT: Duration = Duration::from_secs(10);
 const KEEPALIVE_EVERY: Duration = Duration::from_secs(2);
 
 /// Cabecera + carga de una trama.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn frame(kind: u8, payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(9 + payload.len());
-    out.extend_from_slice(MAGIC);
-    out.push(kind);
-    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-    out.extend_from_slice(payload);
+    fill_frame(&mut out, kind, payload);
     out
+}
+
+/// Rellena `buf` con cabecera `PMPS` + carga sin realojar si ya tiene capacidad.
+fn fill_frame(buf: &mut Vec<u8>, kind: u8, payload: &[u8]) {
+    buf.clear();
+    buf.reserve(9 + payload.len());
+    buf.extend_from_slice(MAGIC);
+    buf.push(kind);
+    buf.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    buf.extend_from_slice(payload);
+}
+
+fn write_frame(writer: &mut TcpStream, buf: &mut Vec<u8>, kind: u8, payload: &[u8]) -> std::io::Result<()> {
+    fill_frame(buf, kind, payload);
+    writer.write_all(buf)
 }
 
 struct Subscription(Arc<ScreenHub>);
@@ -84,12 +97,13 @@ pub fn handle(
     let mut last_status = String::new();
     let mut last_sent = Instant::now();
     let mut ack = [0u8; 1];
+    let mut frame_buf: Vec<u8> = Vec::with_capacity(64 * 1024);
     loop {
         // estado nuevo (sin ventana, minimizada…) antes que nada; "" = hay
         // imágenes y no se manda (el móvil oculta la imagen al recibir estado)
         let status = hub.status();
         if status != last_status {
-            if !status.is_empty() && writer.write_all(&frame(FRAME_STATUS, status.as_bytes())).is_err() {
+            if !status.is_empty() && write_frame(&mut writer, &mut frame_buf, FRAME_STATUS, status.as_bytes()).is_err() {
                 break;
             }
             last_status = status;
@@ -98,7 +112,7 @@ pub fn handle(
         match hub.wait_frame(last_id, KEEPALIVE_EVERY) {
             Some(enc) => {
                 last_id = enc.id;
-                if writer.write_all(&frame(FRAME_JPEG, &enc.jpeg)).is_err() {
+                if write_frame(&mut writer, &mut frame_buf, FRAME_JPEG, &enc.jpeg).is_err() {
                     break;
                 }
                 last_sent = Instant::now();
@@ -112,7 +126,7 @@ pub fn handle(
             }
             None => {
                 if last_sent.elapsed() >= KEEPALIVE_EVERY {
-                    if writer.write_all(&frame(FRAME_KEEPALIVE, &[])).is_err() {
+                    if write_frame(&mut writer, &mut frame_buf, FRAME_KEEPALIVE, &[]).is_err() {
                         break;
                     }
                     last_sent = Instant::now();
@@ -139,5 +153,11 @@ mod tests {
         let k = frame(FRAME_KEEPALIVE, &[]);
         assert_eq!(k.len(), 9);
         assert_eq!(k[4], 3);
+
+        let mut buf = Vec::with_capacity(64);
+        fill_frame(&mut buf, FRAME_JPEG, &[0xFF, 0xD8, 0xFF, 0xD9]);
+        assert_eq!(buf, f);
+        fill_frame(&mut buf, FRAME_KEEPALIVE, &[]);
+        assert_eq!(buf, k);
     }
 }
