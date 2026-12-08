@@ -12,7 +12,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - name: Test pmp (códec compartido)
         working-directory: pmp
@@ -67,7 +67,7 @@ jobs:
         if: always()
         shell: pwsh
         run: Get-Process RevolutionMote -ErrorAction SilentlyContinue | Format-Table Id, StartTime, HasExited, Responding
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: e2e-windows-logs
@@ -84,7 +84,7 @@ jobs:
           Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue |
             Where-Object { $_.Message -match 'RevolutionMote' } |
             Format-List TimeCreated, Id, ProviderName, Message
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: RevolutionMote-Plus-windows
@@ -99,7 +99,7 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - name: Test pmp (códec compartido)
         working-directory: pmp
@@ -123,7 +123,7 @@ jobs:
           echo "$out" | head -30
           echo "$out" | grep -q "diagnóstico"
           echo "$out" | grep -q "^macOS: bundle: .*RevolutionMote[+].app"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: RevolutionMote-Plus-macos
           path: dist/RevolutionMote-Plus-macOS.dmg
@@ -131,7 +131,7 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - name: System deps (egui/eframe + AppImage)
         run: |
@@ -148,7 +148,7 @@ jobs:
         run: bash packaging/linux/appimage.sh
       - name: Tarball (binario + lanzador + install.sh)
         run: bash packaging/linux/tarball.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: RevolutionMote-Plus-linux
           path: |
@@ -178,13 +178,13 @@ jobs:
           bash desktop/e2e/smoke_gui.sh wayland fallback
           PEPOMOTE_BIN=dist/RevolutionMote-Plus-x86_64.AppImage APPIMAGE_EXTRACT_AND_RUN=1 bash desktop/e2e/smoke_gui.sh x11 fallback
           bash desktop/e2e/smoke_gui.sh x11 hang
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: smoke-gui-logs
           path: /tmp/pepomote-smoke/**
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: receptor-capturas
           path: /tmp/pepomote-smoke/x11/receptor.png
@@ -207,7 +207,7 @@ jobs:
         env:
           PEPOMOTE_E2E_SUITES: e2e_retroarch
         run: python3 desktop/e2e/run_switch_preview.py desktop/target/release/RevolutionMote
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: e2e-wayland-logs

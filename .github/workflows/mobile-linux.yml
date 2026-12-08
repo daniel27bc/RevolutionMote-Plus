@@ -21,7 +21,7 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - name: System deps
         run: |
@@ -40,7 +40,7 @@ jobs:
   aarch64:
     runs-on: ubuntu-22.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - name: System deps
         run: |
@@ -54,11 +54,11 @@ jobs:
         run: bash packaging/linux-mobile/appimage.sh aarch64
       - name: Debian package (Mobian)
         run: bash packaging/linux-mobile/deb.sh arm64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: PepoMote-Mobile-aarch64
           path: dist/PepoMote-Mobile-aarch64.AppImage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: PepoMote-Mobile-deb
           path: dist/pepomote-mobile*arm64.deb
@@ -68,7 +68,7 @@ jobs:
   musl:
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build in Alpine (musl)
         run: |
           # El rust empaquetado en Alpine va por detrás del MSRV de varios crates del
@@ -84,7 +84,7 @@ jobs:
             cargo build --release'
       - name: Tarball
         run: bash packaging/linux-mobile/tarball.sh aarch64-musl
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: PepoMote-Mobile-aarch64-musl
           path: dist/PepoMote-Mobile-aarch64-musl.tar.gz
