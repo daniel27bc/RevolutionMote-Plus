@@ -122,19 +122,36 @@ object Kbm {
     /** Atajo de teclado: pulsa [keys] en orden y las suelta al revés (Alt+Tab, Win+D…). */
     fun combo(vararg keys: String): Boolean {
         if (!keysAvailable) return false
+        if (backend == Backend.APP) {
+            synchronized(lock) {
+                for (k in keys) pending.put(JSONArray().put("key").put(k).put(true))
+                for (k in keys.reversed()) pending.put(JSONArray().put("key").put(k).put(false))
+            }
+            Diag.kbmEvents.addAndGet((keys.size * 2).toLong())
+            flush()
+            return true
+        }
         for (k in keys) keyInternal(k, down = true, flushNow = false)
         for (k in keys.reversed()) keyInternal(k, down = false, flushNow = false)
-        if (backend == Backend.APP) flush()
         return true
     }
 
     /** Rueda con Ctrl pulsado: el zoom de casi cualquier programa. */
     fun zoom(units: Int) {
         if (units == 0 || !keysAvailable) return
+        if (backend == Backend.APP) {
+            synchronized(lock) {
+                pending.put(JSONArray().put("key").put("ControlLeft").put(true))
+                pending.put(JSONArray().put("wh").put(units))
+                pending.put(JSONArray().put("key").put("ControlLeft").put(false))
+            }
+            Diag.kbmEvents.addAndGet(2L)
+            flush()
+            return
+        }
         keyInternal("ControlLeft", down = true, flushNow = false)
         wheelInternal(units, flushNow = false)
         keyInternal("ControlLeft", down = false, flushNow = false)
-        if (backend == Backend.APP) flush()
     }
 
     /** Botón del ratón: 0 izquierdo, 1 derecho, 2 central. */
@@ -181,9 +198,17 @@ object Kbm {
 
     /** Pulsar y soltar una tecla. */
     fun tap(name: String) {
+        if (backend == Backend.APP) {
+            synchronized(lock) {
+                pending.put(JSONArray().put("key").put(name).put(true))
+                pending.put(JSONArray().put("key").put(name).put(false))
+            }
+            Diag.kbmEvents.addAndGet(2L)
+            flush()
+            return
+        }
         keyInternal(name, down = true, flushNow = false)
         keyInternal(name, down = false, flushNow = false)
-        if (backend == Backend.APP) flush()
     }
 
     /** Un texto entero (el receptor o el teclado Bluetooth lo teclean). */
