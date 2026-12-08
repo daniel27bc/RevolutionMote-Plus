@@ -581,7 +581,20 @@
     <string name="ed_mouse_right">Clic derecho</string>
     <string name="ed_keyboard">Teclado</string>
     <string name="ed_mode_toggle">Interruptor mando / ratón</string>
-    <string name="mousepad_help">En modo ratón: un dedo mueve el cursor; toque = clic; dos toques = doble clic; doble toque sin levantar el dedo (o mantenerlo quieto) = agarrar y arrastrar; dos dedos: toque = clic derecho, deslizar = rueda, pellizcar = zoom; tres dedos: toque = clic central, deslizar = vista de tareas, escritorio o cambiar de ventana. En modo mando gira la cámara.</string>
+    <string name="mousepad_help">En modo ratón: un dedo mueve el cursor; toque = clic; dos toques = doble clic; doble toque sin levantar el dedo (o mantenerlo quieto) = agarrar y arrastrar; dos dedos: toque = clic derecho, deslizar = rueda, pellizcar = zoom; tres dedos: toque = clic central, deslizar = vista de tareas, escritorio o cambiar de ventana/escritorio virtual; cuatro dedos: cambiar de escritorio virtual. En modo mando gira la cámara.</string>
+    <string name="touchpad_three_finger_title">Deslizar en horizontal con 3 dedos</string>
+    <string name="touchpad_three_finger_windows">Ventanas (Alt+Tab)</string>
+    <string name="touchpad_three_finger_desktops">Escritorios (Win+Ctrl+←/→)</string>
+    <string name="kbm_touchpad_hint_windows">2 dedos: clic dcho · rueda · zoom · 3 dedos: ventanas · 4 dedos: escritorios</string>
+    <string name="kbm_touchpad_hint_desktops">2 dedos: clic dcho · rueda · zoom · 3 dedos: escritorios virtuales</string>
+    <string name="touchpad_fb_right_click">Clic derecho</string>
+    <string name="touchpad_fb_middle_click">Clic central</string>
+    <string name="touchpad_fb_zoom_in">Zoom +</string>
+    <string name="touchpad_fb_zoom_out">Zoom −</string>
+    <string name="touchpad_fb_task_view">Vista de tareas</string>
+    <string name="touchpad_fb_show_desktop">Escritorio</string>
+    <string name="touchpad_fb_switch_window">Cambiar ventana</string>
+    <string name="touchpad_fb_switch_desktop">Escritorio virtual</string>
     <string name="mouse_settings_title">Modo ratón</string>
     <string name="mouse_settings_sub">Con el interruptor mando / ratón (o desde el menú del mando) el PC pasa a ratón: A es clic izquierdo y B clic derecho. Funciona también con el receptor original de PepoTech</string>
     <string name="mouse_gyro">Mover el ratón con el giroscopio</string>

@@ -581,7 +581,20 @@
     <string name="ed_mouse_right">Right click</string>
     <string name="ed_keyboard">Keyboard</string>
     <string name="ed_mode_toggle">Pad / mouse switch</string>
-    <string name="mousepad_help">In mouse mode: one finger moves the cursor; tap = click; two taps = double click; double tap without lifting (or holding still) = grab and drag; two fingers: tap = right click, slide = scroll, pinch = zoom; three fingers: tap = middle click, swipe = task view, desktop or switch window. In controller mode it turns the camera.</string>
+    <string name="mousepad_help">In mouse mode: one finger moves the cursor; tap = click; two taps = double click; double tap without lifting (or holding still) = grab and drag; two fingers: tap = right click, slide = scroll, pinch = zoom; three fingers: tap = middle click, swipe = task view, desktop or switch window/virtual desktop; four fingers: switch virtual desktop. In controller mode it turns the camera.</string>
+    <string name="touchpad_three_finger_title">Three-finger horizontal swipe</string>
+    <string name="touchpad_three_finger_windows">Windows (Alt+Tab)</string>
+    <string name="touchpad_three_finger_desktops">Desktops (Win+Ctrl+←/→)</string>
+    <string name="kbm_touchpad_hint_windows">2 fingers: right click · scroll · zoom · 3 fingers: windows · 4 fingers: desktops</string>
+    <string name="kbm_touchpad_hint_desktops">2 fingers: right click · scroll · zoom · 3 fingers: virtual desktops</string>
+    <string name="touchpad_fb_right_click">Right click</string>
+    <string name="touchpad_fb_middle_click">Middle click</string>
+    <string name="touchpad_fb_zoom_in">Zoom in</string>
+    <string name="touchpad_fb_zoom_out">Zoom out</string>
+    <string name="touchpad_fb_task_view">Task view</string>
+    <string name="touchpad_fb_show_desktop">Desktop</string>
+    <string name="touchpad_fb_switch_window">Switch window</string>
+    <string name="touchpad_fb_switch_desktop">Virtual desktop</string>
     <string name="mouse_settings_title">Mouse mode</string>
     <string name="mouse_settings_sub">With the pad / mouse switch (or from the pad menu) the PC turns into mouse mode: A is left click and B right click. It also works with PepoTech\'s original receiver</string>
     <string name="mouse_gyro">Move the mouse with the gyroscope</string>

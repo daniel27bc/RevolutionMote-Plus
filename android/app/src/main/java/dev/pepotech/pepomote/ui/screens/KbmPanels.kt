@@ -52,10 +52,27 @@ internal fun KbmPanelChips(current: KbmPanel, onPick: (KbmPanel) -> Unit) {
 
 /** Lo que va en el hueco grande según la pestaña. */
 @Composable
-internal fun KbmSurface(panel: KbmPanel, mouse: MouseConfig, appBackend: Boolean, modifier: Modifier) {
+internal fun KbmSurface(
+    panel: KbmPanel,
+    mouse: MouseConfig,
+    appBackend: Boolean,
+    gestures: Boolean,
+    threeFingerMode: String,
+    modifier: Modifier
+) {
     val touchpad: @Composable (Modifier) -> Unit = { m ->
         BoxWithConstraints(m) {
-            MousePad(maxWidth, maxHeight, mouseMode = true, sensitivity = mouse.padSens, antiDeadzone = 0f, inertia = mouse.inertia)
+            MousePad(
+                maxWidth,
+                maxHeight,
+                mouseMode = true,
+                sensitivity = mouse.padSens,
+                antiDeadzone = 0f,
+                inertia = mouse.inertia,
+                gestures = gestures,
+                threeFingerMode = threeFingerMode,
+                showGestureHint = panel == KbmPanel.Touchpad
+            )
         }
     }
     when (panel) {

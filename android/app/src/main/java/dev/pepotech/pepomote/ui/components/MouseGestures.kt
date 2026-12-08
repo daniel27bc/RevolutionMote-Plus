@@ -22,11 +22,15 @@ import androidx.compose.ui.platform.LocalView
 import dev.pepotech.pepomote.control.ButtonState
 import dev.pepotech.pepomote.control.Haptics
 import dev.pepotech.pepomote.control.Kbm
+import dev.pepotech.pepomote.control.MultiFingerSwipeClassifier
 import dev.pepotech.pepomote.control.PointerTrackpad
+import dev.pepotech.pepomote.control.ThreeFingerSwipeMode
+import dev.pepotech.pepomote.control.TouchpadAction
+import dev.pepotech.pepomote.control.TouchpadFeedback
+import dev.pepotech.pepomote.control.TwoFingerTracker
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Adónde va lo que hace el dedo en un touchpad de ratón. */
@@ -36,12 +40,10 @@ interface MouseOut {
     fun button(index: Int, down: Boolean)
     fun wheel(units: Int)
 
-    /** Gesto de tres dedos (atajo de teclado). false = este camino no tiene teclas. */
-    fun gesture(g: SwipeGesture): Boolean = false
+    /** Gesto de tres o cuatro dedos (atajo de teclado). false = este camino no tiene teclas. */
+    fun action(action: TouchpadAction): Boolean = false
     fun zoom(units: Int) {}
 }
-
-enum class SwipeGesture { UP, DOWN, LEFT, RIGHT }
 
 /** Por [Kbm] (receptor de RevolutionMote+, Bluetooth o el puntero del receptor original). */
 class KbmOut(private val src: Int) : MouseOut {
@@ -49,13 +51,8 @@ class KbmOut(private val src: Int) : MouseOut {
     override fun button(index: Int, down: Boolean) = Kbm.button(index, down)
     override fun wheel(units: Int) = Kbm.wheel(units)
 
-    // Los atajos de Windows de los touchpads de precisión
-    override fun gesture(g: SwipeGesture): Boolean = when (g) {
-        SwipeGesture.UP -> Kbm.combo("MetaLeft", "Tab")          // vista de tareas
-        SwipeGesture.DOWN -> Kbm.combo("MetaLeft", "KeyD")       // escritorio
-        SwipeGesture.RIGHT -> Kbm.combo("AltLeft", "Tab")        // siguiente ventana
-        SwipeGesture.LEFT -> Kbm.combo("AltLeft", "ShiftLeft", "Tab")
-    }
+    // Atajos de Windows/Linux/macOS de los touchpads de precisión
+    override fun action(action: TouchpadAction): Boolean = Kbm.combo(*action.keys())
 
     override fun zoom(units: Int) = Kbm.zoom(units)
 }
@@ -86,7 +83,7 @@ object MouseGestureTiming {
     /** Lo que se puede mover un dedo (dp) y seguir contando como quieto. */
     const val SLOP_DP = 6f
 
-    /** Recorrido (dp) de tres dedos para que cuente como gesto. */
+    /** Recorrido (dp) de tres o cuatro dedos para que cuente como gesto. */
     const val SWIPE_DP = 45f
 }
 
@@ -97,9 +94,12 @@ object MouseGestureTiming {
  * - toque = clic; dos toques = doble clic;
  * - toque y, sin levantar el segundo, mover (o mantener) = agarrar y arrastrar;
  * - mantener el dedo quieto un momento = agarrar también;
- * - dos dedos: toque = clic derecho; deslizar = rueda; pellizcar = zoom;
+ * - dos dedos: toque = clic derecho; deslizar = rueda; pellizcar = zoom
+ *   (bloqueados por separado mediante [TwoFingerTracker] para que nunca se pisen);
  * - tres dedos: toque = clic central; deslizar arriba = vista de tareas,
- *   abajo = escritorio, a los lados = cambiar de ventana.
+ *   abajo = escritorio, a los lados = cambiar de ventana (`Alt+Tab`) o
+ *   escritorio virtual (`Win+Ctrl+←/→`) según [threeFingerMode];
+ * - cuatro dedos: deslizar a los lados = escritorio virtual (`Win+Ctrl+←/→`).
  *
  * El primer clic espera [MouseGestureTiming.SECOND_TAP_MS] por si viene un
  * segundo toque (así el doble toque puede ser «agarrar» sin un clic suelto
@@ -111,7 +111,9 @@ fun Modifier.mouseGestures(
     sensitivity: Float,
     inertia: Float,
     gestures: Boolean = true,
+    threeFingerMode: String = ThreeFingerSwipeMode.WINDOWS,
     onTouching: (Boolean) -> Unit = {},
+    onFeedback: (TouchpadFeedback) -> Unit = {},
     accept: (Offset) -> Boolean = { true }
 ): Modifier {
     val view = LocalView.current
@@ -120,7 +122,9 @@ fun Modifier.mouseGestures(
     val sens by rememberUpdatedState(sensitivity)
     val inert by rememberUpdatedState(inertia)
     val multi by rememberUpdatedState(gestures)
+    val threeMode by rememberUpdatedState(threeFingerMode)
     val touching by rememberUpdatedState(onTouching)
+    val feedback by rememberUpdatedState(onFeedback)
     val acceptNow by rememberUpdatedState(accept)
     val m = remember { FloatArray(2) }
     val lastMove = remember { LongArray(1) }
@@ -170,6 +174,7 @@ fun Modifier.mouseGestures(
     }
 
     return this.pointerInput(Unit) {
+        val twoFinger = TwoFingerTracker()
         awaitEachGesture {
             val first = awaitFirstDown()
             if (!acceptNow(first.position)) {
@@ -191,12 +196,10 @@ fun Modifier.mouseGestures(
             var travel = 0f
             var fingers = 1
             var dragging = false
-            var scrollAcc = 0f
-            var zoomAcc = 0f
             var swipeX = 0f
             var swipeY = 0f
-            var lastSpan = -1f
             var swiped = false
+            twoFinger.reset()
 
             fun startDrag() {
                 if (dragging) return
@@ -223,49 +226,45 @@ fun Modifier.mouseGestures(
                 fingers = maxOf(fingers, pressed.size)
                 when {
                     pressed.size >= 3 -> {
+                        twoFinger.reset()
                         m[0] = 0f; m[1] = 0f
                         val dx = pressed.map { it.positionChangeIgnoreConsumed().x }.average().toFloat() / density
                         val dy = pressed.map { it.positionChangeIgnoreConsumed().y }.average().toFloat() / density
                         swipeX += dx; swipeY += dy
                         travel += hypot(dx, dy)
-                        if (multi && !swiped && hypot(swipeX, swipeY) > MouseGestureTiming.SWIPE_DP) {
-                            val g = if (abs(swipeX) > abs(swipeY)) {
-                                if (swipeX > 0) SwipeGesture.RIGHT else SwipeGesture.LEFT
-                            } else {
-                                if (swipeY > 0) SwipeGesture.DOWN else SwipeGesture.UP
+                        if (multi && !swiped) {
+                            val act = MultiFingerSwipeClassifier.classify(
+                                fingers = pressed.size,
+                                swipeXdp = swipeX,
+                                swipeYdp = swipeY,
+                                thresholdDp = MouseGestureTiming.SWIPE_DP,
+                                threeFingerMode = threeMode
+                            )
+                            if (act != null) {
+                                if (o.action(act)) {
+                                    Haptics.tap(view, HapticFeedbackConstants.KEYBOARD_TAP, Haptics.Source.TOUCHPAD)
+                                    feedback(MultiFingerSwipeClassifier.feedbackFor(act))
+                                }
+                                swiped = true
                             }
-                            if (o.gesture(g)) Haptics.tap(view, HapticFeedbackConstants.KEYBOARD_TAP, Haptics.Source.TOUCHPAD)
-                            swiped = true
                         }
                     }
                     pressed.size == 2 -> {
                         m[0] = 0f; m[1] = 0f
-                        val a = pressed[0].position
-                        val b = pressed[1].position
-                        val span = (a - b).getDistance() / density
-                        val dy = pressed.map { it.positionChangeIgnoreConsumed().y }.average().toFloat()
-                        travel += abs(dy) / density
-                        val dSpan = if (lastSpan < 0f) 0f else span - lastSpan
-                        lastSpan = span
-                        // Pellizcar (la distancia cambia más que lo que se desplaza) = zoom
-                        if (multi && abs(dSpan) > abs(dy / density) * 1.5f && abs(dSpan) > 0.5f) {
-                            zoomAcc += dSpan
-                            val step = (zoomAcc / 12f).toInt()
-                            if (step != 0) {
-                                o.zoom(step * 120)
-                                zoomAcc -= step * 12f
-                            }
-                        } else {
-                            scrollAcc += dy
-                            val step = scrollAcc.toInt()
-                            if (step != 0) {
-                                o.wheel(-step * 4)
-                                scrollAcc -= step
-                            }
+                        val spanDp = (pressed[0].position - pressed[1].position).getDistance() / density
+                        val dyPx = pressed.map { it.positionChangeIgnoreConsumed().y }.average().toFloat()
+                        val step = twoFinger.update(spanDp = spanDp, dyPx = dyPx, density = density, allowZoom = multi)
+                        travel += step.travelDp
+                        if (step.zoomUnits != 0) {
+                            o.zoom(step.zoomUnits)
+                            feedback(if (step.zoomUnits > 0) TouchpadFeedback.ZOOM_IN else TouchpadFeedback.ZOOM_OUT)
+                        }
+                        if (step.wheelUnits != 0) {
+                            o.wheel(step.wheelUnits)
                         }
                     }
                     pressed.size == 1 -> {
-                        lastSpan = -1f
+                        twoFinger.reset()
                         val c = pressed[0]
                         val d = c.positionChangeIgnoreConsumed()
                         val dt = (c.uptimeMillis - c.previousUptimeMillis).coerceAtLeast(1L)
@@ -290,8 +289,14 @@ fun Modifier.mouseGestures(
                     o.button(0, false)
                     Haptics.release(view, Haptics.Source.TOUCHPAD)
                 }
-                tap && fingers >= 3 -> click(2)
-                tap && fingers == 2 -> click(1)
+                tap && fingers >= 3 -> {
+                    click(2)
+                    feedback(TouchpadFeedback.MIDDLE_CLICK)
+                }
+                tap && fingers == 2 -> {
+                    click(1)
+                    feedback(TouchpadFeedback.RIGHT_CLICK)
+                }
                 tap && second -> click(0, times = 2) // doble toque = doble clic
                 tap -> {
                     // Un toque: el clic sale si no llega un segundo a tiempo

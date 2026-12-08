@@ -120,6 +120,8 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
     var isDefault by remember { mutableStateOf(transport.isNotEmpty()) }
     var mouse by remember { mutableStateOf(AppPrefs.globalMouse(context)) }
     var inputMode by remember { mutableStateOf(AppPrefs.kbmInputMode(context)) }
+    var touchGestures by remember { mutableStateOf(AppPrefs.touchGestures(context)) }
+    var threeFingerMode by remember { mutableStateOf(AppPrefs.threeFingerSwipe(context)) }
     var showSettings by remember { mutableStateOf(false) }
     var showClipboard by remember { mutableStateOf(false) }
     // Qué hay en el hueco grande: touchpad, multimedia, numérico o presentar
@@ -246,7 +248,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 // Apaisado: el touchpad a la izquierda, a todo lo alto; los
                 // clics, las teclas y el texto a la derecha
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KbmSurface(panel, mouse, appBackend, Modifier.weight(1.25f).fillMaxHeight())
+                    KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1.25f).fillMaxHeight())
                     Column(
                         Modifier
                             .weight(1f)
@@ -261,7 +263,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 }
             } else {
                 // El touchpad grande
-                KbmSurface(panel, mouse, appBackend, Modifier.weight(1f).fillMaxWidth())
+                KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1f).fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 clicks(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
@@ -297,6 +299,16 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 MouseSettingsSection(mouse) {
                     mouse = it
                     AppPrefs.setGlobalMouse(context, it)
+                }
+                SwitchRow(stringResource(R.string.gestures_title), touchGestures, stringResource(R.string.gestures_sub)) {
+                    touchGestures = it
+                    AppPrefs.setTouchGestures(context, it)
+                }
+                if (touchGestures) {
+                    ThreeFingerSwipeSelector(threeFingerMode) {
+                        threeFingerMode = it
+                        AppPrefs.setThreeFingerSwipe(context, it)
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

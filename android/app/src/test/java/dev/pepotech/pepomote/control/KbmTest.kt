@@ -72,4 +72,15 @@ class KbmTest {
             dev.pepotech.pepomote.service.LinkState.sendKbm = anterior
         }
     }
+
+    @Test fun laPreferenciaDeTresDedosSeRecuerdaYNormaliza() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        assertEquals(ThreeFingerSwipeMode.WINDOWS, AppPrefs.threeFingerSwipe(context))
+
+        AppPrefs.setThreeFingerSwipe(context, ThreeFingerSwipeMode.DESKTOPS)
+        assertEquals(ThreeFingerSwipeMode.DESKTOPS, AppPrefs.threeFingerSwipe(context))
+
+        AppPrefs.setThreeFingerSwipe(context, "invalido")
+        assertEquals(ThreeFingerSwipeMode.WINDOWS, AppPrefs.threeFingerSwipe(context))
+    }
 }

@@ -233,10 +233,19 @@ internal fun PointerTrackpadLayer(
 @Composable
 internal fun MouseFreeLayer(modifier: Modifier, sensitivity: Float, inertia: Float) {
     val context = LocalContext.current
-    val gestures = remember { AppPrefs.touchGestures(context) }
+    val gestures = AppPrefs.touchGestures(context)
+    val threeFinger = AppPrefs.threeFingerSwipe(context)
     DisposableEffect(Unit) { onDispose { Kbm.setTouch(Kbm.SRC_FREE, 0f, 0f) } }
     // Los huecos libres son un touchpad completo: clic, doble clic, agarrar…
-    Box(modifier.mouseGestures(dev.pepotech.pepomote.ui.components.KbmOut(Kbm.SRC_FREE), sensitivity, inertia, gestures))
+    Box(
+        modifier.mouseGestures(
+            dev.pepotech.pepomote.ui.components.KbmOut(Kbm.SRC_FREE),
+            sensitivity,
+            inertia,
+            gestures,
+            threeFinger
+        )
+    )
 }
 
 /**
@@ -503,9 +512,38 @@ internal fun PointerTrackpadSettings(inPointer: Boolean = false) {
             AppPrefs.setPointerTrackpadInertia(context, it)
         }
     }
+    var threeFinger by remember { mutableStateOf(AppPrefs.threeFingerSwipe(context)) }
     SwitchRow(stringResource(R.string.gestures_title), gestures, stringResource(R.string.gestures_sub)) {
         gestures = it
         AppPrefs.setTouchGestures(context, it)
+    }
+    if (gestures) {
+        ThreeFingerSwipeSelector(threeFinger) {
+            threeFinger = it
+            AppPrefs.setThreeFingerSwipe(context, it)
+        }
+    }
+}
+
+/** Selector de acción horizontal con 3 dedos en el touchpad: cambiar ventana o escritorio virtual. */
+@Composable
+internal fun ThreeFingerSwipeSelector(current: String, onSelect: (String) -> Unit) {
+    Text(
+        stringResource(R.string.touchpad_three_finger_title),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+    )
+    ChipFlow {
+        ModeChip(
+            stringResource(R.string.touchpad_three_finger_windows),
+            selected = current == dev.pepotech.pepomote.control.ThreeFingerSwipeMode.WINDOWS,
+            dense = true
+        ) { onSelect(dev.pepotech.pepomote.control.ThreeFingerSwipeMode.WINDOWS) }
+        ModeChip(
+            stringResource(R.string.touchpad_three_finger_desktops),
+            selected = current == dev.pepotech.pepomote.control.ThreeFingerSwipeMode.DESKTOPS,
+            dense = true
+        ) { onSelect(dev.pepotech.pepomote.control.ThreeFingerSwipeMode.DESKTOPS) }
     }
 }
 
@@ -895,14 +933,25 @@ internal fun MousePad(
     mouseMode: Boolean,
     sensitivity: Float,
     antiDeadzone: Float,
-    inertia: Float
+    inertia: Float,
+    gestures: Boolean? = null,
+    threeFingerMode: String? = null,
+    showGestureHint: Boolean = false
 ) {
     val context = LocalContext.current
     var touching by remember { mutableStateOf(false) }
+    var lastFeedback by remember { mutableStateOf<dev.pepotech.pepomote.control.TouchpadFeedback?>(null) }
+    var feedbackSeq by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(feedbackSeq) {
+        if (feedbackSeq == 0) return@LaunchedEffect
+        kotlinx.coroutines.delay(900L)
+        lastFeedback = null
+    }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
     val padDesc = stringResource(if (mouseMode) R.string.mousepad_label_mouse else R.string.mousepad_label_pad) +
         ". " + stringResource(R.string.mousepad_help)
-    val gestures = remember { AppPrefs.touchGestures(context) }
+    val effectiveGestures = gestures ?: AppPrefs.touchGestures(context)
+    val effectiveThreeFinger = threeFingerMode ?: AppPrefs.threeFingerSwipe(context)
     DisposableEffect(mouseMode) {
         onDispose {
             Kbm.setTouch(Kbm.SRC_PAD, 0f, 0f)
@@ -919,7 +968,15 @@ internal fun MousePad(
             if (mouseMode) {
                 base.mouseGestures(
                     dev.pepotech.pepomote.ui.components.KbmOut(Kbm.SRC_PAD),
-                    sensitivity, inertia, gestures, onTouching = { touching = it }
+                    sensitivity,
+                    inertia,
+                    effectiveGestures,
+                    effectiveThreeFinger,
+                    onTouching = { touching = it },
+                    onFeedback = { fb ->
+                        lastFeedback = fb
+                        feedbackSeq++
+                    }
                 )
             } else {
                 base.trackpadInput(
@@ -936,6 +993,51 @@ internal fun MousePad(
                     if (mouseMode) R.drawable.ms_touchpad_mouse else R.drawable.ms_drag_pan,
                     if (touching) PepoColors.Blue else PepoColors.TextDim,
                     (minOf(w.value, h.value) * 0.22f).coerceIn(18f, 40f).dp
+                )
+            }
+            val badge = lastFeedback
+            if (mouseMode && badge != null) {
+                val badgeRes = when (badge) {
+                    dev.pepotech.pepomote.control.TouchpadFeedback.RIGHT_CLICK -> R.string.touchpad_fb_right_click
+                    dev.pepotech.pepomote.control.TouchpadFeedback.MIDDLE_CLICK -> R.string.touchpad_fb_middle_click
+                    dev.pepotech.pepomote.control.TouchpadFeedback.ZOOM_IN -> R.string.touchpad_fb_zoom_in
+                    dev.pepotech.pepomote.control.TouchpadFeedback.ZOOM_OUT -> R.string.touchpad_fb_zoom_out
+                    dev.pepotech.pepomote.control.TouchpadFeedback.TASK_VIEW -> R.string.touchpad_fb_task_view
+                    dev.pepotech.pepomote.control.TouchpadFeedback.SHOW_DESKTOP -> R.string.touchpad_fb_show_desktop
+                    dev.pepotech.pepomote.control.TouchpadFeedback.SWITCH_WINDOW -> R.string.touchpad_fb_switch_window
+                    dev.pepotech.pepomote.control.TouchpadFeedback.SWITCH_DESKTOP -> R.string.touchpad_fb_switch_desktop
+                }
+                val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
+                Text(
+                    stringResource(badgeRes),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = PepoColors.OnAccent,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                    ),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 10.dp, start = 12.dp, end = 12.dp)
+                        .background(PepoColors.Blue.copy(alpha = 0.92f), pill)
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+            if (mouseMode && showGestureHint && effectiveGestures && h >= 120.dp) {
+                Text(
+                    stringResource(
+                        if (effectiveThreeFinger == dev.pepotech.pepomote.control.ThreeFingerSwipeMode.DESKTOPS)
+                            R.string.kbm_touchpad_hint_desktops
+                        else
+                            R.string.kbm_touchpad_hint_windows
+                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(color = PepoColors.TextDim.copy(alpha = 0.8f)),
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
         }

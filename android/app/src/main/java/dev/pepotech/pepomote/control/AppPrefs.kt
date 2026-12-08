@@ -172,6 +172,16 @@ object AppPrefs {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("touchGestures", value).apply()
     }
 
+    /** Qué hace deslizar en horizontal con 3 dedos en el touchpad (`windows` o `desktops`). */
+    fun threeFingerSwipe(context: Context): String = ThreeFingerSwipeMode.normalize(
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("threeFingerSwipe", ThreeFingerSwipeMode.WINDOWS)
+    )
+
+    fun setThreeFingerSwipe(context: Context, mode: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("threeFingerSwipe", ThreeFingerSwipeMode.normalize(mode)).apply()
+    }
+
     /** Pistas de primera vez ya vistas («Entendido»). */
     fun hintSeen(context: Context, id: String): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("hint_$id", false)
