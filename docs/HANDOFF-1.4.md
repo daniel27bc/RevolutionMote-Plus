@@ -1,8 +1,8 @@
 # Traspaso de la serie 1.4
 
-Estado tras la publicación de la serie **1.4.0 – 1.4.7** y el trabajo en curso en `feat/v1.4.8-touchpad-gestures`.
+Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
 
-## Publicado en 1.4.0 – 1.4.7
+## Publicado en 1.4.0 – 1.4.8
 
 - **1.4.0**: barra de navegación (Inicio, Conexión, Ajustes), «Continuar», favoritos fijables, equipos vinculados, Wake-on-LAN, conexión por cable USB, mando universal por Bluetooth, macros, capa Shift, gestos (volante y agitar), perfiles por QR, DSU directo, 5 pestañas en Teclado y ratón, portapapeles compartido y micrófono.
 - **1.4.1**: micrófono en Otras herramientas con VB-CABLE integrado en el receptor de Windows; diálogo automático al detectar conexión por cable USB; correcciones de modo ratón, apaisado y giroscopio.
@@ -19,8 +19,7 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.7** y el trabajo en curs
   - **Receptor de PC**: despertar instantáneo loopback para KBM y teclado directo (eliminando esperas de hasta 100 ms), bandera atómica para evitar bloqueos de mutex a 250 Hz, paquetes DSU en pila sin reservas de heap, `FitScaler` sin clonación para la pantalla de Wii U y prioridad de hilo elevada en Windows.
   - **Android**: ruta UDP a 250 Hz sin asignaciones (`PmpCodec.encodeInputInto`, `DatagramPacket` reutilizable), prioridad `THREAD_PRIORITY_URGENT_DISPLAY` en sensores y red, envío inmediato y atómico de clics/teclas/atajos en `Kbm`, y `AnalogStick` movido en capa GPU (`graphicsLayer`) sin recomposiciones al arrastrar.
   - **Comunidad y documentación**: actualizados código de conducta, soporte, seguridad y plantillas para RevolutionMote+ manteniendo la atribución en tercera persona a PepoMote.
-
-## En curso (`feat/v1.4.8-touchpad-gestures`)
+- **1.4.8**:
 
 - **Gestos multitáctiles mejorados en el Touchpad** (`TouchpadGestures.kt`, `MouseGestures.kt`, `PadExtras.kt`, `KbmScreen.kt`):
   - Bloqueo limpio entre pellizco (zoom) y desplazamiento con 2 dedos (rueda) mediante `TwoFingerTracker`, sin solapamientos ni clics derechos accidentales.
