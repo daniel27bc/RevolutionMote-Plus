@@ -136,10 +136,10 @@ open class ServerForegroundService : Service() {
     }
 
     protected open fun createReceiver(config: ReceiverConfig, onState: (ReceiverSnapshot) -> Unit): ReceiverCore =
-        ReceiverCore(config, onState, object : ReceiverRemoteSink {
+        ReceiverCore(config, object : ReceiverRemoteSink {
             override fun onKbm(events: JSONArray) = RemoteInputHub.dispatchKbm(applicationContext, events)
             override fun onText(text: String) = RemoteInputHub.dispatchText(text)
-        })
+        }, onState)
 
     /** Los avisos del receptor, en el idioma de la app. */
     private fun receiverTexts() = ReceiverTexts(

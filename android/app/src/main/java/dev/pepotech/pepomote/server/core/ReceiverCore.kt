@@ -104,11 +104,19 @@ data class ReceiverSnapshot(
  * straight from the PMP UDP thread to loopback DSU without a frame queue. Callbacks run
  * outside the state lock, on the calling/control thread, and should return promptly.
  */
-class ReceiverCore(
+class ReceiverCore private constructor(
     private val config: ReceiverConfig,
-    private val onState: (ReceiverSnapshot) -> Unit = {},
-    private val remoteSink: ReceiverRemoteSink? = null
+    private val onState: (ReceiverSnapshot) -> Unit,
+    private val remoteSink: ReceiverRemoteSink?
 ) : AutoCloseable {
+    constructor(config: ReceiverConfig, onState: (ReceiverSnapshot) -> Unit = {}) :
+        this(config, onState, null)
+
+    constructor(
+        config: ReceiverConfig,
+        remoteSink: ReceiverRemoteSink?,
+        onState: (ReceiverSnapshot) -> Unit = {}
+    ) : this(config, onState, remoteSink)
     private val lock = Any()
     private val random = SecureRandom()
     private val tokenHash = hash(config.token)
