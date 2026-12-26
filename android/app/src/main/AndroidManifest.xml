@@ -96,6 +96,39 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <service
+            android:name=".service.BtHidForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Receptor Android por Wi-Fi: ratón y gestos mediante Accesibilidad (sin leer pantalla) -->
+        <service
+            android:name=".server.remote.RemoteMouseAccessibilityService"
+            android:exported="true"
+            android:label="@string/remote_mouse_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/remote_mouse_accessibility" />
+        </service>
+
+        <!-- Receptor Android por Wi-Fi: teclado remoto Unicode (IME) -->
+        <service
+            android:name=".server.remote.RemoteKeyboardImeService"
+            android:exported="true"
+            android:label="@string/remote_keyboard_ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/remote_keyboard_method" />
+        </service>
+
         <!-- Tile de Ajustes rápidos: estado del enlace y conectar/desconectar sin abrir la app -->
         <service
             android:name=".service.PepoTileService"

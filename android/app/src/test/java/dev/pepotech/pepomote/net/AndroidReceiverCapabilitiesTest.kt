@@ -89,4 +89,35 @@ class AndroidReceiverCapabilitiesTest {
         assertEquals(listOf(pc, android), PairList.decode(PairList.encode(listOf(pc, android))))
         assertFalse(PairList.encode(listOf(pc)).contains("platform="))
     }
+
+    @Test fun servidorAndroidConKbmHabilitaTecladoYRatonWifi() {
+        val replies = LinkedBlockingQueue<ControlClient.Ok>()
+        ServerSocket(0).use { server ->
+            server.soTimeout = 4000
+            val client = ControlClient("127.0.0.1", server.localPort, "123456", "Phone", "Phone", "wiimote",
+                object : ControlClient.Callbacks {
+                    override fun onOk(ok: ControlClient.Ok) { replies.add(ok) }
+                    override fun onError(code: String, msg: String) = Unit
+                    override fun onModeChanged(mode: String, byPc: Boolean) = Unit
+                    override fun onPadChanged(pad: String, player: Int?) = Unit
+                    override fun onNunchukChanged(own: Boolean) = Unit
+                    override fun onNotice(text: String) = Unit
+                    override fun onClosed() = Unit
+                })
+            try {
+                server.accept().use { socket ->
+                    socket.soTimeout = 4000
+                    assertTrue(socket.getInputStream().bufferedReader().readLine().contains("hello"))
+                    socket.getOutputStream().write(
+                        ("""{"m":"ok","platform":"android","session_id":19,"mode":"dolphin","modes":["dolphin","switch","retroarch"],"text_input":true,"kbm":true,"pair_token":"perm"}""" + "\n").toByteArray()
+                    )
+                    socket.getOutputStream().flush()
+                    val ok = replies.poll(3, TimeUnit.SECONDS) ?: error("No handshake response")
+                    assertEquals(ReceiverCapabilities.ANDROID, ok.platform)
+                    assertTrue(ok.supportsKbm)
+                    assertTrue(ok.textInput)
+                }
+            } finally { client.close() }
+        }
+    }
 }

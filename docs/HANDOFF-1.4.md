@@ -27,18 +27,29 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.7** y el trabajo en curs
   - Deslizamiento horizontal con 3 dedos configurable entre **Ventanas (`Alt+Tab`)** y **Escritorios virtuales (`Win+Ctrl+←/→`)**, más **4 dedos** siempre para escritorios virtuales.
   - Aviso visual breve sobre el touchpad al dispararse cada gesto y pista compacta de gestos en la pestaña Touchpad.
 - **Mantenimiento de CI**: acciones de GitHub actualizadas a Node 24 (`checkout@v6`, `setup-java@v5`, `upload-artifact@v6`, `download-artifact@v7`, `setup-python@v6`, `setup-android@v4`).
+- **Teclado y ratón por Wi-Fi a otro Android (sin Bluetooth)**:
+  - El Modo Servidor en Android (`ServerForegroundService` + `ReceiverCore`) ahora anuncia `kbm` y `text_input` y acepta lotes `kbm` a alta frecuencia (`kbmRate = 260/s`) más texto Unicode real (`ñ`, tildes, emojis).
+  - Servicio de Accesibilidad (`RemoteMouseAccessibilityService`) con cursor flotante (`TYPE_ACCESSIBILITY_OVERLAY`, sin leer pantalla), toques, pulsación larga, arrastre continuo, scroll táctil, pellizco para zoom y acciones globales (Atrás, Inicio, Recientes, Captura).
+  - Teclado virtual remoto (`RemoteKeyboardImeService`) con barra discreta y botón de un toque para volver al teclado normal.
+  - Tarjeta guiada en `ServerScreen` (`RemoteInputCard`) con acceso directo a Accesibilidad, Info de la app (ajustes restringidos de Android 13+) y selector de teclado.
+- **Reparación de raíz de Bluetooth HID** (`BtHidSpec.kt`, `BtHid.kt`, `BtHidForegroundService.kt`):
+  - Perfiles separados: `KBM` (teclado con informe de salida de LEDs + ratón + multimedia, sin gamepad) y `GAMEPAD` (mando completo).
+  - Respuestas completas a `onGetReport`, `onSetReport` (LEDs), `onSetProtocol` (adaptación real a Boot Protocol / Report Protocol), `onInterruptData` y `onVirtualCableUnplug`.
+  - Servicio en primer plano (`BtHidForegroundService`) para evitar cortes en HyperOS/MIUI, cierre limpio del proxy (`closeProfileProxy`), reintento automático de registro y doble reintento al emparejar.
 
 ## Cosas del mando Bluetooth que conviene saber
 
 - En Windows aparece como mando genérico (DirectInput), no como mando de Xbox. Los juegos que solo aceptan XInput necesitan Steam Input u otro traductor.
 - Los gatillos son botones, no ejes analógicos.
-- Si cambia el descriptor HID, hay que olvidar y volver a emparejar el móvil con cada equipo.
+- Como el descriptor HID ha cambiado (perfil KBM limpio con LEDs separado del gamepad), hay que olvidar y volver a emparejar el móvil una vez con cada equipo.
 
 ## Por probar en hardware real
 
 - Sensación táctil de los sticks con base dinámica y renderizado en `graphicsLayer`.
 - Latencia real de KBM y teclado **Directo** tras el despertar instantáneo del receptor y el envío atómico de atajos.
 - Gestos multitáctiles del touchpad (pellizco/zoom bloqueado, 2 dedos clic derecho/rueda, 3 dedos ventanas/escritorios y 4 dedos escritorios virtuales).
+- Teclado y ratón por Wi-Fi móvil → tablet Android (cursor/gestos por Accesibilidad + teclado Unicode por IME remoto, incluyendo ajustes restringidos en Android 13+).
+- Estabilidad de Bluetooth HID tras separar descriptores, responder `GET/SET_REPORT` y añadir `BtHidForegroundService` (especialmente en HyperOS/MIUI y Lenovo ZUI).
 - Instalación silenciosa de VB-CABLE y reconexión automática por cable USB.
 - Mando Bluetooth y pestañas multimedia/numérico en distintos equipos.
 

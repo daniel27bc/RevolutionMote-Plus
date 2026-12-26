@@ -292,6 +292,12 @@ fun ServerScreen(onBack: () -> Unit) {
                 }
             }
         }
+        item {
+            dev.pepotech.pepomote.server.remote.RemoteInputCard(
+                resumeVersion = resumeVersion,
+                onError = { localError = it }
+            )
+        }
         item { Text(stringResource(R.string.server_background_hint), style = MaterialTheme.typography.bodySmall) }
     }
 

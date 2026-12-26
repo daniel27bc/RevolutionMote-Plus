@@ -391,6 +391,41 @@ class ReceiverCoreTest {
         } finally { core.close() }
     }
 
+    @Test fun entradaRemotaWifiAnunciaKbmYReenviaEventosATasaAlta() {
+        val kbmBatches = CopyOnWriteArrayList<String>()
+        val texts = CopyOnWriteArrayList<String>()
+        var nextOutcome = dev.pepotech.pepomote.server.remote.RemoteDispatchResult.OK
+        val sink = object : ReceiverRemoteSink {
+            override fun onKbm(events: org.json.JSONArray): dev.pepotech.pepomote.server.remote.RemoteDispatchResult {
+                kbmBatches += events.toString()
+                return nextOutcome
+            }
+            override fun onText(text: String): dev.pepotech.pepomote.server.remote.RemoteDispatchResult {
+                texts += text
+                return nextOutcome
+            }
+        }
+        ReceiverCore(config().copy(remoteInput = true), remoteSink = sink).use { core ->
+            core.start()
+            Client(core).use { client ->
+                assertTrue(client.ok.getBoolean("kbm"))
+                assertTrue(client.ok.getBoolean("text_input"))
+
+                // 80 lotes kbm seguidos (> 60/s de commandRate) no desconectan el cliente
+                repeat(80) {
+                    client.send(JSONObject().put("m", "kbm").put("ev", org.json.JSONArray().put(org.json.JSONArray().put("mv").put(1).put(0))))
+                }
+                client.send(JSONObject().put("m", "text").put("text", "Hola ñ"))
+                await { kbmBatches.size == 80 && texts == listOf("Hola ñ") }
+
+                // Si falta Accesibilidad, el servidor devuelve un aviso claro
+                nextOutcome = dev.pepotech.pepomote.server.remote.RemoteDispatchResult.MISSING_ACCESSIBILITY
+                client.send(JSONObject().put("m", "kbm").put("ev", org.json.JSONArray().put(org.json.JSONArray().put("mv").put(2).put(0))))
+                assertTrue(client.read("notice").getString("text").isNotBlank())
+            }
+        }
+    }
+
     private class Client(core: ReceiverCore, hello: JSONObject = hello()) : AutoCloseable {
         private val socket = Socket(loopback, core.snapshot().port).apply { soTimeout = 2200; tcpNoDelay = true }
         private val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))

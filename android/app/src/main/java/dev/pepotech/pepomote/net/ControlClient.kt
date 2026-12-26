@@ -189,11 +189,11 @@ class ControlClient(
                                 screenOnly = if (msg.has("screen_only")) msg.optBoolean("screen_only") else null,
                                 supportsSwitch = supportsMode(msg, "switch"),
                                 platform = confirmedPlatform,
-                                textInput = confirmedPlatform != ReceiverCapabilities.ANDROID && msg.optBoolean("text_input", true),
+                                textInput = msg.optBoolean("text_input", confirmedPlatform != ReceiverCapabilities.ANDROID),
                                 pairToken = sequenceOf(msg.optString("pair_token"), msg.optString("token"))
                                     .firstOrNull { it.isNotBlank() && it.length <= 512 },
                                 supportsTilt = msg.optBoolean("tilt", false),
-                                supportsKbm = confirmedPlatform != ReceiverCapabilities.ANDROID && msg.optBoolean("kbm", false),
+                                supportsKbm = msg.optBoolean("kbm", false),
                                 supportsFrameRotation = msg.optBoolean("frame_rotation", false),
                                 supportsRetroArch = supportsMode(msg, "retroarch"),
                                 supportsGamepad = supportsMode(msg, "gamepad"),

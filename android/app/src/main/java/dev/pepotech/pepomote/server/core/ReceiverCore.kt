@@ -1,6 +1,7 @@
 package dev.pepotech.pepomote.server.core
 
 import dev.pepotech.pepomote.control.RetroLayouts
+import dev.pepotech.pepomote.server.remote.RemoteDispatchResult
 import dev.pepotech.pepomote.server.retro.RetroGameInfo
 import dev.pepotech.pepomote.server.retro.RetroHistory
 import dev.pepotech.pepomote.server.retro.RetroLink
@@ -28,12 +29,20 @@ import java.security.SecureRandom
 import java.util.ArrayDeque
 import java.util.Collections
 
+/** Destino opcional de teclado y ratón Wi-Fi en el servidor Android. */
+interface ReceiverRemoteSink {
+    fun onKbm(events: JSONArray): RemoteDispatchResult
+    fun onText(text: String): RemoteDispatchResult
+}
+
 data class ReceiverConfig(
     val name: String, val token: String, val pairCode: String, val port: Int = 26761, val dsuPort: Int = 26760,
     /** Puertos del mando en red y de los comandos de red de RetroArch (sus valores de serie). */
     val retroPorts: RetroPorts = RetroPorts(),
     /** Avisos que se mandan a los móviles y a RetroArch (el servicio los pasa traducidos). */
     val texts: ReceiverTexts = ReceiverTexts(),
+    /** Anuncia teclado y ratón por Wi-Fi (`kbm` y `text_input`) cuando hay puente remoto. */
+    val remoteInput: Boolean = false,
 ) {
     init {
         require(name.isNotBlank() && name.length <= 128)
@@ -58,6 +67,8 @@ data class ReceiverTexts(
     val retroOsdReady: String = "PepoMote: phone controller connected",
     val dolphinName: String = "Dolphin",
     val edenName: String = "Eden",
+    val remoteMouseMissing: String = "Enable Accessibility for RevolutionMote+ on the Android server to use the mouse",
+    val remoteKeyboardMissing: String = "Select the RevolutionMote+ Wi-Fi keyboard on the Android server to type",
 ) {
     fun modeName(mode: ReceiverMode): String = when (mode) {
         ReceiverMode.Dolphin -> dolphinName
@@ -93,7 +104,11 @@ data class ReceiverSnapshot(
  * straight from the PMP UDP thread to loopback DSU without a frame queue. Callbacks run
  * outside the state lock, on the calling/control thread, and should return promptly.
  */
-class ReceiverCore(private val config: ReceiverConfig, private val onState: (ReceiverSnapshot) -> Unit = {}) : AutoCloseable {
+class ReceiverCore(
+    private val config: ReceiverConfig,
+    private val onState: (ReceiverSnapshot) -> Unit = {},
+    private val remoteSink: ReceiverRemoteSink? = null
+) : AutoCloseable {
     private val lock = Any()
     private val random = SecureRandom()
     private val tokenHash = hash(config.token)
@@ -127,8 +142,10 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
         val line = ByteArrayOutputStream()
         val outbound = ArrayDeque<ByteBuffer>()
         val commandRate = Rate(60)
+        val kbmRate = Rate(260)
         val inputRate = Rate(1000)
         val pingRate = Rate(4)
+        var lastRemoteNoticeAt = 0L
         var key: SelectionKey? = null
         var closeAfterWrite = false
         var lastWriteProgress = created
@@ -365,14 +382,29 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
 
     private fun handleControlLocked(run: Run, peer: Peer, text: String) {
         val now = System.nanoTime()
-        if (!peer.commandRate.allow(now)) { rejectLocked(run, peer, "rate_limited", "Too many control messages"); return }
         val message = try {
             if (!boundedJsonDepth(text)) throw IllegalArgumentException()
             JSONObject(text)
-        } catch (_: Exception) { rejectLocked(run, peer, "bad_message", "Expected a JSON control message"); return }
-        if (peer.session == null) { authenticateLocked(run, peer, message, now); return }
+        } catch (_: Exception) {
+            if (!peer.commandRate.allow(now)) { rejectLocked(run, peer, "rate_limited", "Too many control messages"); return }
+            rejectLocked(run, peer, "bad_message", "Expected a JSON control message")
+            return
+        }
+        val kind = message.optString("m")
+        if (peer.session == null) {
+            if (!peer.commandRate.allow(now)) { rejectLocked(run, peer, "rate_limited", "Too many control messages"); return }
+            authenticateLocked(run, peer, message, now)
+            return
+        }
+        if (kind == "kbm") {
+            // El touchpad envía lotes a 125 Hz; si se desborda se descarta el sobrante sin cortar la conexión
+            if (!peer.kbmRate.allow(now)) return
+        } else if (!peer.commandRate.allow(now)) {
+            rejectLocked(run, peer, "rate_limited", "Too many control messages")
+            return
+        }
         peer.lastTraffic = now
-        when (message.optString("m")) {
+        when (kind) {
             "bye" -> disconnectLocked(run, peer)
             "ping" -> enqueueLocked(run, peer, JSONObject().put("m", "pong").put("t", message.opt("t")))
             "pong" -> Unit
@@ -396,14 +428,14 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
                 } else if (mode == ReceiverMode.RetroArch) {
                     // RetroPad o Mando Wii de lado, y la plantilla de consola que enseña (solo para el panel);
                     // la pistola necesita un ratón que mover: en este Android no la hay
-                    val kind = RetroPadKind.parse(message.optString("pad"))
+                    val retroKind = RetroPadKind.parse(message.optString("pad"))
                     val layout = layoutId(message)
                     if (peer.retroLayout != layout) { peer.retroLayout = layout; run.eventDirty = true }
-                    if (kind == RetroPadKind.Gun) noticeLocked(run, peer, config.texts.retroNoGun)
-                    else if (kind != null && kind != peer.retroPad) {
+                    if (retroKind == RetroPadKind.Gun) noticeLocked(run, peer, config.texts.retroNoGun)
+                    else if (retroKind != null && retroKind != peer.retroPad) {
                         run.retro.release(peer.slot)
                         peer.retroReleased = true
-                        peer.retroPad = kind
+                        peer.retroPad = retroKind
                         run.eventDirty = true
                     }
                 }
@@ -426,10 +458,37 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
                 enqueueLocked(run, peer, JSONObject().put("m", "nunchuk").put("own", own))
             }
             "screen_only" -> enqueueLocked(run, peer, JSONObject().put("m", "screen_only").put("on", false))
-            "text" -> noticeLocked(run, peer, config.texts.textUnavailable)
+            "kbm" -> {
+                val sink = remoteSink
+                val events = message.optJSONArray("ev")
+                if (config.remoteInput && sink != null && events != null) {
+                    reportRemoteOutcomeLocked(run, peer, sink.onKbm(events), now)
+                }
+            }
+            "text" -> {
+                val sink = remoteSink
+                if (config.remoteInput && sink != null) {
+                    val body = message.optString("text", "")
+                    if (body.isNotEmpty()) reportRemoteOutcomeLocked(run, peer, sink.onText(body), now)
+                } else {
+                    noticeLocked(run, peer, config.texts.textUnavailable)
+                }
+            }
             "screen" -> noticeLocked(run, peer, config.texts.screenUnavailable)
             // Unknown additive messages are ignored, per PMP v1.
         }
+    }
+
+    private fun reportRemoteOutcomeLocked(run: Run, peer: Peer, outcome: RemoteDispatchResult, now: Long) {
+        if (outcome == RemoteDispatchResult.OK) return
+        if (peer.lastRemoteNoticeAt != 0L && now - peer.lastRemoteNoticeAt < 5 * SECOND) return
+        peer.lastRemoteNoticeAt = now
+        val msg = when (outcome) {
+            RemoteDispatchResult.MISSING_ACCESSIBILITY -> config.texts.remoteMouseMissing
+            RemoteDispatchResult.MISSING_KEYBOARD -> config.texts.remoteKeyboardMissing
+            RemoteDispatchResult.OK -> return
+        }
+        noticeLocked(run, peer, msg)
     }
 
     private fun authenticateLocked(run: Run, peer: Peer, message: JSONObject, now: Long) {
@@ -486,7 +545,9 @@ class ReceiverCore(private val config: ReceiverConfig, private val onState: (Rec
         .put("slot", peer.slot).put("player", peer.slot + 1).put("role", "wiimote")
         .put("pad", effectivePad(peer)).put("half", JSONObject.NULL).put("side", JSONObject.NULL)
         .put("nunchuk", if (peer.ownNunchuk) "own" else "none").put("screen_only", false)
-        .put("text_input", false).put("pair_token", config.token)
+        .put("text_input", config.remoteInput && remoteSink != null)
+        .put("kbm", config.remoteInput && remoteSink != null)
+        .put("pair_token", config.token)
 
     private fun effectivePad(peer: Peer) = when (mode) {
         ReceiverMode.Eden -> peer.switchPad

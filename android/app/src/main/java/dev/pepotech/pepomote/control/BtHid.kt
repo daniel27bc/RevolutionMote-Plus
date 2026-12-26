@@ -7,29 +7,38 @@ import android.bluetooth.BluetoothHidDevice
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
+import dev.pepotech.pepomote.service.BtHidForegroundService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 
 /**
- * El móvil como teclado y ratón Bluetooth de verdad (perfil HID Device,
- * Android 9+). El PC, la tele o la tablet lo emparejan desde su Bluetooth
- * como cualquier ratón: no hace falta instalar nada en ellos.
+ * El móvil como teclado, ratón o mando Bluetooth de verdad (perfil HID Device,
+ * Android 9+). El PC, la tele o la tablet lo emparejan desde su Bluetooth sin
+ * instalar nada.
  *
- * Un solo dispositivo combinado: informe 1 = teclado de arranque (modificadores
- * + 6 teclas), informe 2 = ratón (3 botones, X, Y y rueda relativos).
+ * Usa perfiles separados ([BtHidProfile.KBM] vs [BtHidProfile.GAMEPAD]) y
+ * responde a todas las peticiones del protocolo HID (`GET_REPORT`,
+ * `SET_REPORT` de LEDs, `SET_PROTOCOL` Boot/Report y desconexión virtual) para
+ * evitar cortes al segundo o teclados sin respuesta en hosts estrictos.
  *
  * Ojo: un teclado Bluetooth manda TECLAS, no letras. El texto se teclea con
- * la distribución estadounidense (QWERTY US); si el equipo tiene el teclado
- * en otra distribución, algunos signos salen distintos (las letras y números,
- * no).
+ * la distribución estadounidense (QWERTY US); para enviar texto Unicode real
+ * a otro Android usa el modo Servidor por Wi-Fi.
  */
 @SuppressLint("MissingPermission")
 object BtHid {
-    enum class Status { UNSUPPORTED, OFF, NO_PERMISSION, STARTING, READY, CONNECTED }
+    enum class Status { UNSUPPORTED, OFF, NO_PERMISSION, STARTING, READY, CONNECTING, CONNECTED }
 
     data class State(val status: Status, val host: String? = null)
 
@@ -39,67 +48,32 @@ object BtHid {
     private var hid: BluetoothHidDevice? = null
     private var host: BluetoothDevice? = null
     private var adapter: BluetoothAdapter? = null
-    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "bt-hid").apply { isDaemon = true } }
+    private var activeProfile: BtHidProfile = BtHidProfile.KBM
+    @Volatile
+    private var protocolMode: Byte = BtHidSpec.PROTOCOL_REPORT_MODE
+    @Volatile
+    private var ledState: Byte = 0
+    @Volatile
+    private var registered = false
+    private var regRetried = false
+    private var sessionToken = 0
 
-    // Estado de los informes
+    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "bt-hid").apply { isDaemon = true } }
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Estado de los informes (también se devuelven en onGetReport)
     private var buttons = 0
     private var wheelAcc = 0
     private var modifiers = 0
     private val keys = ArrayList<Int>()
+    private var consumer = 0
+    @Volatile private var lastKeyboard = BtHidSpec.EMPTY_KEYBOARD.copyOf()
+    @Volatile private var lastMouse = BtHidSpec.EMPTY_MOUSE.copyOf()
+    @Volatile private var lastConsumer = BtHidSpec.EMPTY_CONSUMER.copyOf()
+    @Volatile private var lastPad: ByteArray? = null
 
     /** Informes pendientes (el texto va tecla a tecla, a ritmo del tick). */
     private val outbox = ConcurrentLinkedQueue<Pair<Int, ByteArray>>()
-
-    private const val ID_KEYBOARD = 1
-    private const val ID_MOUSE = 2
-    private const val ID_CONSUMER = 3
-    private const val ID_GAMEPAD = 4
-
-    private val DESCRIPTOR = byteArrayOf(
-        // Teclado (informe 1)
-        0x05, 0x01, 0x09, 0x06, 0xA1.toByte(), 0x01, 0x85.toByte(), 0x01,
-        0x05, 0x07, 0x19, 0xE0.toByte(), 0x29, 0xE7.toByte(), 0x15, 0x00, 0x25, 0x01,
-        0x75, 0x01, 0x95.toByte(), 0x08, 0x81.toByte(), 0x02,
-        0x95.toByte(), 0x01, 0x75, 0x08, 0x81.toByte(), 0x01,
-        0x95.toByte(), 0x06, 0x75, 0x08, 0x15, 0x00, 0x25, 0x65,
-        0x05, 0x07, 0x19, 0x00, 0x29, 0x65, 0x81.toByte(), 0x00,
-        0xC0.toByte(),
-        // Ratón (informe 2)
-        0x05, 0x01, 0x09, 0x02, 0xA1.toByte(), 0x01, 0x85.toByte(), 0x02,
-        0x09, 0x01, 0xA1.toByte(), 0x00,
-        0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01,
-        0x95.toByte(), 0x03, 0x75, 0x01, 0x81.toByte(), 0x02,
-        0x95.toByte(), 0x01, 0x75, 0x05, 0x81.toByte(), 0x01,
-        0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38,
-        0x15, 0x81.toByte(), 0x25, 0x7F, 0x75, 0x08, 0x95.toByte(), 0x03, 0x81.toByte(), 0x06,
-        0xC0.toByte(), 0xC0.toByte(),
-        // Control multimedia (página Consumer): un bit por tecla
-        0x05, 0x0C, 0x09, 0x01, 0xA1.toByte(), 0x01,
-        0x85.toByte(), ID_CONSUMER.toByte(),
-        0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95.toByte(), 0x06,
-        0x09, 0xCD.toByte(), // reproducir / pausar
-        0x09, 0xB5.toByte(), // pista siguiente
-        0x09, 0xB6.toByte(), // pista anterior
-        0x09, 0xE2.toByte(), // silenciar
-        0x09, 0xE9.toByte(), // subir volumen
-        0x09, 0xEA.toByte(), // bajar volumen
-        0x81.toByte(), 0x02,
-        0x95.toByte(), 0x02, 0x81.toByte(), 0x01, // relleno hasta el byte
-        0xC0.toByte(),
-        // Mando de juego: 16 botones, cruceta (hat) y dos sticks
-        0x05, 0x01, 0x09, 0x05, 0xA1.toByte(), 0x01,
-        0x85.toByte(), ID_GAMEPAD.toByte(),
-        0x05, 0x09, 0x19, 0x01, 0x29, 0x10,
-        0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95.toByte(), 0x10, 0x81.toByte(), 0x02,
-        0x05, 0x01, 0x09, 0x39,
-        0x15, 0x00, 0x25, 0x07, 0x35, 0x00, 0x46, 0x3B, 0x01, 0x65, 0x14,
-        0x75, 0x04, 0x95.toByte(), 0x01, 0x81.toByte(), 0x42,
-        0x65, 0x00, 0x75, 0x04, 0x95.toByte(), 0x01, 0x81.toByte(), 0x01, // relleno
-        0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35, // X, Y, Z, Rz
-        0x15, 0x00, 0x26, 0xFF.toByte(), 0x00, 0x35, 0x00, 0x46, 0xFF.toByte(), 0x00,
-        0x75, 0x08, 0x95.toByte(), 0x04, 0x81.toByte(), 0x02,
-        0xC0.toByte()
-    )
 
     /** ¿Este móvil puede hacer de teclado y ratón Bluetooth? */
     fun supported(context: Context): Boolean {
@@ -119,65 +93,97 @@ object BtHid {
 
     private const val PREFS = "bt_hid"
     private const val KEY_ORIGINAL_NAME = "originalName"
+    private const val REG_WATCHDOG_MS = 4500L
 
     private var appContext: Context? = null
-    private var bondWatcher: android.content.BroadcastReceiver? = null
+    private var btWatcher: BroadcastReceiver? = null
 
     /**
-     * Se anuncia como teclado, ratón y mando. Idempotente. Mientras dura, el
-     * móvil se ve en el Bluetooth de los otros equipos como [visibleName] en
-     * vez de con el suyo («POCO F7 Pro»): una app de Android no puede cambiar
-     * el TIPO de aparato (el icono de teléfono lo fija el sistema), pero sí el
-     * nombre. El suyo se guarda y vuelve al salir (o al abrir la app, si se
-     * cerró de golpe).
+     * Se anuncia con el perfil HID pedido ([BtHidProfile.KBM] o
+     * [BtHidProfile.GAMEPAD]). Idempotente para el mismo perfil; si cambia el
+     * perfil, re-registra limpiamente el descriptor SDP.
      */
-    fun start(context: Context, visibleName: String = NAME_KBM) {
+    fun start(context: Context, profile: BtHidProfile = BtHidProfile.KBM) {
         if (Build.VERSION.SDK_INT < 28) {
             _state.value = State(Status.UNSUPPORTED)
             return
         }
-        appContext = context.applicationContext
-        if (hid != null) {
-            rename(visibleName)
+        val app = context.applicationContext
+        appContext = app
+        if (hid != null && activeProfile == profile && _state.value.status != Status.OFF) {
+            rename(profile.visibleName)
             return
         }
-        val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        if (hid != null && activeProfile != profile) {
+            stopInternal(restoreOriginalName = false)
+        }
+        activeProfile = profile
+        regRetried = false
+        protocolMode = BtHidSpec.PROTOCOL_REPORT_MODE
+        ledState = 0
+        registered = false
+        val token = ++sessionToken
+
+        val manager = app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val a = manager?.adapter
         if (a == null) {
             _state.value = State(Status.UNSUPPORTED)
             return
         }
         adapter = a
+        watchBluetooth(app)
         if (!a.isEnabled) {
             _state.value = State(Status.OFF)
             return
         }
         _state.value = State(Status.STARTING)
+        BtHidForegroundService.start(app, profile)
         val ok = try {
-            a.getProfileProxy(context.applicationContext, object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    if (Build.VERSION.SDK_INT < 28 || profile != BluetoothProfile.HID_DEVICE) return
+            a.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(p: Int, proxy: BluetoothProfile) {
+                    if (Build.VERSION.SDK_INT < 28 || p != BluetoothProfile.HID_DEVICE) return
                     val h = proxy as BluetoothHidDevice
+                    if (token != sessionToken) {
+                        runCatching { a.closeProfileProxy(BluetoothProfile.HID_DEVICE, h) }
+                        return
+                    }
                     hid = h
-                    register(h)
+                    register(h, profile, token)
                 }
 
-                override fun onServiceDisconnected(profile: Int) {
+                override fun onServiceDisconnected(p: Int) {
+                    if (token != sessionToken) return
                     hid = null
                     host = null
+                    registered = false
+                    protocolMode = BtHidSpec.PROTOCOL_REPORT_MODE
                     _state.value = State(Status.OFF)
                 }
             }, BluetoothProfile.HID_DEVICE)
         } catch (_: SecurityException) {
+            BtHidForegroundService.stop(app)
             _state.value = State(Status.NO_PERMISSION)
             return
         }
         if (!ok) {
+            BtHidForegroundService.stop(app)
             _state.value = State(Status.UNSUPPORTED)
             return
         }
-        rename(visibleName)
-        watchBonds(context.applicationContext)
+        rename(profile.visibleName)
+    }
+
+    /** Compatibilidad para llamadores por nombre visible. */
+    fun start(context: Context, visibleName: String) {
+        val profile = if (visibleName == NAME_PAD) BtHidProfile.GAMEPAD else BtHidProfile.KBM
+        start(context, profile)
+    }
+
+    /** Re-registra el perfil HID desde cero (útil si el stack Bluetooth se quedó atascado). */
+    fun restart(context: Context) {
+        val profile = activeProfile
+        stopInternal(restoreOriginalName = false)
+        start(context, profile)
     }
 
     /** Pone el nombre visible, guardando antes el del móvil (una sola vez). */
@@ -207,69 +213,184 @@ object BtHid {
     }
 
     /**
-     * Al terminar de emparejar, el móvil conecta él mismo como teclado y mando.
-     * Hace falta con otro Android (una tablet): al ver un «teléfono», sus
-     * ajustes no abren la conexión de teclado y ratón por su cuenta y el
-     * emparejamiento se quedaba en eso.
+     * Observa emparejamientos nuevos y encendido/apagado de Bluetooth:
+     * - Al emparejar con una tablet/Android, conecta activamente con doble
+     *   reintento (1,2 s y 3,5 s) por si el descubrimiento SDP tarda.
+     * - Al encender Bluetooth con la pantalla abierta, arranca el perfil solo.
      */
-    private fun watchBonds(context: Context) {
-        if (bondWatcher != null) return
-        val receiver = object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: android.content.Intent) {
-                val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
-                if (state != BluetoothDevice.BOND_BONDED) return
-                val device: BluetoothDevice = (if (Build.VERSION.SDK_INT >= 33) {
-                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                }) ?: return
-                // Un momento: el otro equipo aún está leyendo qué servicios hay
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    if (host == null) connect(device)
-                }, 1500)
+    private fun watchBluetooth(context: Context) {
+        if (btWatcher != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                when (intent.action) {
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                        if (state != BluetoothDevice.BOND_BONDED) return
+                        val device: BluetoothDevice = (if (Build.VERSION.SDK_INT >= 33) {
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        } else {
+                            @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        }) ?: return
+                        val token = sessionToken
+                        mainHandler.postDelayed({
+                            if (token == sessionToken && host == null) connect(device)
+                        }, 1200)
+                        mainHandler.postDelayed({
+                            if (token == sessionToken && host == null) connect(device)
+                        }, 3500)
+                    }
+                    BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                        val btState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                        when (btState) {
+                            BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
+                                host = null
+                                registered = false
+                                _state.value = State(Status.OFF)
+                            }
+                            BluetoothAdapter.STATE_ON -> {
+                                if (hid == null && appContext != null && _state.value.status == Status.OFF) {
+                                    start(appContext!!, activeProfile)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
-        val filter = android.content.IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        // Es del sistema: llega aunque el receptor no se exporte
-        androidx.core.content.ContextCompat.registerReceiver(
-            context, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        bondWatcher = receiver
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        btWatcher = receiver
     }
 
-    @androidx.annotation.RequiresApi(28)
-    private fun register(h: BluetoothHidDevice) {
+    @RequiresApi(28)
+    private fun register(h: BluetoothHidDevice, profile: BtHidProfile, token: Int) {
         val sdp = BluetoothHidDeviceAppSdpSettings(
-            "RevolutionMote+", "Teclado y ratón", "RevolutionMote+",
-            BluetoothHidDevice.SUBCLASS1_COMBO, DESCRIPTOR
+            profile.sdpName,
+            profile.sdpDescription,
+            "RevolutionMote+",
+            profile.subclass,
+            BtHidSpec.descriptor(profile)
         )
+        // En algunas ROMs (HyperOS/MIUI), un registro anterior sin cerrar
+        // bloquea el nuevo hasta pasar un unregisterApp() previo.
+        val watchdog = Runnable {
+            if (token == sessionToken && !registered && !regRetried && hid === h) {
+                regRetried = true
+                runCatching { h.unregisterApp() }
+                mainHandler.postDelayed({
+                    if (token == sessionToken && !registered && hid === h) {
+                        register(h, profile, token)
+                    }
+                }, 400)
+            }
+        }
+        mainHandler.postDelayed(watchdog, REG_WATCHDOG_MS)
+
         try {
-            val registered = h.registerApp(sdp, null, null, executor, object : BluetoothHidDevice.Callback() {
-                override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
-                    if (registered) {
+            val ok = h.registerApp(sdp, null, null, executor, object : BluetoothHidDevice.Callback() {
+                override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, isRegistered: Boolean) {
+                    if (token != sessionToken) return
+                    mainHandler.removeCallbacks(watchdog)
+                    registered = isRegistered
+                    if (isRegistered) {
+                        protocolMode = BtHidSpec.PROTOCOL_REPORT_MODE
                         _state.value = State(Status.READY)
                         // Si ya estaba emparejado con este equipo, que vuelva solo
-                        pluggedDevice?.let { runCatching { h.connect(it) } }
+                        pluggedDevice?.let { dev ->
+                            mainHandler.postDelayed({
+                                if (token == sessionToken && host == null) runCatching { h.connect(dev) }
+                            }, 250)
+                        }
                     } else if (_state.value.status != Status.UNSUPPORTED) {
+                        host = null
                         _state.value = State(Status.OFF)
                     }
                 }
 
                 override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
+                    if (token != sessionToken) return
                     when (state) {
+                        BluetoothProfile.STATE_CONNECTING -> {
+                            _state.value = State(Status.CONNECTING, nameOf(device))
+                        }
                         BluetoothProfile.STATE_CONNECTED -> {
                             host = device
-                            _state.value = State(Status.CONNECTED, runCatching { device.name }.getOrNull() ?: device.address)
+                            protocolMode = BtHidSpec.PROTOCOL_REPORT_MODE
+                            _state.value = State(Status.CONNECTED, nameOf(device))
                         }
-                        BluetoothProfile.STATE_DISCONNECTED -> if (host == device) {
-                            host = null
-                            _state.value = State(Status.READY)
+                        BluetoothProfile.STATE_DISCONNECTED -> {
+                            if (host == null || host == device) {
+                                host = null
+                                protocolMode = BtHidSpec.PROTOCOL_REPORT_MODE
+                                outbox.clear()
+                                _state.value = State(if (registered) Status.READY else Status.OFF)
+                            }
                         }
                     }
                 }
+
+                override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
+                    if (token != sessionToken) return
+                    val reply = BtHidSpec.replyForGetReport(
+                        profile = profile,
+                        protocolMode = protocolMode,
+                        type = type,
+                        id = id.toInt() and 0xFF,
+                        lastKeyboard = lastKeyboard,
+                        lastMouse = lastMouse,
+                        lastConsumer = lastConsumer,
+                        lastGamepad = lastPad ?: BtPadReport.NEUTRAL,
+                        ledState = ledState
+                    )
+                    runCatching {
+                        if (reply != null) {
+                            val trimmed = if (bufferSize > 0 && reply.size > bufferSize) reply.copyOf(bufferSize) else reply
+                            h.replyReport(device, type, id, trimmed)
+                        } else {
+                            h.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID)
+                        }
+                    }
+                }
+
+                override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray?) {
+                    if (token != sessionToken) return
+                    val res = BtHidSpec.handleSetReport(type, id.toInt() and 0xFF, data)
+                    res.ledState?.let { ledState = it }
+                    runCatching { h.reportError(device, res.handshake) }
+                }
+
+                override fun onSetProtocol(device: BluetoothDevice, protocol: Byte) {
+                    if (token != sessionToken) return
+                    protocolMode = protocol
+                }
+
+                override fun onInterruptData(device: BluetoothDevice, reportId: Byte, data: ByteArray?) {
+                    if (token != sessionToken) return
+                    val id = reportId.toInt() and 0xFF
+                    if ((id == BtHidSpec.ID_KEYBOARD || id == 0) && data != null && data.isNotEmpty()) {
+                        ledState = data[0]
+                    }
+                }
+
+                override fun onVirtualCableUnplug(device: BluetoothDevice) {
+                    if (token != sessionToken) return
+                    if (host == device) {
+                        host = null
+                        protocolMode = BtHidSpec.PROTOCOL_REPORT_MODE
+                        outbox.clear()
+                        _state.value = State(if (registered) Status.READY else Status.OFF)
+                    }
+                }
             })
-            if (!registered) _state.value = State(Status.UNSUPPORTED)
+            if (!ok) {
+                mainHandler.removeCallbacks(watchdog)
+                _state.value = State(Status.UNSUPPORTED)
+            }
         } catch (_: SecurityException) {
+            mainHandler.removeCallbacks(watchdog)
             _state.value = State(Status.NO_PERMISSION)
         }
     }
@@ -290,28 +411,48 @@ object BtHid {
 
     fun connect(device: BluetoothDevice) {
         if (Build.VERSION.SDK_INT < 28) return
+        val h = hid ?: return
         try {
-            hid?.connect(device)
+            if (host != null && host != device) runCatching { h.disconnect(host) }
+            _state.value = State(Status.CONNECTING, nameOf(device))
+            if (!h.connect(device) && host == null) {
+                _state.value = State(if (registered) Status.READY else Status.OFF)
+            }
         } catch (_: SecurityException) {
         }
     }
 
-    fun stop() {
+    fun stop() = stopInternal(restoreOriginalName = true)
+
+    private fun stopInternal(restoreOriginalName: Boolean) {
+        sessionToken++
+        mainHandler.removeCallbacksAndMessages(null)
         releaseAll()
         pump()
-        if (Build.VERSION.SDK_INT < 28) return
-        try {
-            host?.let { hid?.disconnect(it) }
-            hid?.unregisterApp()
-        } catch (_: SecurityException) {
+        outbox.clear()
+        val oldHid = hid
+        val oldAdapter = adapter
+        if (Build.VERSION.SDK_INT >= 28 && oldHid != null) {
+            try {
+                host?.let { oldHid.disconnect(it) }
+                oldHid.unregisterApp()
+            } catch (_: SecurityException) {
+            }
+            // Cerrar el proxy evita que HyperOS/MIUI deje el perfil bloqueado al volver a abrirlo
+            runCatching { oldAdapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, oldHid) }
         }
         hid = null
         host = null
+        registered = false
+        protocolMode = BtHidSpec.PROTOCOL_REPORT_MODE
         _state.value = State(Status.OFF)
         appContext?.let { c ->
-            bondWatcher?.let { runCatching { c.unregisterReceiver(it) } }
-            bondWatcher = null
-            restoreName(c)
+            BtHidForegroundService.stop(c)
+            if (restoreOriginalName) {
+                btWatcher?.let { runCatching { c.unregisterReceiver(it) } }
+                btWatcher = null
+                restoreName(c)
+            }
         }
     }
 
@@ -324,7 +465,9 @@ object BtHid {
         while (x != 0 || y != 0) {
             val sx = x.coerceIn(-127, 127)
             val sy = y.coerceIn(-127, 127)
-            outbox += ID_MOUSE to byteArrayOf(buttons.toByte(), sx.toByte(), sy.toByte(), 0)
+            val report = byteArrayOf(buttons.toByte(), sx.toByte(), sy.toByte(), 0)
+            lastMouse = byteArrayOf(buttons.toByte(), 0, 0, 0)
+            outbox += BtHidSpec.ID_MOUSE to report
             x -= sx
             y -= sy
         }
@@ -332,7 +475,9 @@ object BtHid {
 
     fun mouseButton(index: Int, down: Boolean) {
         buttons = if (down) buttons or (1 shl index) else buttons and (1 shl index).inv()
-        outbox += ID_MOUSE to byteArrayOf(buttons.toByte(), 0, 0, 0)
+        val report = byteArrayOf(buttons.toByte(), 0, 0, 0)
+        lastMouse = report
+        outbox += BtHidSpec.ID_MOUSE to report
     }
 
     /** Rueda en 1/120 de muesca; aquí cuenta por muescas. */
@@ -341,30 +486,29 @@ object BtHid {
         val notches = wheelAcc / 120
         if (notches == 0) return
         wheelAcc -= notches * 120
-        outbox += ID_MOUSE to byteArrayOf(buttons.toByte(), 0, 0, notches.coerceIn(-127, 127).toByte())
+        lastMouse = byteArrayOf(buttons.toByte(), 0, 0, 0)
+        outbox += BtHidSpec.ID_MOUSE to byteArrayOf(buttons.toByte(), 0, 0, notches.coerceIn(-127, 127).toByte())
     }
-
-    // --- Teclado ---
 
     // --- Mando ---
 
-    private var lastPad: ByteArray? = null
-
     /** El estado del mando ([BtPadReport.build]); solo sale si cambió. */
     fun gamepad(report: ByteArray) {
+        if (!BtHidSpec.supportsReportId(activeProfile, BtHidSpec.ID_GAMEPAD)) return
         if (lastPad?.contentEquals(report) == true) return
         lastPad = report
-        outbox += ID_GAMEPAD to report
+        outbox += BtHidSpec.ID_GAMEPAD to report
     }
 
-    /** Teclas multimedia mantenidas (bits de HidKeys.consumerBit). */
-    private var consumer = 0
+    // --- Teclado ---
 
     fun key(name: String, down: Boolean) {
         val media = HidKeys.consumerBit(name)
         if (media != 0) {
             consumer = if (down) consumer or media else consumer and media.inv()
-            outbox += ID_CONSUMER to byteArrayOf(consumer.toByte())
+            val report = byteArrayOf(consumer.toByte())
+            lastConsumer = report
+            outbox += BtHidSpec.ID_CONSUMER to report
             return
         }
         val mod = HidKeys.modifierBit(name)
@@ -378,7 +522,9 @@ object BtHid {
                 keys.remove(code)
             }
         }
-        outbox += ID_KEYBOARD to keyboardReport(modifiers, keys)
+        val report = keyboardReport(modifiers, keys)
+        lastKeyboard = report
+        outbox += BtHidSpec.ID_KEYBOARD to report
     }
 
     /** Teclea un texto (QWERTY US), tecla a tecla. */
@@ -386,8 +532,10 @@ object BtHid {
         for (c in text) {
             val (code, shift) = HidKeys.forChar(c) ?: continue
             val mods = modifiers or (if (shift) HidKeys.SHIFT else 0)
-            outbox += ID_KEYBOARD to keyboardReport(mods, listOf(code))
-            outbox += ID_KEYBOARD to keyboardReport(modifiers, keys)
+            outbox += BtHidSpec.ID_KEYBOARD to keyboardReport(mods, listOf(code))
+            val released = keyboardReport(modifiers, keys)
+            lastKeyboard = released
+            outbox += BtHidSpec.ID_KEYBOARD to released
         }
     }
 
@@ -396,15 +544,20 @@ object BtHid {
         modifiers = 0
         keys.clear()
         wheelAcc = 0
-        outbox += ID_MOUSE to byteArrayOf(0, 0, 0, 0)
-        outbox += ID_KEYBOARD to keyboardReport(0, emptyList())
+        lastMouse = BtHidSpec.EMPTY_MOUSE.copyOf()
+        lastKeyboard = BtHidSpec.EMPTY_KEYBOARD.copyOf()
+        outbox += BtHidSpec.ID_MOUSE to lastMouse
+        outbox += BtHidSpec.ID_KEYBOARD to lastKeyboard
         if (consumer != 0) {
             consumer = 0
-            outbox += ID_CONSUMER to byteArrayOf(0)
+            lastConsumer = BtHidSpec.EMPTY_CONSUMER.copyOf()
+            outbox += BtHidSpec.ID_CONSUMER to lastConsumer
         }
         if (lastPad != null) {
             lastPad = null
-            outbox += ID_GAMEPAD to BtPadReport.NEUTRAL
+            if (BtHidSpec.supportsReportId(activeProfile, BtHidSpec.ID_GAMEPAD)) {
+                outbox += BtHidSpec.ID_GAMEPAD to BtPadReport.NEUTRAL
+            }
         }
     }
 
@@ -415,14 +568,14 @@ object BtHid {
         return r
     }
 
+    /** Quedan informes por mandar (el reloj de [Kbm] no puede dormirse). */
+    val pending: Boolean get() = outbox.isNotEmpty()
+
     /**
      * Manda lo pendiente (lo llama el tick de [Kbm], cada 8 ms). Como mucho
      * unos pocos informes de teclado por vuelta, para que el texto no se
      * coma letras en equipos lentos.
      */
-    /** Quedan informes por mandar (el reloj de [Kbm] no puede dormirse). */
-    val pending: Boolean get() = outbox.isNotEmpty()
-
     @Synchronized
     fun pump() {
         if (Build.VERSION.SDK_INT < 28) return
@@ -431,11 +584,12 @@ object BtHid {
         var keyboard = 0
         while (true) {
             val next = outbox.peek() ?: break
-            if (next.first == ID_KEYBOARD && keyboard >= 2) break
+            if (next.first == BtHidSpec.ID_KEYBOARD && keyboard >= 2) break
             outbox.poll()
-            if (next.first == ID_KEYBOARD) keyboard++
+            if (next.first == BtHidSpec.ID_KEYBOARD) keyboard++
+            val wire = BtHidSpec.wireReport(activeProfile, protocolMode, next.first, next.second) ?: continue
             try {
-                h.sendReport(d, next.first, next.second)
+                h.sendReport(d, wire.first, wire.second)
             } catch (_: SecurityException) {
                 outbox.clear()
                 return

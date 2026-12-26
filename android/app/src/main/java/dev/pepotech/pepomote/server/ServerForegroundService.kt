@@ -23,12 +23,15 @@ import dev.pepotech.pepomote.control.LocaleHelper
 import dev.pepotech.pepomote.server.core.ReceiverCore
 import dev.pepotech.pepomote.server.core.ReceiverConfig
 import dev.pepotech.pepomote.server.core.ReceiverMode
+import dev.pepotech.pepomote.server.core.ReceiverRemoteSink
 import dev.pepotech.pepomote.server.core.ReceiverSnapshot
 import dev.pepotech.pepomote.server.core.ReceiverTexts
+import dev.pepotech.pepomote.server.remote.RemoteInputHub
 import dev.pepotech.pepomote.server.retro.RetroArchApp
 import dev.pepotech.pepomote.server.retro.RetroFolder
 import dev.pepotech.pepomote.server.retro.RetroGameWatch
 import dev.pepotech.pepomote.service.LinkForegroundService
+import org.json.JSONArray
 import java.net.BindException
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -90,7 +93,7 @@ open class ServerForegroundService : Service() {
         active = true
         try {
             foreground()
-            val config = ServerIdentity.config(this).copy(texts = receiverTexts())
+            val config = ServerIdentity.config(this).copy(texts = receiverTexts(), remoteInput = true)
             ServerState.mutable.value = ServerUiState(starting = true, config = config)
             acquireLocks()
             worker.execute {
@@ -133,7 +136,10 @@ open class ServerForegroundService : Service() {
     }
 
     protected open fun createReceiver(config: ReceiverConfig, onState: (ReceiverSnapshot) -> Unit): ReceiverCore =
-        ReceiverCore(config, onState)
+        ReceiverCore(config, onState, object : ReceiverRemoteSink {
+            override fun onKbm(events: JSONArray) = RemoteInputHub.dispatchKbm(applicationContext, events)
+            override fun onText(text: String) = RemoteInputHub.dispatchText(text)
+        })
 
     /** Los avisos del receptor, en el idioma de la app. */
     private fun receiverTexts() = ReceiverTexts(
@@ -147,6 +153,8 @@ open class ServerForegroundService : Service() {
         retroOsdReady = getString(R.string.server_retroarch_osd),
         dolphinName = getString(R.string.mode_dolphin),
         edenName = getString(R.string.mode_eden),
+        remoteMouseMissing = getString(R.string.server_notice_remote_mouse),
+        remoteKeyboardMissing = getString(R.string.server_notice_remote_keyboard),
     )
 
     /**
@@ -249,6 +257,7 @@ open class ServerForegroundService : Service() {
             folderStatus = null
         }
         main.removeCallbacksAndMessages(null)
+        RemoteInputHub.reset()
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
         runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
         runCatching { multicastLock?.takeIf { it.isHeld }?.release() }

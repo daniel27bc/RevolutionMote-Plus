@@ -59,35 +59,43 @@ fun BtPadScreen(onExit: () -> Unit) {
         BtHid.Status.NO_PERMISSION -> stringResource(R.string.kbm_bt_permission) to PepoColors.Warn
         BtHid.Status.STARTING -> stringResource(R.string.kbm_bt_starting) to PepoColors.TextDim
         BtHid.Status.READY -> stringResource(R.string.kbm_bt_ready) to PepoColors.TextDim
+        BtHid.Status.CONNECTING -> stringResource(R.string.kbm_bt_connecting, bt.host ?: "") to PepoColors.Blue
         BtHid.Status.CONNECTED -> stringResource(R.string.kbm_bt_connected, bt.host ?: "") to PepoColors.Ok
     }
     val ui = BtPadUi(stringResource(R.string.btpad_title)) {
         Column {
             Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
-            if (bt.status == BtHid.Status.READY) {
+            if (bt.status == BtHid.Status.READY || bt.status == BtHid.Status.CONNECTING || bt.status == BtHid.Status.STARTING) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        discoverable.launch(
-                            Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
-                                .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
-                        )
-                    }) { Text(stringResource(R.string.kbm_bt_visible), color = PepoColors.Blue) }
-                    for (d in BtHid.bonded().take(4)) {
-                        val name = BtHid.nameOf(d)
-                        TextButton(onClick = { BtHid.connect(d) }) {
-                            Text(
-                                name,
-                                color = PepoColors.Text,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 160.dp)
+                    if (bt.status == BtHid.Status.READY) {
+                        TextButton(onClick = {
+                            discoverable.launch(
+                                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                                    .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
                             )
+                        }) { Text(stringResource(R.string.kbm_bt_visible), color = PepoColors.Blue) }
+                        for (d in BtHid.bonded().take(4)) {
+                            val name = BtHid.nameOf(d)
+                            TextButton(onClick = { BtHid.connect(d) }) {
+                                Text(
+                                    name,
+                                    color = PepoColors.Text,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 160.dp)
+                                )
+                            }
                         }
                     }
+                    TextButton(onClick = { BtHid.restart(context) }) {
+                        Text(stringResource(R.string.kbm_bt_retry), color = PepoColors.TextDim)
+                    }
                 }
-                // Emparejados antes de abrir esto, el otro equipo no sabe que
-                // el móvil es un mando (Android, sobre todo) y no conecta
-                Text(stringResource(R.string.kbm_bt_repair), color = PepoColors.TextDim, style = MaterialTheme.typography.bodySmall)
+                if (bt.status == BtHid.Status.READY) {
+                    // Emparejados antes de abrir esto, el otro equipo no sabe que
+                    // el móvil es un mando (Android, sobre todo) y no conecta
+                    Text(stringResource(R.string.kbm_bt_repair), color = PepoColors.TextDim, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }

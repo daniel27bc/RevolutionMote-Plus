@@ -103,19 +103,7 @@ internal object KbmTransport {
 @Composable
 fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = KbmPanel.Touchpad) {
     val context = LocalContext.current
-    // Con un servidor Android vinculado no hay teclado ni ratón por la app
-    // (allí solo hace de mando de emuladores): va por Bluetooth, que Android
-    // acepta de serie como teclado y ratón
-    val androidReceiver = remember {
-        PairStore.load(context)?.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID
-    }
-    var transport by remember {
-        mutableStateOf(
-            AppPrefs.kbmTransport(context).let { saved ->
-                if (androidReceiver && saved == KbmTransport.APP) "" else saved
-            }
-        )
-    }
+    var transport by remember { mutableStateOf(AppPrefs.kbmTransport(context)) }
     var asking by remember { mutableStateOf(transport.isEmpty()) }
     var isDefault by remember { mutableStateOf(transport.isNotEmpty()) }
     var mouse by remember { mutableStateOf(AppPrefs.globalMouse(context)) }
@@ -131,11 +119,12 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
         onDispose { Kbm.slideKeys = false }
     }
     val link by LinkState.flow.collectAsState()
+    val serverNotice by LinkState.notice.collectAsState()
     val bt by BtHid.state.collectAsState()
 
-    // Bluetooth: permisos de Android 12+ y arrancar el perfil HID
+    // Bluetooth: permisos de Android 12+ y arrancar el perfil HID limpio (solo teclado + ratón)
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it.values.all { ok -> ok }) BtHid.start(context)
+        if (it.values.all { ok -> ok }) BtHid.start(context, dev.pepotech.pepomote.control.BtHidProfile.KBM)
     }
     val discoverable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
@@ -148,9 +137,10 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 val missing = BtHid.permissions.filter {
                     context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
                 }
-                if (missing.isEmpty()) BtHid.start(context) else permLauncher.launch(missing.toTypedArray())
+                if (missing.isEmpty()) BtHid.start(context, dev.pepotech.pepomote.control.BtHidProfile.KBM)
+                else permLauncher.launch(missing.toTypedArray())
             }
-            else -> Kbm.backend = Kbm.Backend.NONE // la app: hasta que el PC diga que sabe
+            else -> Kbm.backend = Kbm.Backend.NONE // la app: hasta que el receptor diga que sabe
         }
         onDispose {
             Kbm.backend = Kbm.Backend.NONE
@@ -218,7 +208,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                     IconLabel(R.drawable.ms_tune, stringResource(R.string.ed_pad_settings), PepoColors.Blue)
                 }
             }
-            KbmStatus(transport, asking, link, bt, onPair, onBluetoothVisible = {
+            KbmStatus(transport, asking, link, serverNotice?.text, bt, onPair, onBluetoothVisible = {
                 discoverable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120))
             })
             Spacer(Modifier.height(6.dp))
@@ -278,7 +268,6 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 current = transport,
                 rememberChoice = isDefault,
                 btSupported = BtHid.supported(context),
-                appUnavailable = if (androidReceiver) R.string.kbm_app_android else null,
                 onPick = { t, def ->
                     transport = t
                     isDefault = def
@@ -336,6 +325,7 @@ private fun KbmStatus(
     transport: String,
     asking: Boolean,
     link: UiLink,
+    notice: String?,
     bt: BtHid.State,
     onPair: () -> Unit,
     onBluetoothVisible: () -> Unit
@@ -347,7 +337,7 @@ private fun KbmStatus(
         when {
             PairStore.load(context) == null -> stringResource(R.string.kbm_app_unpaired) to PepoColors.Warn
             c == null -> stringResource(R.string.kbm_app_connecting) to PepoColors.TextDim
-            c.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID ->
+            !c.supportsKbm && c.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID ->
                 stringResource(R.string.kbm_app_android) to PepoColors.Warn
             !c.supportsKbm -> stringResource(R.string.kbm_app_old_receiver) to PepoColors.Warn
             else -> stringResource(R.string.kbm_app_ready, c.pcName) to PepoColors.Ok
@@ -359,25 +349,38 @@ private fun KbmStatus(
             BtHid.Status.NO_PERMISSION -> stringResource(R.string.kbm_bt_permission) to PepoColors.Warn
             BtHid.Status.STARTING -> stringResource(R.string.kbm_bt_starting) to PepoColors.TextDim
             BtHid.Status.READY -> stringResource(R.string.kbm_bt_ready) to PepoColors.TextDim
+            BtHid.Status.CONNECTING -> stringResource(R.string.kbm_bt_connecting, bt.host ?: "") to PepoColors.Blue
             BtHid.Status.CONNECTED -> stringResource(R.string.kbm_bt_connected, bt.host ?: "") to PepoColors.Ok
         }
     }
     Column {
         Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
+        if (transport == KbmTransport.APP && !notice.isNullOrBlank()) {
+            Text(notice, color = PepoColors.Warn, style = MaterialTheme.typography.bodySmall)
+        }
         if (transport == KbmTransport.APP && PairStore.load(context) == null) {
             TextButton(onClick = onPair) { IconLabel(R.drawable.ms_add, stringResource(R.string.kbm_pair), PepoColors.Blue) }
         }
-        if (transport == KbmTransport.BT && bt.status == BtHid.Status.READY) {
+        if (transport == KbmTransport.BT &&
+            (bt.status == BtHid.Status.READY || bt.status == BtHid.Status.CONNECTING || bt.status == BtHid.Status.STARTING)
+        ) {
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBluetoothVisible) { IconLabel(R.drawable.ms_bluetooth, stringResource(R.string.kbm_bt_visible), PepoColors.Blue) }
-                for (d in BtHid.bonded().take(4)) {
-                    val name = BtHid.nameOf(d)
-                    TextButton(onClick = { BtHid.connect(d) }) { Text(name, color = PepoColors.Text, maxLines = 1) }
+                if (bt.status == BtHid.Status.READY) {
+                    TextButton(onClick = onBluetoothVisible) { IconLabel(R.drawable.ms_bluetooth, stringResource(R.string.kbm_bt_visible), PepoColors.Blue) }
+                    for (d in BtHid.bonded().take(4)) {
+                        val name = BtHid.nameOf(d)
+                        TextButton(onClick = { BtHid.connect(d) }) { Text(name, color = PepoColors.Text, maxLines = 1) }
+                    }
+                }
+                TextButton(onClick = { BtHid.restart(context) }) {
+                    Text(stringResource(R.string.kbm_bt_retry), color = PepoColors.TextDim)
                 }
             }
-            // Emparejados antes de abrir esto, el otro equipo no sabe que el
-            // móvil es un teclado y ratón (Android, sobre todo) y no conecta
-            Text(stringResource(R.string.kbm_bt_repair), color = PepoColors.TextDim, style = MaterialTheme.typography.bodySmall)
+            if (bt.status == BtHid.Status.READY) {
+                // Emparejados antes de abrir esto, el otro equipo no sabe que el
+                // móvil es un teclado y ratón (Android, sobre todo) y no conecta
+                Text(stringResource(R.string.kbm_bt_repair), color = PepoColors.TextDim, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
