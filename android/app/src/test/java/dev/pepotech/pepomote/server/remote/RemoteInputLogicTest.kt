@@ -15,6 +15,7 @@ class RemoteInputLogicTest {
             .put(JSONArray().put("btn").put(0).put(true))
             .put(JSONArray().put("btn").put(9).put(true))
             .put(JSONArray().put("wh").put(120))
+            .put(JSONArray().put("whx").put(-60))
             .put(JSONArray().put("key").put("KeyA").put(true))
             .put(JSONArray().put("ctr"))
             .put(JSONArray().put("rel"))
@@ -26,6 +27,7 @@ class RemoteInputLogicTest {
                 RemoteKbmEvent.Move(12, -8),
                 RemoteKbmEvent.Button(0, true),
                 RemoteKbmEvent.Wheel(120),
+                RemoteKbmEvent.WheelH(-60),
                 RemoteKbmEvent.Key("KeyA", true),
                 RemoteKbmEvent.Center,
                 RemoteKbmEvent.ReleaseAll
@@ -73,14 +75,26 @@ class RemoteInputLogicTest {
         assertTrue(endActions.single() is RemoteCursorAction.DragEnd)
     }
 
-    @Test fun ruedaScrollYPellizcoConControlMasRueda() {
+    @Test fun ruedaScrollNaturalHorizontalBordeSuperiorYPellizcoConControlMasRueda() {
         val engine = RemoteCursorEngine(width = 1000, height = 2000)
 
-        // Rueda normal hacia arriba (+120) -> scroll táctil hacia abajo (+dyPx)
+        // Scroll táctil natural: 2 dedos hacia arriba (+120) arrastra el contenido hacia arriba (dyPx < 0)
         val scroll = engine.handle(RemoteKbmEvent.Wheel(120))
         val s = scroll.single() as RemoteCursorAction.Scroll
         assertEquals(0f, s.dxPx, 0.01f)
-        assertTrue(s.dyPx > 0f)
+        assertTrue(s.dyPx < 0f)
+
+        // Deslizamiento horizontal con 2 dedos (whx > 0 -> arrastre hacia la derecha)
+        val hScroll = engine.handle(RemoteKbmEvent.WheelH(120))
+        val hs = hScroll.single() as RemoteCursorAction.Scroll
+        assertTrue(hs.dxPx > 0f)
+        assertEquals(0f, hs.dyPx, 0.01f)
+
+        // Borde superior + 2 dedos hacia abajo (wh < 0) -> despliega notificaciones
+        engine.handle(RemoteKbmEvent.Move(0, -1000))
+        val notif = engine.handle(RemoteKbmEvent.Wheel(-120))
+        assertEquals(listOf(RemoteCursorAction.GlobalNotifications), notif)
+        engine.handle(RemoteKbmEvent.Center)
 
         // Ctrl + rueda (enviado por Kbm.zoom al pellizcar en el touchpad) -> PinchZoom
         engine.setCtrlHeld(true)
@@ -110,11 +124,20 @@ class RemoteInputLogicTest {
         assertNull(tracker.onKey("ControlLeft", false))
         assertFalse(tracker.isCtrlHeld)
 
-        // Win + D -> Inicio; Alt + Tab -> Recientes
+        // Win + D -> Notificaciones (3 dedos abajo); Win + N -> Ajustes rápidos
         assertNull(tracker.onKey("MetaLeft", true))
-        assertEquals(RemoteKeyAction.Global(RemoteGlobalKey.HOME), tracker.onKey("KeyD", true))
+        assertEquals(RemoteKeyAction.Global(RemoteGlobalKey.NOTIFICATIONS), tracker.onKey("KeyD", true))
+        assertEquals(RemoteKeyAction.Global(RemoteGlobalKey.QUICK_SETTINGS), tracker.onKey("KeyN", true))
         tracker.releaseAll()
 
+        // Win + Ctrl + Flechas -> Cambiar de panel en Android
+        assertNull(tracker.onKey("MetaLeft", true))
+        assertNull(tracker.onKey("ControlLeft", true))
+        assertEquals(RemoteKeyAction.Global(RemoteGlobalKey.PAGE_NEXT), tracker.onKey("ArrowRight", true))
+        assertEquals(RemoteKeyAction.Global(RemoteGlobalKey.PAGE_PREV), tracker.onKey("ArrowLeft", true))
+        tracker.releaseAll()
+
+        // Alt + Tab -> Recientes
         assertNull(tracker.onKey("AltLeft", true))
         assertEquals(RemoteKeyAction.Global(RemoteGlobalKey.RECENTS), tracker.onKey("Tab", true))
         tracker.releaseAll()

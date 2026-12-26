@@ -322,7 +322,7 @@ class EmulatorSetupAndroidTest {
         provider.put("Wii/title/save.bin", "KEEP SAVE")
         val result = EmulatorSetup.prepare(context, EmulatorTarget.Dolphin, dolphinTree, listOf(SetupPlayer(0, true)))
         assertEquals(8, result.profileNames.size)
-        assertTrue(provider.text("Config/Profiles/Wiimote/PepoMote Android J4 Nunchuk.ini").contains("DSUClient/3/PepoMote"))
+        assertTrue(provider.text("Config/Profiles/Wiimote/RevolutionMote+ Android J4 Nunchuk.ini").contains("DSUClient/3/RevolutionMote+"))
         val active = IniDocument.parse(provider.text("Config/WiimoteNew.ini"))
         assertEquals("Nunchuk", active.value(IniKey("Wiimote1", "Extension")))
         assertEquals("2", active.value(IniKey("Wiimote2", "Source")))

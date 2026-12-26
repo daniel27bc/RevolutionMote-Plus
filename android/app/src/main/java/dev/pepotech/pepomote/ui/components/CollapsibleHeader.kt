@@ -331,11 +331,11 @@ private fun handleLabel(link: UiLink): String = when {
  */
 @Composable
 private fun HeaderCardFrame(onTouch: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier
-            .padding(top = 4.dp)
-            .widthIn(max = 420.dp)
+            .padding(top = 6.dp)
+            .widthIn(max = 500.dp)
             .background(PepoColors.Card, shape)
             .border(1.5.dp, PepoColors.CardBorder, shape)
             // mirar los dedos antes que nadie sin quedárselos: la cuenta atrás
@@ -351,9 +351,9 @@ private fun HeaderCardFrame(onTouch: () -> Unit, content: @Composable ColumnScop
             // ...y quedarse el dedo que no coja ningún hijo: la tarjeta tapa a
             // B, Z y C, y sin esto «Pulsar deslizando» los pulsaría a través
             .pressShield()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content
     )
 }
@@ -385,7 +385,7 @@ private fun HeaderCard(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 // un nombre de PC largo no echa a «Salir» fuera de la tarjeta
-                modifier = Modifier.widthIn(max = 160.dp),
+                modifier = Modifier.widthIn(max = 180.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -400,7 +400,14 @@ private fun HeaderCard(
         }
     }
     if (link is UiLink.Connected) {
-        if (showModeChips(link, showChips)) {
+        val hasModes = showModeChips(link, showChips)
+        val hasNunchuk = alwaysNunchukChip || showNunchukChip(link)
+        val hasPadSelector = isWiiUAsWiimote(link) || dev.pepotech.pepomote.service.Route.isRetroArch(link)
+        val hasHotkeys = dev.pepotech.pepomote.service.Route.isRetroArch(link)
+        if (hasModes || hasNunchuk || hasPadSelector || hasHotkeys) {
+            androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
+        }
+        if (hasModes) {
             ModeChips(
                 current = link.mode,
                 supportsCemu = link.supportsCemu,
@@ -411,13 +418,13 @@ private fun HeaderCard(
                 compact = true
             )
         }
-        if (alwaysNunchukChip || showNunchukChip(link)) {
+        if (hasNunchuk) {
             NunchukChip(link, compact = true)
         }
-        if (isWiiUAsWiimote(link) || dev.pepotech.pepomote.service.Route.isRetroArch(link)) {
+        if (hasPadSelector) {
             PadSelector(link, compact = true)
         }
-        if (dev.pepotech.pepomote.service.Route.isRetroArch(link)) {
+        if (hasHotkeys) {
             RetroArchHotkeys(link, compact = true)
         }
     }

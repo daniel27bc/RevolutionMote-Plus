@@ -28,7 +28,7 @@ internal object SetupSafety {
         val valid = when (target) {
             EmulatorTarget.Eden -> path == "config.ini"
             EmulatorTarget.Dolphin -> path in setOf("DSUClient.ini", "WiimoteNew.ini") ||
-                Regex("Profiles/Wiimote/PepoMote Android J[1-4](?: Nunchuk)?(?: \\((?:[2-9]|[1-9][0-9]{1,2})\\))?\\.ini").matches(path)
+                Regex("Profiles/Wiimote/(?:RevolutionMote\\+|PepoMote) Android J[1-4](?: Nunchuk)?(?: \\((?:[2-9]|[1-9][0-9]{1,2})\\))?\\.ini").matches(path)
         }
         if (!valid || path.length > 160 || path.split('/').any { it == "." || it == ".." || it.isEmpty() } || '\\' in path) {
             throw SetupException("Refusing an unexpected emulator configuration path.")

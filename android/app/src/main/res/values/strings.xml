@@ -587,6 +587,13 @@
     <string name="touchpad_three_finger_desktops">Escritorios (Win+Ctrl+←/→)</string>
     <string name="kbm_touchpad_hint_windows">2 dedos: clic dcho · rueda · zoom · 3 dedos: ventanas · 4 dedos: escritorios</string>
     <string name="kbm_touchpad_hint_desktops">2 dedos: clic dcho · rueda · zoom · 3 dedos: escritorios virtuales</string>
+    <string name="kbm_touchpad_hint_android">2 dedos: tocar = Atrás · deslizar = mover/paneles · pellizcar = zoom · 3 dedos: ↑ Recientes · ↓ Notificaciones · 4 dedos: paneles</string>
+    <string name="kbm_android_back">Atrás</string>
+    <string name="kbm_android_home">Inicio</string>
+    <string name="kbm_android_recents">Recientes</string>
+    <string name="kbm_android_notifications">Notificaciones</string>
+    <string name="kbm_android_quick_settings">Ajustes rápidos</string>
+    <string name="kbm_android_panel">Cambiar panel</string>
     <string name="touchpad_fb_right_click">Clic derecho</string>
     <string name="touchpad_fb_middle_click">Clic central</string>
     <string name="touchpad_fb_zoom_in">Zoom +</string>

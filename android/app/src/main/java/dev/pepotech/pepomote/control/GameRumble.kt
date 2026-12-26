@@ -35,7 +35,7 @@ import android.util.Log
  * depende del ajuste de vibración al tocar.
  */
 object GameRumble {
-    private const val TAG = "PepoMote"
+    private const val TAG = "RevolutionMote+"
 
     /** Ciclo del PWM sin control de amplitud: corto, para que el motor no llegue a pararse del todo. */
     private const val CYCLE_MS = 60L

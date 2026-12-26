@@ -35,8 +35,8 @@ enum class KbmPanel { Touchpad, Shortcuts, Media, Numpad, Present }
 @Composable
 internal fun KbmPanelChips(current: KbmPanel, onPick: (KbmPanel) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         for ((panel, label) in listOf(
             KbmPanel.Touchpad to R.string.kbm_panel_touchpad,
@@ -58,7 +58,8 @@ internal fun KbmSurface(
     appBackend: Boolean,
     gestures: Boolean,
     threeFingerMode: String,
-    modifier: Modifier
+    modifier: Modifier,
+    androidTarget: Boolean = false
 ) {
     val touchpad: @Composable (Modifier) -> Unit = { m ->
         BoxWithConstraints(m) {
@@ -71,7 +72,8 @@ internal fun KbmSurface(
                 inertia = mouse.inertia,
                 gestures = gestures,
                 threeFingerMode = threeFingerMode,
-                showGestureHint = panel == KbmPanel.Touchpad
+                showGestureHint = panel == KbmPanel.Touchpad,
+                androidTarget = androidTarget
             )
         }
     }

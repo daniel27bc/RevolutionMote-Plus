@@ -27,6 +27,6 @@ class UpdateInstallerTest {
         File(cache, "updates").writeText("blocked directory")
         assertFalse(UpdateInstaller.file(context, release).isFile)
         assertFalse(UpdateInstaller.file(context, release).delete())
-        assertEquals(File(cache, "updates/PepoMote-1.11.0.apk"), file)
+        assertEquals(File(cache, "updates/RevolutionMote-Plus-1.11.0.apk"), file)
     }
 }

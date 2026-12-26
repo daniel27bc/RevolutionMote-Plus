@@ -43,11 +43,11 @@ object EmulatorSetup {
         requirePersistedGrant(app, treeUri)
         val store = SafDocumentStore(app.contentResolver, target, treeUri, packageName)
         if (!prefs.edit().putString("${target.name}.tree", treeUri.toString()).putString("${target.name}.package", packageName).commit()) {
-            throw SetupException("PepoMote could not save the selected permission for restoration. No emulator settings were changed.", reason = SetupErrorReason.Backup)
+            throw SetupException("RevolutionMote+ could not save the selected permission for restoration. No emulator settings were changed.", reason = SetupErrorReason.Backup)
         }
         if (target == EmulatorTarget.Eden && store.read("config.ini") == null) {
             invalidatePrepared(app, target)
-            throw SetupException("Open this Eden installation once to finish its initial setup, then return to PepoMote and tap Prepare again. Its permission has been saved, but config/config.ini does not exist yet.", reason = SetupErrorReason.Initialize)
+            throw SetupException("Open this Eden installation once to finish its initial setup, then return to RevolutionMote+ and tap Prepare again. Its permission has been saved, but config/config.ini does not exist yet.", reason = SetupErrorReason.Initialize)
         }
         // The app retains the restart step before the transaction can perform recovery or writes.
         beforeWrite(packageName)
@@ -92,7 +92,7 @@ object EmulatorSetup {
         }
     }
 
-    /** Reads only PepoMote's private state; checking status must not undo a user's force-stop. */
+    /** Reads only RevolutionMote+'s private state; checking status must not undo a user's force-stop. */
     fun setupStatus(context: Context, target: EmulatorTarget): SetupStatus {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -155,7 +155,7 @@ object EmulatorSetup {
 
     private fun invalidatePrepared(context: Context, target: EmulatorTarget) {
         if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("${target.name}.prepared_players").commit()) {
-            throw SetupException("PepoMote could not save the setup's pending state. No new emulator writes were allowed.", reason = SetupErrorReason.Backup)
+            throw SetupException("RevolutionMote+ could not save the setup's pending state. No new emulator writes were allowed.", reason = SetupErrorReason.Backup)
         }
     }
 

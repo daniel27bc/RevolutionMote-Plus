@@ -80,7 +80,7 @@ internal object ServerSetupJobs {
 
     private fun pending(context: Context, target: EmulatorTarget, packageName: String) {
         if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(target.name, packageName).commit()) {
-            throw SetupException("PepoMote could not retain the emulator restart step. No new emulator writes were allowed.", reason = SetupErrorReason.Backup)
+            throw SetupException("RevolutionMote+ could not retain the emulator restart step. No new emulator writes were allowed.", reason = SetupErrorReason.Backup)
         }
         mutable.update { it.copy(restart = it.restart + (target to packageName)) }
     }

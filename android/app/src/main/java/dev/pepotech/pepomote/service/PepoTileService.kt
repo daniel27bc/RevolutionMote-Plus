@@ -46,7 +46,7 @@ class PepoTileService : TileService() {
         val tile = qsTile ?: return
         val m = TileModel.of(link, PairStore.load(this) != null)
         tile.state = if (m.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = "PepoMote"
+        tile.label = getString(dev.pepotech.pepomote.R.string.app_name)
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = if (m.arg != null) getString(m.subtitle, m.arg) else getString(m.subtitle)
         }

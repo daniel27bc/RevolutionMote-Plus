@@ -65,6 +65,7 @@ class TwoFingerTracker(
     /** Resultado incremental de un evento con 2 dedos apoyados. */
     data class Step(
         val wheelUnits: Int = 0,
+        val wheelHUnits: Int = 0,
         val zoomUnits: Int = 0,
         val travelDp: Float = 0f,
         val mode: Mode = Mode.UNDECIDED
@@ -75,17 +76,21 @@ class TwoFingerTracker(
 
     private var lastSpanDp = -1f
     private var decideSpanAcc = 0f
-    private var decideScrollAcc = 0f
+    private var decideScrollXAcc = 0f
+    private var decideScrollYAcc = 0f
     private var zoomAccDp = 0f
-    private var scrollAccPx = 0f
+    private var scrollXAccPx = 0f
+    private var scrollYAccPx = 0f
 
     fun reset() {
         mode = Mode.UNDECIDED
         lastSpanDp = -1f
         decideSpanAcc = 0f
-        decideScrollAcc = 0f
+        decideScrollXAcc = 0f
+        decideScrollYAcc = 0f
         zoomAccDp = 0f
-        scrollAccPx = 0f
+        scrollXAccPx = 0f
+        scrollYAccPx = 0f
     }
 
     /**
@@ -94,24 +99,33 @@ class TwoFingerTracker(
      * - [dyPx]: desplazamiento vertical medio en px (+ abajo).
      * - [density]: píxeles por dp.
      * - [allowZoom]: si están activos los gestos multitáctiles (si no, solo rueda).
+     * - [dxPx]: desplazamiento horizontal medio en px (+ derecha).
      */
-    fun update(spanDp: Float, dyPx: Float, density: Float, allowZoom: Boolean): Step {
+    fun update(spanDp: Float, dyPx: Float, density: Float, allowZoom: Boolean, dxPx: Float = 0f): Step {
         val safeDensity = density.coerceAtLeast(0.5f)
+        val dxDp = dxPx / safeDensity
         val dyDp = dyPx / safeDensity
+        val moveDp = hypot(dxDp, dyDp)
         val dSpan = if (lastSpanDp < 0f) 0f else spanDp - lastSpanDp
         lastSpanDp = spanDp
-        val travel = maxOf(abs(dyDp), abs(dSpan))
+        val travel = maxOf(moveDp, abs(dSpan))
 
         if (!allowZoom) {
             mode = Mode.SCROLL
-            return Step(wheelUnits = emitScroll(dyPx), travelDp = travel, mode = mode)
+            return Step(
+                wheelUnits = emitScrollY(dyPx),
+                wheelHUnits = emitScrollX(dxPx),
+                travelDp = travel,
+                mode = mode
+            )
         }
 
         if (mode == Mode.UNDECIDED) {
             decideSpanAcc += dSpan
-            decideScrollAcc += dyDp
+            decideScrollXAcc += dxDp
+            decideScrollYAcc += dyDp
             val absSpan = abs(decideSpanAcc)
-            val absScroll = abs(decideScrollAcc)
+            val absScroll = hypot(decideScrollXAcc, decideScrollYAcc)
             when {
                 absSpan >= pinchLockDp && absSpan > absScroll * 1.15f -> {
                     mode = Mode.ZOOM
@@ -120,8 +134,13 @@ class TwoFingerTracker(
                 }
                 absScroll >= scrollLockDp && absScroll >= absSpan -> {
                     mode = Mode.SCROLL
-                    // Consumir el desplazamiento acumulado al bloquearse en rueda
-                    return Step(wheelUnits = emitScroll(decideScrollAcc * safeDensity), travelDp = travel, mode = mode)
+                    // Consumir el desplazamiento acumulado al bloquearse en desplazamiento
+                    return Step(
+                        wheelUnits = emitScrollY(decideScrollYAcc * safeDensity),
+                        wheelHUnits = emitScrollX(decideScrollXAcc * safeDensity),
+                        travelDp = travel,
+                        mode = mode
+                    )
                 }
                 else -> return Step(travelDp = travel, mode = mode)
             }
@@ -132,7 +151,12 @@ class TwoFingerTracker(
                 zoomAccDp += dSpan
                 Step(zoomUnits = emitZoom(), travelDp = travel, mode = mode)
             }
-            Mode.SCROLL -> Step(wheelUnits = emitScroll(dyPx), travelDp = travel, mode = mode)
+            Mode.SCROLL -> Step(
+                wheelUnits = emitScrollY(dyPx),
+                wheelHUnits = emitScrollX(dxPx),
+                travelDp = travel,
+                mode = mode
+            )
             Mode.UNDECIDED -> Step(travelDp = travel, mode = mode)
         }
     }
@@ -144,12 +168,20 @@ class TwoFingerTracker(
         return steps * 120
     }
 
-    private fun emitScroll(dyPx: Float): Int {
-        scrollAccPx += dyPx
-        val steps = scrollAccPx.toInt()
+    private fun emitScrollY(dyPx: Float): Int {
+        scrollYAccPx += dyPx
+        val steps = scrollYAccPx.toInt()
         if (steps == 0) return 0
-        scrollAccPx -= steps
+        scrollYAccPx -= steps
         return -steps * 4
+    }
+
+    private fun emitScrollX(dxPx: Float): Int {
+        scrollXAccPx += dxPx
+        val steps = scrollXAccPx.toInt()
+        if (steps == 0) return 0
+        scrollXAccPx -= steps
+        return steps * 4
     }
 
     companion object {

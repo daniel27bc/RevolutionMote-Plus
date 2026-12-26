@@ -133,9 +133,12 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
                 showCursorAt(action.x, action.y)
                 dispatchPinch(action.x, action.y, action.zoomIn)
             }
+            is RemoteCursorAction.SwipePage -> dispatchPageSwipe(action.toRight)
             RemoteCursorAction.GlobalBack -> performGlobalAction(GLOBAL_ACTION_BACK)
             RemoteCursorAction.GlobalHome -> performGlobalAction(GLOBAL_ACTION_HOME)
             RemoteCursorAction.GlobalRecents -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            RemoteCursorAction.GlobalNotifications -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            RemoteCursorAction.GlobalQuickSettings -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
             RemoteCursorAction.GlobalScreenshot -> {
                 if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
             }
@@ -147,10 +150,31 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
             RemoteGlobalKey.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
             RemoteGlobalKey.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
             RemoteGlobalKey.RECENTS -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            RemoteGlobalKey.NOTIFICATIONS -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            RemoteGlobalKey.QUICK_SETTINGS -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+            RemoteGlobalKey.PAGE_NEXT -> dispatchPageSwipe(toRight = false)
+            RemoteGlobalKey.PAGE_PREV -> dispatchPageSwipe(toRight = true)
             RemoteGlobalKey.SCREENSHOT -> {
                 if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
             }
         }
+    }
+
+    private fun dispatchPageSwipe(toRight: Boolean) {
+        val y = (screenH * 0.5f).coerceIn(2f, (screenH - 2).coerceAtLeast(2).toFloat())
+        val left = (screenW * 0.16f).coerceIn(2f, (screenW - 2).coerceAtLeast(2).toFloat())
+        val right = (screenW * 0.84f).coerceIn(2f, (screenW - 2).coerceAtLeast(2).toFloat())
+        val path = Path().apply {
+            if (toRight) {
+                moveTo(left, y)
+                lineTo(right, y)
+            } else {
+                moveTo(right, y)
+                lineTo(left, y)
+            }
+        }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, 210L)
+        dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
     }
 
     private fun dispatchTap(x: Float, y: Float, durationMs: Long) {
@@ -164,8 +188,15 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
     private fun dispatchScroll(x: Float, y: Float, dxPx: Float, dyPx: Float) {
         val maxX = (screenW - 2).coerceAtLeast(2).toFloat()
         val maxY = (screenH - 2).coerceAtLeast(2).toFloat()
-        val startX = x.coerceIn(2f, maxX)
-        val startY = y.coerceIn(2f, maxY)
+        // Si el cursor está pegado al borde en la dirección del gesto, desplazamos
+        // ligeramente el origen hacia dentro para que el deslizamiento tenga recorrido real.
+        var startX = x.coerceIn(2f, maxX)
+        var startY = y.coerceIn(2f, maxY)
+        if (dxPx < 0f && startX + dxPx < 2f) startX = (2f - dxPx).coerceIn(2f, maxX)
+        else if (dxPx > 0f && startX + dxPx > maxX) startX = (maxX - dxPx).coerceIn(2f, maxX)
+        if (dyPx < 0f && startY + dyPx < 2f) startY = (2f - dyPx).coerceIn(2f, maxY)
+        else if (dyPx > 0f && startY + dyPx > maxY) startY = (maxY - dyPx).coerceIn(2f, maxY)
+
         val endX = (startX + dxPx).coerceIn(2f, maxX)
         val endY = (startY + dyPx).coerceIn(2f, maxY)
         if (startX == endX && startY == endY) return

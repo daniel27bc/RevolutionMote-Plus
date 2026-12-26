@@ -635,7 +635,7 @@ internal fun GyroButton(size: Dp, gyro: GyroConfig) {
 internal fun ChipFlow(content: @Composable () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) { content() }
 }
 
@@ -646,7 +646,7 @@ internal fun SectionTitle(text: String, sub: String? = null) {
     if (sub != null) {
         Text(sub, style = MaterialTheme.typography.bodyMedium, color = PepoColors.TextDim)
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(6.dp))
 }
 
 /** Un interruptor con su título y explicación. */
@@ -655,11 +655,11 @@ internal fun SwitchRow(title: String, checked: Boolean, sub: String? = null, onC
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = PepoColors.TextDim)
         }
@@ -876,11 +876,10 @@ internal fun PadSettingsDialog(
     var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     EditorDialog(onDismiss) {
         Text(stringResource(R.string.ed_pad_settings), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
         ChipFlow {
             for ((id, label) in tabs) ModeChip(stringResource(label), selected = tab == id, dense = true) { tab = id }
         }
-        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.7f))
         when (tab) {
             1 -> GyroSettingsSection(gyro, onGyro)
             2 -> PrecisionSettingsSection(gyro, onGyro)
@@ -888,7 +887,7 @@ internal fun PadSettingsDialog(
             3 -> if (mouse != null) MouseSettingsSection(mouse, onMouse)
             else -> LookSettingsSection(look, onLook)
         }
-        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.5f))
         TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
             Text(stringResource(R.string.ed_done), color = PepoColors.Blue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
@@ -913,6 +912,7 @@ internal fun MouseSettingsSection(mouse: MouseConfig, onChange: (MouseConfig) ->
         ) { onChange(mouse.copy(smoothing = it)) }
         SwitchRow(stringResource(R.string.invert_y), mouse.invertY) { onChange(mouse.copy(invertY = it)) }
     }
+    androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.5f))
     LabeledSlider(
         stringResource(R.string.mouse_pad_sens), mouse.padSens, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
         "%.2fx".format(mouse.padSens), log = true
@@ -936,7 +936,8 @@ internal fun MousePad(
     inertia: Float,
     gestures: Boolean? = null,
     threeFingerMode: String? = null,
-    showGestureHint: Boolean = false
+    showGestureHint: Boolean = false,
+    androidTarget: Boolean = false
 ) {
     val context = LocalContext.current
     var touching by remember { mutableStateOf(false) }
@@ -998,14 +999,20 @@ internal fun MousePad(
             val badge = lastFeedback
             if (mouseMode && badge != null) {
                 val badgeRes = when (badge) {
-                    dev.pepotech.pepomote.control.TouchpadFeedback.RIGHT_CLICK -> R.string.touchpad_fb_right_click
-                    dev.pepotech.pepomote.control.TouchpadFeedback.MIDDLE_CLICK -> R.string.touchpad_fb_middle_click
+                    dev.pepotech.pepomote.control.TouchpadFeedback.RIGHT_CLICK ->
+                        if (androidTarget) R.string.kbm_android_back else R.string.touchpad_fb_right_click
+                    dev.pepotech.pepomote.control.TouchpadFeedback.MIDDLE_CLICK ->
+                        if (androidTarget) R.string.kbm_android_home else R.string.touchpad_fb_middle_click
                     dev.pepotech.pepomote.control.TouchpadFeedback.ZOOM_IN -> R.string.touchpad_fb_zoom_in
                     dev.pepotech.pepomote.control.TouchpadFeedback.ZOOM_OUT -> R.string.touchpad_fb_zoom_out
-                    dev.pepotech.pepomote.control.TouchpadFeedback.TASK_VIEW -> R.string.touchpad_fb_task_view
-                    dev.pepotech.pepomote.control.TouchpadFeedback.SHOW_DESKTOP -> R.string.touchpad_fb_show_desktop
-                    dev.pepotech.pepomote.control.TouchpadFeedback.SWITCH_WINDOW -> R.string.touchpad_fb_switch_window
-                    dev.pepotech.pepomote.control.TouchpadFeedback.SWITCH_DESKTOP -> R.string.touchpad_fb_switch_desktop
+                    dev.pepotech.pepomote.control.TouchpadFeedback.TASK_VIEW ->
+                        if (androidTarget) R.string.kbm_android_recents else R.string.touchpad_fb_task_view
+                    dev.pepotech.pepomote.control.TouchpadFeedback.SHOW_DESKTOP ->
+                        if (androidTarget) R.string.kbm_android_notifications else R.string.touchpad_fb_show_desktop
+                    dev.pepotech.pepomote.control.TouchpadFeedback.SWITCH_WINDOW ->
+                        if (androidTarget) R.string.kbm_android_recents else R.string.touchpad_fb_switch_window
+                    dev.pepotech.pepomote.control.TouchpadFeedback.SWITCH_DESKTOP ->
+                        if (androidTarget) R.string.kbm_android_panel else R.string.touchpad_fb_switch_desktop
                 }
                 val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
                 Text(
@@ -1026,10 +1033,12 @@ internal fun MousePad(
             if (mouseMode && showGestureHint && effectiveGestures && h >= 120.dp) {
                 Text(
                     stringResource(
-                        if (effectiveThreeFinger == dev.pepotech.pepomote.control.ThreeFingerSwipeMode.DESKTOPS)
-                            R.string.kbm_touchpad_hint_desktops
-                        else
-                            R.string.kbm_touchpad_hint_windows
+                        when {
+                            androidTarget -> R.string.kbm_touchpad_hint_android
+                            effectiveThreeFinger == dev.pepotech.pepomote.control.ThreeFingerSwipeMode.DESKTOPS ->
+                                R.string.kbm_touchpad_hint_desktops
+                            else -> R.string.kbm_touchpad_hint_windows
+                        }
                     ),
                     style = MaterialTheme.typography.bodySmall.copy(color = PepoColors.TextDim.copy(alpha = 0.8f)),
                     maxLines = 2,

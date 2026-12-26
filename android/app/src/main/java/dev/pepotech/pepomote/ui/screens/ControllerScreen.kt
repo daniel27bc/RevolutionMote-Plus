@@ -256,11 +256,11 @@ fun ControllerScreen(link: UiLink, showChips: Boolean, onDisconnect: () -> Unit)
                     val modeChips = showModeChips(link, showChips)
                     val nunchuk = showNunchukChip(link)
                     if (modeChips || nunchuk) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(10.dp))
                         val dense = colW < 420.dp
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(if (dense) 8.dp else 10.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (modeChips) ModeChips(current = link.mode, supportsCemu = link.supportsCemu, supportsSwitch = link.supportsSwitch, supportsRetroArch = link.supportsRetroArch, supportsGamepad = link.supportsGamepad, androidReceiver = link.platform == "android", dense = dense, foldable = true)
                             if (nunchuk) NunchukChip(link, dense = dense, modifier = Modifier.padding(start = 4.dp))
@@ -532,14 +532,14 @@ internal fun ModeChips(current: String, supportsCemu: Boolean, supportsSwitch: B
             }
         }
     }
-    val gap = if (compact) 6.dp else if (dense) 8.dp else 10.dp
+    val gap = if (compact) 8.dp else if (dense) 8.dp else 10.dp
     // Apaisado: una fila que se desliza hacia la derecha. Antes la fila era
     // fija y el último chip («Mando universal») se quedaba sin sitio y cortado
     if (compact) Row(
         modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(gap)
     ) { chips() }
-    else FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    else FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         chips()
         if (foldable) {
             val hint = stringResource(R.string.mode_chips_collapse)
@@ -595,8 +595,8 @@ internal fun ModeChip(
             .semantics { this.selected = selected }
             .clickable(enabled = enabled, role = if (toggle) Role.Switch else Role.RadioButton) { current() }
             .padding(
-                horizontal = if (compact || dense) 12.dp else 18.dp,
-                vertical = if (compact) 6.dp else 8.dp
+                horizontal = if (compact || dense) 14.dp else 18.dp,
+                vertical = if (compact) 7.dp else 9.dp
             )
     ) {
         Text(

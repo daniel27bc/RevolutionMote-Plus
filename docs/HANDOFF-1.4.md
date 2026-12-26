@@ -36,6 +36,14 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
   - Respuestas completas a `onGetReport`, `onSetReport` (LEDs), `onSetProtocol` (adaptación real a Boot Protocol / Report Protocol), `onInterruptData` y `onVirtualCableUnplug`.
   - Servicio en primer plano (`BtHidForegroundService`) para evitar cortes en HyperOS/MIUI, cierre limpio del proxy (`closeProfileProxy`), reintento automático de registro y doble reintento al emparejar.
 
+- **En curso (`feat/v1.4.9-android-touchpad-polish`)**:
+  - **Touchpad táctil natural para tablets/móviles Android**:
+    - Deslizamiento omnidireccional con 2 dedos (`whx` + `wh`) con sentido táctil natural para hacer scroll y pasar paneles de inicio sin esfuerzo; deslizar hacia abajo desde el borde superior despliega notificaciones.
+    - Gestos de 3 y 4 dedos adaptados a Android (3 dedos ↑ Recientes, 3 dedos ↓ Notificaciones, 4 dedos cambiar de panel) con avisos y pista contextual para Android.
+    - Barra rápida de navegación Android (Atrás, Inicio, Recientes, Notificaciones y Ajustes rápidos) en la pantalla de Teclado y ratón al conectarse a un servidor Android.
+  - **Limpieza de marca en servidor y ajustes**: eliminadas menciones visibles y de perfil de `PepoMote` en `ServerIdentity`, perfiles de Dolphin/Eden (migrando automáticamente `PepoMote:127.0.0.1:26760`), notificación, mosaico rápido, portapapeles y APK cacheado, manteniendo la atribución GPL en tercera persona y compatibilidad de protocolo.
+  - **Interfaz más despejada**: mayor aire y separadores visuales en paneles de ajustes (`EditorDialog`, `PadSettingsDialog`, `MouseSettingsSection`, `KbmScreen`, `SettingsScreen`) y selectores de modo dentro de los mandos (`CollapsibleHeader`, `GamePadHeaderCard`, `ModeChips`).
+
 ## Cosas del mando Bluetooth que conviene saber
 
 - En Windows aparece como mando genérico (DirectInput), no como mando de Xbox. Los juegos que solo aceptan XInput necesitan Steam Input u otro traductor.
@@ -44,13 +52,13 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
 
 ## Por probar en hardware real
 
+- Touchpad táctil natural en tablet Android (2 dedos en vertical/horizontal, borde superior para notificaciones, 3/4 dedos y barra de navegación Android).
+- Sensación de espaciado en los paneles de ajustes y selectores de modo dentro de los mandos.
 - Sensación táctil de los sticks con base dinámica y renderizado en `graphicsLayer`.
 - Latencia real de KBM y teclado **Directo** tras el despertar instantáneo del receptor y el envío atómico de atajos.
-- Gestos multitáctiles del touchpad (pellizco/zoom bloqueado, 2 dedos clic derecho/rueda, 3 dedos ventanas/escritorios y 4 dedos escritorios virtuales).
-- Teclado y ratón por Wi-Fi móvil → tablet Android (cursor/gestos por Accesibilidad + teclado Unicode por IME remoto, incluyendo ajustes restringidos en Android 13+).
-- Estabilidad de Bluetooth HID tras separar descriptores, responder `GET/SET_REPORT` y añadir `BtHidForegroundService` (especialmente en HyperOS/MIUI y Lenovo ZUI).
+- Gestos multitáctiles del touchpad en PC (pellizco/zoom bloqueado, 2 dedos clic derecho/rueda, 3 dedos ventanas/escritorios y 4 dedos escritorios virtuales).
 - Instalación silenciosa de VB-CABLE y reconexión automática por cable USB.
-- Mando Bluetooth y pestañas multimedia/numérico en distintos equipos.
+- Mando Bluetooth y pestañas multimedia/numérico en distintos equipos (en HyperOS/MIUI + Lenovo ZUI la pila HID del sistema sigue presentando limitaciones; el modo Wi-Fi es la vía recomendada entre dispositivos Android).
 
 ## Ideas comentadas y aún sin decidir
 

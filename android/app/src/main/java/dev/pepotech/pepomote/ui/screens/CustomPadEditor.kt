@@ -683,19 +683,25 @@ internal fun EditorDialog(onDismiss: () -> Unit, content: @Composable ColumnScop
         Card(
             colors = CardDefaults.cardColors(containerColor = PepoColors.Background),
             border = BorderStroke(1.5.dp, PepoColors.CardBorder)
-        ) { Column(Modifier.padding(18.dp)) { content() } }
+        ) {
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) { content() }
+        }
         return
     }
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            modifier = Modifier.widthIn(max = 520.dp).heightIn(max = 560.dp),
+            modifier = Modifier.widthIn(max = 540.dp).heightIn(max = 600.dp),
             colors = CardDefaults.cardColors(containerColor = PepoColors.Background),
             border = BorderStroke(1.5.dp, PepoColors.CardBorder)
         ) {
             Column(
                 Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) { content() }
         }
     }
@@ -712,12 +718,15 @@ internal fun LabeledSlider(
     log: Boolean = false,
     onChange: (Float) -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text(shown, style = MaterialTheme.typography.titleMedium, color = PepoColors.Blue, fontWeight = FontWeight.Bold)
         }
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = PepoColors.TextDim)
+        if (subtitle != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = PepoColors.TextDim)
+        }
         if (log) {
             // Escala logarítmica: 0,1x–1x ocupa tanto recorrido como 1x–10x
             val lo = kotlin.math.ln(range.start)

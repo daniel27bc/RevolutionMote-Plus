@@ -43,7 +43,7 @@ data class RetroLive(
  */
 class RetroLink(
     private val ports: RetroPorts = RetroPorts(),
-    private val osdReady: String = "PepoMote: phone controller connected",
+    private val osdReady: String = "RevolutionMote+: phone controller connected",
     private val onLive: (RetroLive) -> Unit = {},
 ) : AutoCloseable {
     private val lock = Any()

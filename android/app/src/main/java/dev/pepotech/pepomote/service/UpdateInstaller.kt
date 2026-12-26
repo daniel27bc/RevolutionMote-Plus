@@ -28,7 +28,7 @@ object UpdateInstaller {
         check(isDirectory || mkdirs()) { "Cannot create update cache" }
     }
     /** Lookup and best-effort cleanup must never attempt to allocate a directory. */
-    fun file(context: Context, release: UpdateManifest) = File(File(context.cacheDir, "updates"), "PepoMote-${release.version}.apk")
+    fun file(context: Context, release: UpdateManifest) = File(File(context.cacheDir, "updates"), "RevolutionMote-Plus-${release.version}.apk")
     fun canInstall(context: Context) = context.packageManager.canRequestPackageInstalls()
 
     fun permissionIntent(context: Context) = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

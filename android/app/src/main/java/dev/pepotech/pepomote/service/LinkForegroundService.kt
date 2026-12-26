@@ -250,7 +250,7 @@ class LinkForegroundService : Service() {
         } catch (e: Exception) {
             // Android 12+ puede vetarlo fuera del periodo de gracia: el enlace
             // sigue como servicio normal (con la app a la vista no hace falta)
-            Log.w("PepoMote", "startForeground rechazado: ${e.message}")
+            Log.w("RevolutionMote+", "startForeground rechazado: ${e.message}")
         }
     }
 
@@ -801,14 +801,14 @@ class LinkForegroundService : Service() {
 
     private fun acquireLocks() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pepomote:link").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "revolutionmote:link").apply {
             setReferenceCounted(false)
             acquire(4 * 60 * 60 * 1000L) // tope 4 h por seguridad
         }
         val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val mode = if (Build.VERSION.SDK_INT >= 29)
             WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        wifiLock = wm.createWifiLock(mode, "pepomote:wifi").apply {
+        wifiLock = wm.createWifiLock(mode, "revolutionmote:wifi").apply {
             setReferenceCounted(false)
             acquire()
         }
@@ -833,7 +833,7 @@ class LinkForegroundService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_rm_glyph)
-            .setContentTitle("PepoMote")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             // Sin `ongoing`: en Android 13+ se puede deslizar (el servicio sigue);
             // en 12 o menos el sistema no deja quitar la de un servicio en primer

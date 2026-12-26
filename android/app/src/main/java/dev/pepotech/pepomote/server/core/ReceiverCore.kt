@@ -64,7 +64,7 @@ data class ReceiverTexts(
     val retroOpened: String = "RetroArch is answering: RetroArch mode",
     /** `%s` = nombre del modo al que se vuelve. */
     val retroBack: String = "An emulator asked for the controllers: %s mode",
-    val retroOsdReady: String = "PepoMote: phone controller connected",
+    val retroOsdReady: String = "RevolutionMote+: phone controller connected",
     val dolphinName: String = "Dolphin",
     val edenName: String = "Eden",
     val remoteMouseMissing: String = "Enable Accessibility for RevolutionMote+ on the Android server to use the mouse",
@@ -501,7 +501,7 @@ class ReceiverCore private constructor(
 
     private fun authenticateLocked(run: Run, peer: Peer, message: JSONObject, now: Long) {
         if (message.optString("m") != "hello") { rejectLocked(run, peer, "unsupported", "Send a PMP hello first; screen streaming is unavailable"); return }
-        if (message.optInt("pv", -1) != 1) { rejectLocked(run, peer, "bad_version", "Update PepoMote on both devices"); return }
+        if (message.optInt("pv", -1) != 1) { rejectLocked(run, peer, "bad_version", "Update RevolutionMote+ on both devices"); return }
         val window = run.failures[peer.address]?.takeIf { now - it.started < 60 * SECOND }
         if (window != null && window.attempts >= 5) { rejectLocked(run, peer, "rate_limited", "Too many pairing attempts; retry in one minute"); return }
         // Every comparison uses equal-length digests and all three comparisons execute.

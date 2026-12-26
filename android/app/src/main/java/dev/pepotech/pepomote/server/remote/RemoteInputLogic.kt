@@ -33,14 +33,17 @@ sealed class RemoteCursorAction {
     data class DragEnd(val fromX: Float, val fromY: Float, val toX: Float, val toY: Float) : RemoteCursorAction()
     data class Scroll(val x: Float, val y: Float, val dxPx: Float, val dyPx: Float) : RemoteCursorAction()
     data class PinchZoom(val x: Float, val y: Float, val zoomIn: Boolean) : RemoteCursorAction()
+    data class SwipePage(val toRight: Boolean) : RemoteCursorAction()
     data object GlobalBack : RemoteCursorAction()
     data object GlobalHome : RemoteCursorAction()
     data object GlobalRecents : RemoteCursorAction()
+    data object GlobalNotifications : RemoteCursorAction()
+    data object GlobalQuickSettings : RemoteCursorAction()
     data object GlobalScreenshot : RemoteCursorAction()
 }
 
 enum class RemoteMediaKey { PLAY_PAUSE, NEXT, PREVIOUS, MUTE, VOLUME_UP, VOLUME_DOWN }
-enum class RemoteGlobalKey { BACK, HOME, RECENTS, SCREENSHOT }
+enum class RemoteGlobalKey { BACK, HOME, RECENTS, NOTIFICATIONS, QUICK_SETTINGS, SCREENSHOT, PAGE_NEXT, PAGE_PREV }
 enum class RemoteEditorCmd { SELECT_ALL, COPY, CUT, PASTE }
 
 /** Acciones resultantes de pulsar o soltar teclas desde `kbm`. */
@@ -282,17 +285,23 @@ class RemoteCursorEngine(
                 } else {
                     wheelAcc += event.units
                     if (abs(wheelAcc) >= WHEEL_TRIGGER) {
-                        // Rueda hacia arriba (+units) = deslizar dedo hacia abajo (+dyPx)
-                        val dy = ((wheelAcc / 120f) * SCROLL_PX_PER_NOTCH).coerceIn(-MAX_SCROLL_PX, MAX_SCROLL_PX)
+                        // Sentido táctil natural: 2 dedos arriba (+units) deslizan el dedo hacia arriba (-dy);
+                        // 2 dedos abajo (-units) deslizan hacia abajo (+dy) y desde el borde superior bajan notificaciones.
+                        val dy = (-((wheelAcc / 120f) * SCROLL_PX_PER_NOTCH)).coerceIn(-MAX_SCROLL_PX, MAX_SCROLL_PX)
                         wheelAcc = 0
-                        if (abs(dy) >= 24f) actions += RemoteCursorAction.Scroll(x, y, 0f, dy)
+                        if (dy > 0f && y <= height * 0.14f) {
+                            actions += RemoteCursorAction.GlobalNotifications
+                        } else if (abs(dy) >= 24f) {
+                            actions += RemoteCursorAction.Scroll(x, y, 0f, dy)
+                        }
                     }
                 }
             }
             is RemoteKbmEvent.WheelH -> {
                 wheelHAcc += event.units
                 if (abs(wheelHAcc) >= WHEEL_TRIGGER) {
-                    val dx = ((wheelHAcc / 120f) * SCROLL_PX_PER_NOTCH).coerceIn(-MAX_SCROLL_PX, MAX_SCROLL_PX)
+                    // Sentido táctil natural: 2 dedos izquierda (-units) deslizan hacia la izquierda (panel derecho)
+                    val dx = ((wheelHAcc / 120f) * (SCROLL_PX_PER_NOTCH * 1.45f)).coerceIn(-MAX_SCROLL_PX, MAX_SCROLL_PX)
                     wheelHAcc = 0
                     if (abs(dx) >= 24f) actions += RemoteCursorAction.Scroll(x, y, dx, 0f)
                 }
@@ -409,7 +418,10 @@ class RemoteKeyTracker {
 
         // Atajos de sistema (también activados por los gestos multitáctiles del touchpad)
         if (down) {
-            if (meta && name == "KeyD") return RemoteKeyAction.Global(RemoteGlobalKey.HOME)
+            if (meta && ctrl && name == "ArrowRight") return RemoteKeyAction.Global(RemoteGlobalKey.PAGE_NEXT)
+            if (meta && ctrl && name == "ArrowLeft") return RemoteKeyAction.Global(RemoteGlobalKey.PAGE_PREV)
+            if (meta && name == "KeyD") return RemoteKeyAction.Global(RemoteGlobalKey.NOTIFICATIONS)
+            if (meta && name == "KeyN") return RemoteKeyAction.Global(RemoteGlobalKey.QUICK_SETTINGS)
             if ((meta || alt) && name == "Tab") return RemoteKeyAction.Global(RemoteGlobalKey.RECENTS)
             if (name == "PrintScreen") return RemoteKeyAction.Global(RemoteGlobalKey.SCREENSHOT)
             if (ctrl && !alt && !meta) {
@@ -422,7 +434,11 @@ class RemoteKeyTracker {
             }
         } else {
             // Al soltar teclas ya consumidas como atajo global o de edición no mandamos KeyUp huérfano
-            if ((meta && name == "KeyD") || ((meta || alt) && name == "Tab") || name == "PrintScreen") return null
+            if ((meta && ctrl && (name == "ArrowRight" || name == "ArrowLeft")) ||
+                (meta && (name == "KeyD" || name == "KeyN")) ||
+                ((meta || alt) && name == "Tab") ||
+                name == "PrintScreen"
+            ) return null
             if (ctrl && !alt && !meta && name in setOf("KeyA", "KeyC", "KeyX", "KeyV")) return null
         }
 

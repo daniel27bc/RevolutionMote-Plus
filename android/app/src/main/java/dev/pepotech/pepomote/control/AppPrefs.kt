@@ -671,7 +671,7 @@ object AppPrefs {
     /** Consultar versiones y novedades en GitHub al inicio y cada hora de uso (Ajustes). */
     fun updateCheckEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean("updateCheck", false) // RevolutionMote+: las versiones de PepoMote son otra app
+            .getBoolean("updateCheck", false) // Se activa bajo petición del usuario en Ajustes
 
     fun setUpdateCheckEnabled(context: Context, value: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

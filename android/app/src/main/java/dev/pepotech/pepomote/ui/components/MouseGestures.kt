@@ -39,6 +39,7 @@ interface MouseOut {
     fun move(vx: Float, vy: Float)
     fun button(index: Int, down: Boolean)
     fun wheel(units: Int)
+    fun wheelH(units: Int) {}
 
     /** Gesto de tres o cuatro dedos (atajo de teclado). false = este camino no tiene teclas. */
     fun action(action: TouchpadAction): Boolean = false
@@ -50,6 +51,7 @@ class KbmOut(private val src: Int) : MouseOut {
     override fun move(vx: Float, vy: Float) = Kbm.setTouch(src, vx, vy)
     override fun button(index: Int, down: Boolean) = Kbm.button(index, down)
     override fun wheel(units: Int) = Kbm.wheel(units)
+    override fun wheelH(units: Int) = Kbm.wheelH(units)
 
     // Atajos de Windows/Linux/macOS de los touchpads de precisión
     override fun action(action: TouchpadAction): Boolean = Kbm.combo(*action.keys())
@@ -252,8 +254,9 @@ fun Modifier.mouseGestures(
                     pressed.size == 2 -> {
                         m[0] = 0f; m[1] = 0f
                         val spanDp = (pressed[0].position - pressed[1].position).getDistance() / density
+                        val dxPx = pressed.map { it.positionChangeIgnoreConsumed().x }.average().toFloat()
                         val dyPx = pressed.map { it.positionChangeIgnoreConsumed().y }.average().toFloat()
-                        val step = twoFinger.update(spanDp = spanDp, dyPx = dyPx, density = density, allowZoom = multi)
+                        val step = twoFinger.update(spanDp = spanDp, dyPx = dyPx, density = density, allowZoom = multi, dxPx = dxPx)
                         travel += step.travelDp
                         if (step.zoomUnits != 0) {
                             o.zoom(step.zoomUnits)
@@ -261,6 +264,9 @@ fun Modifier.mouseGestures(
                         }
                         if (step.wheelUnits != 0) {
                             o.wheel(step.wheelUnits)
+                        }
+                        if (step.wheelHUnits != 0) {
+                            o.wheelH(step.wheelHUnits)
                         }
                     }
                     pressed.size == 1 -> {

@@ -173,6 +173,12 @@ object Kbm {
     /** Rueda en 1/120 de muesca (+ = hacia delante, scroll arriba). */
     fun wheel(units: Int) = wheelInternal(units, flushNow = true)
 
+    /** Desplazamiento horizontal en 1/120 de muesca (+ = derecha): gestos laterales con 2 dedos. */
+    fun wheelH(units: Int) {
+        if (units == 0) return
+        if (backend == Backend.APP) queue(JSONArray().put("whx").put(units), flushNow = true)
+    }
+
     private fun wheelInternal(units: Int, flushNow: Boolean) {
         if (units == 0) return
         when (backend) {

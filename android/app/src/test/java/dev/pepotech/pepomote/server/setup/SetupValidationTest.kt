@@ -5,7 +5,7 @@ import org.junit.Test
 
 class SetupValidationTest {
     @Test fun onlyExactConfigurationAndGeneratedProfilePathsAreAccepted() {
-        for (path in listOf("DSUClient.ini", "WiimoteNew.ini", "Profiles/Wiimote/PepoMote Android J4 Nunchuk (12).ini")) SetupSafety.validatePath(EmulatorTarget.Dolphin, path)
+        for (path in listOf("DSUClient.ini", "WiimoteNew.ini", "Profiles/Wiimote/RevolutionMote+ Android J4 Nunchuk (12).ini", "Profiles/Wiimote/PepoMote Android J4 Nunchuk (12).ini")) SetupSafety.validatePath(EmulatorTarget.Dolphin, path)
         SetupSafety.validatePath(EmulatorTarget.Eden, "config.ini")
         assertThrows(SetupException::class.java) { SetupSafety.validatePath(EmulatorTarget.Dolphin, "Profiles/Wiimote/My profile.ini") }
     }

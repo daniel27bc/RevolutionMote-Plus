@@ -89,7 +89,7 @@ class SetupTransactionTest {
         val store = MemoryDocuments(emptyMap())
         val transaction = SetupTransaction(store, MemoryBackups())
         transaction.prepare(EmulatorTarget.Dolphin, listOf(SetupPlayer(0)))
-        val path = "Profiles/Wiimote/PepoMote Android J1.ini"
+        val path = "Profiles/Wiimote/RevolutionMote+ Android J1.ini"
         val userEdit = store.text(path)!! + "; user changed this profile\n"
         var reads = 0
         store.readObserver = { reading -> if (reading == path && ++reads == 2) store.put(path, userEdit) }
@@ -134,15 +134,15 @@ class SetupTransactionTest {
         val store = MemoryDocuments(mapOf(
             "DSUClient.ini" to "[Server]\nEnabled = False\nEntries = Other:10.0.0.4:26760;\n",
             "WiimoteNew.ini" to "[Wiimote1]\nSource = 0\n[Wiimote2]\nSource = 2\nDevice = RealDevice\n",
-            "Profiles/Wiimote/PepoMote Android J1.ini" to "[Profile]\nDevice = My custom controller\n"
+            "Profiles/Wiimote/RevolutionMote+ Android J1.ini" to "[Profile]\nDevice = My custom controller\n"
         ))
         val result = SetupTransaction(store, MemoryBackups()).prepare(EmulatorTarget.Dolphin, listOf(SetupPlayer(0)))
         val active = IniDocument.parse(store.text("WiimoteNew.ini")!!)
         assertEquals("1", active.value(IniKey("Wiimote1", "Source")))
         assertEquals("2", active.value(IniKey("Wiimote2", "Source")))
         assertEquals("RealDevice", active.value(IniKey("Wiimote2", "Device")))
-        assertEquals("[Profile]\nDevice = My custom controller\n", store.text("Profiles/Wiimote/PepoMote Android J1.ini"))
-        assertTrue(result.profileNames.contains("PepoMote Android J1 (2)"))
+        assertEquals("[Profile]\nDevice = My custom controller\n", store.text("Profiles/Wiimote/RevolutionMote+ Android J1.ini"))
+        assertTrue(result.profileNames.contains("RevolutionMote+ Android J1 (2)"))
         assertEquals(8, result.profileNames.size)
     }
 
@@ -211,7 +211,7 @@ class SetupTransactionTest {
         val store = MemoryDocuments(emptyMap())
         val transaction = SetupTransaction(store, MemoryBackups())
         transaction.prepare(EmulatorTarget.Dolphin, listOf(SetupPlayer(0)))
-        val path = "Profiles/Wiimote/PepoMote Android J1.ini"
+        val path = "Profiles/Wiimote/RevolutionMote+ Android J1.ini"
         store.put(path, store.text(path)!! + "; My edited profile\n")
         transaction.restore()
         assertTrue(store.text(path)!!.endsWith("; My edited profile\n"))

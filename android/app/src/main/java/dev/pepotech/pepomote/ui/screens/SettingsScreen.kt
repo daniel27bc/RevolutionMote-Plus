@@ -262,7 +262,7 @@ internal fun SettingsSection(
         style = MaterialTheme.typography.labelLarge.copy(color = PepoColors.Blue, letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp)),
         modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp)
     )
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         for ((ids, content) in shown) androidx.compose.runtime.key(ids.joinToString()) { content() }
     }
 }
@@ -356,7 +356,7 @@ internal fun SettingsRootList(onOpen: (Int) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .clickable { onOpen(title) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.foundation.layout.Box(
@@ -745,6 +745,8 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                             ModeChip(stringResource(label), selected = themeMode == mode) { ThemeMode.set(context, mode) }
                         }
                     }
+                    Spacer(Modifier.height(16.dp))
+                    androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
                     Spacer(Modifier.height(16.dp))
                     Text(stringResource(R.string.accent_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.accent_sub), style = MaterialTheme.typography.bodyMedium)

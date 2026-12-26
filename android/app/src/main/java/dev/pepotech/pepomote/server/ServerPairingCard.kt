@@ -119,7 +119,7 @@ internal fun ServerPairingCard(state: ServerUiState) {
         }
         if (pairUrl != null) {
             OutlinedButton(onClick = {
-                val clip = ClipData.newPlainText("PepoMote", pairUrl).apply {
+                val clip = ClipData.newPlainText("RevolutionMote+", pairUrl).apply {
                     // The link contains a pairing credential; hide it from clipboard previews.
                     description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                 }

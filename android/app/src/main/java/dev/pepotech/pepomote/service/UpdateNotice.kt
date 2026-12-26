@@ -110,7 +110,7 @@ object UpdateNotice {
                 refreshPending(app)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
-                Log.i("PepoMote/update", "Check unavailable: ${error.message}")
+                Log.i("RevolutionMote+/update", "Check unavailable: ${error.message}")
                 mutable.update { it.copy(check = UpdateCheckStatus.Failed) }
             }
         }
@@ -189,7 +189,7 @@ object UpdateNotice {
                 runCatching { UpdateInstaller.file(app, release).delete() }
                 throw cancelled
             } catch (error: Exception) {
-                Log.i("PepoMote/update", "Package rejected: ${error.message}")
+                Log.i("RevolutionMote+/update", "Package rejected: ${error.message}")
                 runCatching { UpdateInstaller.file(app, release).delete() }
                 mutable.update { it.copy(phase = UpdatePhase.Failed, failure = failure, autoInstall = false, cancelling = false) }
             }
@@ -228,7 +228,7 @@ object UpdateNotice {
                 mutable.update { it.copy(phase = UpdatePhase.Ready, autoInstall = false, cancelling = false) }
                 throw cancelled
             } catch (error: Exception) {
-                Log.i("PepoMote/update", "Installer unavailable: ${error.message}")
+                Log.i("RevolutionMote+/update", "Installer unavailable: ${error.message}")
                 if (failure == UpdateFailure.Verification) runCatching { UpdateInstaller.file(app, release).delete() }
                 mutable.update { it.copy(phase = UpdatePhase.Failed, failure = failure, autoInstall = false, externalPending = false) }
             }

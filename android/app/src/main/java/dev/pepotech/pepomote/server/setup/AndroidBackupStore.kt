@@ -31,7 +31,7 @@ internal class AndroidBackupStore(context: Context, target: EmulatorTarget) : Se
 
     override fun save(journal: SetupJournal) {
         val bytes = JournalCodec.encode(journal)
-        if (!directory.isDirectory && !directory.mkdirs()) throw SetupException("PepoMote cannot create its private backup folder. Free some device storage and try again.", reason = SetupErrorReason.Backup)
+        if (!directory.isDirectory && !directory.mkdirs()) throw SetupException("RevolutionMote+ cannot create its private backup folder. Free some device storage and try again.", reason = SetupErrorReason.Backup)
         val temporary = File(directory, file.name + ".new")
         try {
             FileOutputStream(temporary).use { output ->
@@ -42,7 +42,7 @@ internal class AndroidBackupStore(context: Context, target: EmulatorTarget) : Se
             // Unlike File.renameTo, this also has explicit replacement semantics on desktop JVM tests.
             Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (error: Exception) {
-            throw SetupException("PepoMote could not save its private backup. No new emulator changes are allowed without a backup.", error, SetupErrorReason.Backup)
+            throw SetupException("RevolutionMote+ could not save its private backup. No new emulator changes are allowed without a backup.", error, SetupErrorReason.Backup)
         } finally {
             Files.deleteIfExists(temporary.toPath())
         }

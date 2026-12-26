@@ -51,6 +51,22 @@ class TouchpadGesturesTest {
     }
 
     @Test
+    fun desplazamientoHorizontalConDosDedosBloqueaEnScrollYEmiteWheelH() {
+        val tracker = TwoFingerTracker()
+        tracker.update(spanDp = 70f, dyPx = 0f, density = 2f, allowZoom = true, dxPx = 0f)
+        var totalWheelH = 0
+        var totalZoom = 0
+        repeat(5) {
+            val step = tracker.update(spanDp = 70.5f, dyPx = 0.5f, density = 2f, allowZoom = true, dxPx = 10f)
+            totalWheelH += step.wheelHUnits
+            totalZoom += step.zoomUnits
+        }
+        assertEquals(TwoFingerTracker.Mode.SCROLL, tracker.mode)
+        assertEquals("El deslizamiento horizontal no debe disparar zoom", 0, totalZoom)
+        assertTrue("Deslizar a la derecha genera wheelH positivo", totalWheelH > 0)
+    }
+
+    @Test
     fun conGestosDesactivadosSoloEmiteRueda() {
         val tracker = TwoFingerTracker()
         tracker.update(spanDp = 50f, dyPx = 0f, density = 2f, allowZoom = false)

@@ -46,7 +46,7 @@ open class ServerForegroundService : Service() {
         private const val NOTIFICATION = 3
         // Serial teardown/start even when Android replaces the Service instance.
         private val worker = Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "PepoMote-server-lifecycle").apply { isDaemon = true }
+            Thread(r, "RevolutionMote-server-lifecycle").apply { isDaemon = true }
         }
         @Volatile private var current: ServerForegroundService? = null
 
@@ -225,7 +225,7 @@ open class ServerForegroundService : Service() {
     @SuppressLint("WakelockTimeout") // The explicit foreground session owns this lock; onDestroy releases it on every exit.
     private fun acquireLocks() {
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK, "PepoMote:server").apply {
+            PowerManager.PARTIAL_WAKE_LOCK, "RevolutionMote:server").apply {
             setReferenceCounted(false)
             // Released when the foreground server stops, including failed startup.
             acquire()
@@ -235,10 +235,10 @@ open class ServerForegroundService : Service() {
         runCatching {
             wifiLock = wifi.createWifiLock(if (Build.VERSION.SDK_INT >= 29)
                 WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF,
-                "PepoMote:server").apply { setReferenceCounted(false); acquire() }
+                "RevolutionMote:server").apply { setReferenceCounted(false); acquire() }
         }
         runCatching {
-            multicastLock = wifi.createMulticastLock("PepoMote:server-discovery")
+            multicastLock = wifi.createMulticastLock("RevolutionMote:server-discovery")
                 .apply { setReferenceCounted(false); acquire() }
         }
     }

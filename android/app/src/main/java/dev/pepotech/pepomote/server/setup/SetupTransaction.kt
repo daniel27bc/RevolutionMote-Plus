@@ -74,7 +74,7 @@ internal class SetupTransaction(private val store: SetupDocumentStore, private v
                 }
                 configure("WiimoteNew.ini", active)
                 for (slot in 0..3) for (nunchuk in listOf(false, true)) {
-                    val baseName = "PepoMote Android J${slot + 1}" + if (nunchuk) " Nunchuk" else ""
+                    val baseName = "RevolutionMote+ Android J${slot + 1}" + if (nunchuk) " Nunchuk" else ""
                     var name: String? = null
                     for (number in 1..999) {
                         val candidate = baseName + if (number == 1) "" else " ($number)"
@@ -86,7 +86,7 @@ internal class SetupTransaction(private val store: SetupDocumentStore, private v
                             break
                         }
                     }
-                    val selected = name ?: throw SetupException("Too many existing PepoMote profiles. Restore the previous setup before preparing new profiles.")
+                    val selected = name ?: throw SetupException("Too many existing RevolutionMote+ profiles. Restore the previous setup before preparing new profiles.")
                     configure("Profiles/Wiimote/$selected.ini", ProfileBindings.dolphin(slot, nunchuk).mapKeys { IniKey("Profile", it.key) }, profile = true)
                     names += selected
                 }
@@ -96,7 +96,7 @@ internal class SetupTransaction(private val store: SetupDocumentStore, private v
                 configure("config.ini", ProfileBindings.eden(players, config.value(IniKey("Controls", "udp_input_servers"))).mapKeys { IniKey("Controls", it.key) })
             }
         }
-        if (tracked.size > 64) throw SetupException("There are too many saved PepoMote profile versions. Restore the previous setup first.")
+        if (tracked.size > 64) throw SetupException("There are too many saved RevolutionMote+ profile versions. Restore the previous setup first.")
         applyTransaction(previous, tracked.values.toList(), writes, restoring = false)
         SetupExecution((recovered.changedFiles + writes.map { it.path }).distinct(), names)
     }

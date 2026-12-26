@@ -6,7 +6,7 @@ import org.junit.Test
 class ProfileBindingsTest {
     @Test fun dolphinUsesOfficialAndroidImuirAndFullMotionBindings() {
         val profile = ProfileBindings.dolphin(2, true)
-        assertEquals("DSUClient/2/PepoMote", profile["Device"])
+        assertEquals("DSUClient/2/RevolutionMote+", profile["Device"])
         assertEquals("True", profile["IMUIR/Enabled"])
         assertEquals("`Touch Button`", profile["IMUIR/Recenter"])
         assertFalse(profile.keys.any { it.startsWith("IMUPointer/") })
@@ -18,10 +18,10 @@ class ProfileBindingsTest {
         assertEquals("`Accel Forward`", profile["IMUAccelerometer/Forward"])
         assertEquals("`Gyro Yaw Right`", profile["IMUGyroscope/Yaw Right"])
         assertEquals("True", profile["Extension/Attach MotionPlus"])
-        assertEquals("`DSUClient/2/PepoMote:L1`", profile["Nunchuk/Buttons/C"])
-        assertEquals("`DSUClient/2/PepoMote:R1`", profile["Nunchuk/Buttons/Z"])
-        assertEquals("`DSUClient/2/PepoMote:Left X-`", profile["Nunchuk/Stick/Left"])
-        assertEquals("`DSUClient/2/PepoMote:Accel Backward`", profile["Nunchuk/IMUAccelerometer/Backward"])
+        assertEquals("`DSUClient/2/RevolutionMote+:L1`", profile["Nunchuk/Buttons/C"])
+        assertEquals("`DSUClient/2/RevolutionMote+:R1`", profile["Nunchuk/Buttons/Z"])
+        assertEquals("`DSUClient/2/RevolutionMote+:Left X-`", profile["Nunchuk/Stick/Left"])
+        assertEquals("`DSUClient/2/RevolutionMote+:Accel Backward`", profile["Nunchuk/IMUAccelerometer/Backward"])
         assertEquals("None", ProfileBindings.dolphin(0, false)["Extension"])
     }
 
@@ -50,8 +50,10 @@ class ProfileBindingsTest {
     }
 
     @Test fun dolphinServerMergeKeepsForeignEntriesWithoutDuplicatingOwnedEndpoint() {
-        assertEquals("Other:10.0.0.1:12345;PepoMote:127.0.0.1:26760;", ProfileBindings.dolphinServers("Other:10.0.0.1:12345;PepoMote:127.0.0.1:26760;"))
-        assertEquals("Other:10.0.0.1:12345;PepoMote:127.0.0.1:26760;", ProfileBindings.dolphinServers("Other:10.0.0.1:12345;"))
+        assertEquals("Other:10.0.0.1:12345;RevolutionMote+:127.0.0.1:26760;", ProfileBindings.dolphinServers("Other:10.0.0.1:12345;RevolutionMote+:127.0.0.1:26760;"))
+        assertEquals("Other:10.0.0.1:12345;RevolutionMote+:127.0.0.1:26760;", ProfileBindings.dolphinServers("Other:10.0.0.1:12345;PepoMote:127.0.0.1:26760;"))
+        assertEquals("Other:10.0.0.1:12345;RevolutionMote+:127.0.0.1:26760;", ProfileBindings.dolphinServers("Other:10.0.0.1:12345;"))
+        assertThrows(SetupException::class.java) { ProfileBindings.dolphinServers("RevolutionMote+:192.168.1.10:26760;") }
         assertThrows(SetupException::class.java) { ProfileBindings.dolphinServers("PepoMote:192.168.1.10:26760;") }
         assertThrows(SetupException::class.java) { ProfileBindings.dolphinServers("MyOtherApp:127.0.0.1:26760;") }
     }

@@ -1460,6 +1460,12 @@ private fun GamePadHeaderCard(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        val hasControls = link.slot == 0 ||
+            (wantedMode == LinkState.MODE_SWITCH && link.supportsSwitch) ||
+            (operative && Route.isRetroArch(link))
+        if (hasControls) {
+            androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
+        }
         if (link.slot == 0) {
             // Mientras se espera el eco, Wii U ya va marcado (es lo pedido)
             ModeChips(

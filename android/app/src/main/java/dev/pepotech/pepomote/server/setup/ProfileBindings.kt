@@ -5,7 +5,7 @@ internal object ProfileBindings {
     private const val GUID = "0000000000000000000000007f000001"
 
     fun dolphin(slot: Int, nunchuk: Boolean): Map<String, String> {
-        val values = linkedMapOf("Device" to "DSUClient/$slot/PepoMote")
+        val values = linkedMapOf("Device" to "DSUClient/$slot/RevolutionMote+")
         values += linkedMapOf(
             "Buttons/A" to "Cross", "Buttons/B" to "Circle", "Buttons/1" to "Square", "Buttons/2" to "Triangle",
             "Buttons/-" to "Share", "Buttons/+" to "Options", "Buttons/Home" to "PS",
@@ -23,7 +23,7 @@ internal object ProfileBindings {
             "Extension/Attach MotionPlus" to "True"
         )
         if (nunchuk) {
-            fun input(name: String) = "`DSUClient/$slot/PepoMote:$name`"
+            fun input(name: String) = "`DSUClient/$slot/RevolutionMote+:$name`"
             values["Nunchuk/Buttons/C"] = input("L1")
             values["Nunchuk/Buttons/Z"] = input("R1")
             for ((direction, axis) in listOf("Up" to "Left Y+", "Down" to "Left Y-", "Left" to "Left X-", "Right" to "Left X+")) {
@@ -49,11 +49,11 @@ internal object ProfileBindings {
             val address = parts.first().split('.')
             if (parts.size != 2 || address.size != 4 || address.any { it.toIntOrNull() !in 0..255 || it.toIntOrNull()?.toString() != it } ||
                 parts[1].toIntOrNull() !in 1..65535 || parts[1].toIntOrNull()?.toString() != parts[1]) {
-                throw SetupException("Eden has an unsupported UDP server entry. Use IPv4 addresses and decimal ports in udp_input_servers before preparing PepoMote.")
+                throw SetupException("Eden has an unsupported UDP server entry. Use IPv4 addresses and decimal ports in udp_input_servers before preparing RevolutionMote+.")
             }
         }
         if (ENDPOINT !in serverList) serverList += ENDPOINT
-        if (serverList.size > 8) throw SetupException("Eden supports eight UDP servers. Remove an unused server before adding PepoMote.")
+        if (serverList.size > 8) throw SetupException("Eden supports eight UDP servers. Remove an unused server before adding RevolutionMote+.")
         val padOffset = serverList.indexOf(ENDPOINT) * 4
         setting("enable_udp_controller", "true")
         setting("udp_input_servers", serverList.joinToString(","))
@@ -80,14 +80,17 @@ internal object ProfileBindings {
 
     fun dolphinServers(servers: String?): String {
         val entries = servers.orEmpty().split(';').map(String::trim).filter(String::isNotEmpty)
-        val expected = "PepoMote:$ENDPOINT"
+        val expected = "RevolutionMote+:$ENDPOINT"
+        val legacy = "PepoMote:$ENDPOINT"
         for (entry in entries) {
             val parts = entry.split(':')
-            if (parts.size != 3 || parts.any(String::isEmpty)) throw SetupException("Dolphin has an invalid DSU server entry. Correct its DSUClient.ini before preparing PepoMote.")
-            if ((parts[0] == "PepoMote" || parts.drop(1).joinToString(":") == ENDPOINT) && entry != expected) {
-                throw SetupException("Dolphin already has a different DSU server named PepoMote or using $ENDPOINT. Rename or remove that conflicting entry first.")
+            if (parts.size != 3 || parts.any(String::isEmpty)) throw SetupException("Dolphin has an invalid DSU server entry. Correct its DSUClient.ini before preparing RevolutionMote+.")
+            if ((parts[0] == "RevolutionMote+" || parts[0] == "PepoMote" || parts.drop(1).joinToString(":") == ENDPOINT) &&
+                entry != expected && entry != legacy
+            ) {
+                throw SetupException("Dolphin already has a different DSU server named RevolutionMote+ or using $ENDPOINT. Rename or remove that conflicting entry first.")
             }
         }
-        return (entries.filter { it != expected } + expected).joinToString(";", postfix = ";")
+        return (entries.filter { it != expected && it != legacy } + expected).joinToString(";", postfix = ";")
     }
 }

@@ -587,6 +587,13 @@
     <string name="touchpad_three_finger_desktops">Desktops (Win+Ctrl+←/→)</string>
     <string name="kbm_touchpad_hint_windows">2 fingers: right click · scroll · zoom · 3 fingers: windows · 4 fingers: desktops</string>
     <string name="kbm_touchpad_hint_desktops">2 fingers: right click · scroll · zoom · 3 fingers: virtual desktops</string>
+    <string name="kbm_touchpad_hint_android">2 fingers: tap = Back · slide = scroll/panels · pinch = zoom · 3 fingers: ↑ Recents · ↓ Notifications · 4 fingers: panels</string>
+    <string name="kbm_android_back">Back</string>
+    <string name="kbm_android_home">Home</string>
+    <string name="kbm_android_recents">Recents</string>
+    <string name="kbm_android_notifications">Notifications</string>
+    <string name="kbm_android_quick_settings">Quick settings</string>
+    <string name="kbm_android_panel">Switch panel</string>
     <string name="touchpad_fb_right_click">Right click</string>
     <string name="touchpad_fb_middle_click">Middle click</string>
     <string name="touchpad_fb_zoom_in">Zoom in</string>

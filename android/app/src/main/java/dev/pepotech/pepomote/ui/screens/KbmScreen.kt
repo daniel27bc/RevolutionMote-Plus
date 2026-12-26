@@ -215,6 +215,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
             KbmPanelChips(panel) { panel = it }
             Spacer(Modifier.height(6.dp))
             val appBackend = transport == KbmTransport.APP
+            val androidTarget = appBackend && connected?.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID
             val openClipboard: (() -> Unit)? = if (appBackend) ({ showClipboard = true }) else null
             val onInputModeChange: (String) -> Unit = { mode ->
                 val normalized = KbmInputMode.normalize(mode)
@@ -238,7 +239,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 // Apaisado: el touchpad a la izquierda, a todo lo alto; los
                 // clics, las teclas y el texto a la derecha
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1.25f).fillMaxHeight())
+                    KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1.25f).fillMaxHeight(), androidTarget)
                     Column(
                         Modifier
                             .weight(1f)
@@ -246,6 +247,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (androidTarget) AndroidNavStrip()
                         clicks(Modifier.fillMaxWidth())
                         SpecialKeys()
                         TextSender(inputMode, onInputModeChange, openClipboard)
@@ -253,7 +255,11 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 }
             } else {
                 // El touchpad grande
-                KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1f).fillMaxWidth())
+                KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1f).fillMaxWidth(), androidTarget)
+                if (androidTarget) {
+                    Spacer(Modifier.height(8.dp))
+                    AndroidNavStrip()
+                }
                 Spacer(Modifier.height(8.dp))
                 clicks(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
@@ -289,6 +295,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                     mouse = it
                     AppPrefs.setGlobalMouse(context, it)
                 }
+                androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder)
                 SwitchRow(stringResource(R.string.gestures_title), touchGestures, stringResource(R.string.gestures_sub)) {
                     touchGestures = it
                     AppPrefs.setTouchGestures(context, it)
@@ -299,7 +306,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                         AppPrefs.setThreeFingerSwipe(context, it)
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = isDefault,
@@ -315,6 +322,33 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                     Text(stringResource(R.string.ed_done), color = PepoColors.Blue, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+    }
+}
+
+/** Barra de acciones rápidas cuando el receptor es otro Android (Atrás, Inicio, Recientes, Menú superior). */
+@Composable
+private fun AndroidNavStrip() {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ModeChip(stringResource(R.string.kbm_android_back), selected = false, dense = true) {
+            Kbm.button(1, true)
+            Kbm.button(1, false)
+        }
+        ModeChip(stringResource(R.string.kbm_android_home), selected = false, dense = true) {
+            Kbm.button(2, true)
+            Kbm.button(2, false)
+        }
+        ModeChip(stringResource(R.string.kbm_android_recents), selected = false, dense = true) {
+            Kbm.combo("MetaLeft", "Tab")
+        }
+        ModeChip(stringResource(R.string.kbm_android_notifications), selected = false, dense = true) {
+            Kbm.combo("MetaLeft", "KeyD")
+        }
+        ModeChip(stringResource(R.string.kbm_android_quick_settings), selected = false, dense = true) {
+            Kbm.combo("MetaLeft", "KeyN")
         }
     }
 }
