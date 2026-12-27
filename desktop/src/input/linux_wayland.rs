@@ -165,6 +165,7 @@ pub struct WaylandInjector {
     /// Reloj de los timestamps (ms; la base da igual, solo el orden).
     t0: Instant,
     wheel: WheelAcc,
+    wheel_h: WheelAcc,
     /// Pantalla de apuntado dentro del escritorio completo ([x0,y0,w,h] 0..1).
     target: [f32; 4],
     shift_down: bool,
@@ -233,6 +234,7 @@ impl WaylandInjector {
             _keymap: keymap,
             t0: Instant::now(),
             wheel: WheelAcc::default(),
+            wheel_h: WheelAcc::default(),
             target: [0.0, 0.0, 1.0, 1.0],
             shift_down: false,
             unicode: BTreeMap::new(),
@@ -450,6 +452,19 @@ impl Injector for WaylandInjector {
         let t = self.now();
         self.pointer.axis_source(AxisSource::Wheel);
         self.pointer.axis_discrete(t, Axis::VerticalScroll, value, discrete);
+        self.pointer.frame();
+        self.flush();
+    }
+
+    fn wheel_h(&mut self, delta: i32) {
+        let notches = self.wheel_h.push(delta);
+        if notches == 0 {
+            return;
+        }
+        let value = notches as f64 * 15.0;
+        let t = self.now();
+        self.pointer.axis_source(AxisSource::Wheel);
+        self.pointer.axis_discrete(t, Axis::HorizontalScroll, value, notches);
         self.pointer.frame();
         self.flush();
     }

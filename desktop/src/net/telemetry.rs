@@ -1044,6 +1044,10 @@ fn kbm_apply(inj: &mut dyn input::Injector, held: &mut KbmHeld, events: Vec<crat
                 flush(inj, &mut mx, &mut my);
                 inj.wheel(n);
             }
+            KbmEvent::WheelH(n) => {
+                flush(inj, &mut mx, &mut my);
+                inj.wheel_h(n);
+            }
             KbmEvent::Key(name, down) => {
                 flush(inj, &mut mx, &mut my);
                 if inj.key_named(&name, down) {

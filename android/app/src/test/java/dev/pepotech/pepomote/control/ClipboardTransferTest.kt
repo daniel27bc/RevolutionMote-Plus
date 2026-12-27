@@ -23,4 +23,18 @@ class ClipboardTransferTest {
         assertNull(ClipboardTransfer.request("id", "á".repeat(32_769)))
         assertNull(ClipboardTransfer.request("id", "antes\u0000después"))
     }
+
+    @Test fun extrae_url_http_y_construye_peticion_open_url() {
+        assertEquals("https://example.com/ruta?x=1", ClipboardTransfer.extractHttpUrl("  https://example.com/ruta?x=1 \n"))
+        assertEquals("http://192.168.1.10:8080/app", ClipboardTransfer.extractHttpUrl("http://192.168.1.10:8080/app"))
+        assertNull(ClipboardTransfer.extractHttpUrl("hola mundo"))
+        assertNull(ClipboardTransfer.extractHttpUrl("javascript:alert(1)"))
+        assertNull(ClipboardTransfer.extractHttpUrl("https://ejemplo.com con espacios"))
+
+        val open = ClipboardTransfer.requestOpenUrl("id-1", "https://github.com/daniel27bc")!!
+        assertEquals("clipboard", open.getString("m"))
+        assertEquals("open_url", open.getString("op"))
+        assertEquals("https://github.com/daniel27bc", open.getString("text"))
+        assertNull(ClipboardTransfer.requestOpenUrl("id-2", "texto normal"))
+    }
 }

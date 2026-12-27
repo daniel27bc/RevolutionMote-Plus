@@ -1,4 +1,4 @@
-# PepoMote en Linux móvil (Mobian, postmarketOS…)
+# RevolutionMote+ en Linux móvil (Mobian, postmarketOS…)
 
 El mismo emisor que la app Android, nativo para móviles con Linux de verdad:
 PinePhone / PinePhone Pro, Librem 5, OnePlus 6/6T, Fairphone, SHIFT6mq,
@@ -12,9 +12,9 @@ que el receptor muestra bajo el QR.
 ## Instalar
 
 **Mobian (o cualquier Debian/Ubuntu en el móvil): sin terminal.** Abre en el
-navegador del móvil la [última release](https://github.com/pepitolas13/PepoMote/releases/latest),
+navegador del móvil la [última release](https://github.com/daniel27bc/RevolutionMote-Plus/releases/latest),
 descarga `pepomote-mobile_<versión>_arm64.deb`, tócalo en las descargas y
-pulsa **Instalar** (lo abre "Software"). Aparece "PepoMote" en el lanzador,
+pulsa **Instalar** (lo abre "Software"). Aparece "RevolutionMote+" en el lanzador,
 con la regla del sensor ya instalada. Si tu Mobian no abre .deb al tocarlos:
 `sudo apt install ~/Downloads/pepomote-mobile_*_arm64.deb`.
 
@@ -22,12 +22,12 @@ con la regla del sensor ya instalada. Si tu Mobian no abre .deb al tocarlos:
 y descarga el paquete que toca de la última release):
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/pepitolas13/PepoMote/main/packaging/linux-mobile/install.sh | sh
+wget -qO- https://raw.githubusercontent.com/daniel27bc/RevolutionMote-Plus/main/packaging/linux-mobile/install.sh | sh
 ```
 
 (Con `curl`: `curl -fsSL <esa URL> | sh`.) Si prefieres descargar el paquete a
-mano: `sh install.sh PepoMote-Mobile-aarch64.AppImage` (Mobian, Debian,
-Fedora, Arch… — glibc) o `sh install.sh PepoMote-Mobile-aarch64-musl.tar.gz`
+mano: `sh install.sh RevolutionMote+-Mobile-aarch64.AppImage` (Mobian, Debian,
+Fedora, Arch… — glibc) o `sh install.sh RevolutionMote+-Mobile-aarch64-musl.tar.gz`
 (postmarketOS / Alpine — musl).
 
 El script deja la app en `~/.local/opt/PepoMote-Mobile` (extrae el AppImage:
@@ -38,7 +38,7 @@ Desde el repo también vale `packaging/linux-mobile/install.sh <paquete>`.
 
 ## Emparejar (una sola vez)
 
-1. Abre PepoMote en el PC (muestra el QR y, debajo, **"Sin cámara: código
+1. Abre RevolutionMote+ en el PC (muestra el QR y, debajo, **"Sin cámara: código
    1234"**; el código vale 5 minutos y es de un solo uso).
 2. En el móvil: **Conectar** → aparece tu PC en la lista (búsqueda por
    broadcast en tu Wi-Fi) → tócalo → teclea el código. Si no aparece,
@@ -80,7 +80,7 @@ Desde el repo también vale `packaging/linux-mobile/install.sh <paquete>`.
   escribe en el teclado del juego. **Giro** ajusta cómo sostienes el móvil.
   Las preferencias antiguas de Joy-Con se convierten a Pro; la elección del
   mando de Cemu se conserva. Puedes abrirlo directamente con
-  `PepoMote-Mobile --autoconnect switch`. Requiere que el receptor anuncie
+  `RevolutionMote+-Mobile --autoconnect switch`. Requiere que el receptor anuncie
   compatibilidad con Switch; hasta su confirmación los controles quedan
   atenuados. Ver [Configurar Switch](SETUP-SWITCH.md).
 - **RetroArch**: el mando de la consola del juego cargado, el RetroPad completo
@@ -104,7 +104,7 @@ Dos caminos, en este orden:
    ~200 Hz y usa los timestamps del propio DSP. Requiere el SLPI arrancado
    (firmware del dispositivo + `hexagonrpcd`, lo normal en postmarketOS).
 
-`PepoMote-Mobile --sensors` enseña qué ve la app por los dos caminos y, si
+`RevolutionMote+-Mobile --sensors` enseña qué ve la app por los dos caminos y, si
 alguno funciona, lee 1,5 s de muestras: frecuencia real y vector de gravedad
 (con el móvil plano boca arriba debe salir `z ≈ +9.8`).
 
@@ -167,7 +167,7 @@ hay gyro:
 ls /sys/bus/iio/devices/*/in_anglvel_x_raw
 ```
 
-Si no existe, el móvil no tiene gyro expuesto (o falta el driver). PepoMote
+Si no existe, el móvil no tiene gyro expuesto (o falta el driver). RevolutionMote+
 se conecta igualmente y transmite botones y sticks sin movimiento de giro.
 Si hay acelerómetro disponible, conserva sus lecturas. La falta o caída del
 sensor no detiene la sesión.
@@ -200,7 +200,7 @@ Todo lo de la app vive en `~/.config/pepomote/`:
   reintento con render por software.
 - `pairing.json` y `axes.json`: emparejamiento y calibración. Borrarlos =
   empezar de cero.
-- `PepoMote-Mobile --sensors` en un terminal: inventario de sensores por los
+- `RevolutionMote+-Mobile --sensors` en un terminal: inventario de sensores por los
   dos caminos y 1,5 s de muestras reales.
 
 ## Compilar

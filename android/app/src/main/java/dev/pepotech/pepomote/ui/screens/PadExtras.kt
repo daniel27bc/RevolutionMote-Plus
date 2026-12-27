@@ -937,7 +937,9 @@ internal fun MousePad(
     gestures: Boolean? = null,
     threeFingerMode: String? = null,
     showGestureHint: Boolean = false,
-    androidTarget: Boolean = false
+    androidTarget: Boolean = false,
+    directTouch: Boolean = false,
+    invertScroll: Boolean? = null
 ) {
     val context = LocalContext.current
     var touching by remember { mutableStateOf(false) }
@@ -953,6 +955,7 @@ internal fun MousePad(
         ". " + stringResource(R.string.mousepad_help)
     val effectiveGestures = gestures ?: AppPrefs.touchGestures(context)
     val effectiveThreeFinger = threeFingerMode ?: AppPrefs.threeFingerSwipe(context)
+    val effectiveInvert = invertScroll ?: AppPrefs.invertScroll(context)
     DisposableEffect(mouseMode) {
         onDispose {
             Kbm.setTouch(Kbm.SRC_PAD, 0f, 0f)
@@ -977,7 +980,9 @@ internal fun MousePad(
                     onFeedback = { fb ->
                         lastFeedback = fb
                         feedbackSeq++
-                    }
+                    },
+                    directTouch = androidTarget && directTouch,
+                    invertScroll = effectiveInvert
                 )
             } else {
                 base.trackpadInput(
@@ -991,7 +996,7 @@ internal fun MousePad(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Ico(
-                    if (mouseMode) R.drawable.ms_touchpad_mouse else R.drawable.ms_drag_pan,
+                    if (mouseMode && !(androidTarget && directTouch)) R.drawable.ms_touchpad_mouse else R.drawable.ms_drag_pan,
                     if (touching) PepoColors.Blue else PepoColors.TextDim,
                     (minOf(w.value, h.value) * 0.22f).coerceIn(18f, 40f).dp
                 )
@@ -1034,6 +1039,7 @@ internal fun MousePad(
                 Text(
                     stringResource(
                         when {
+                            androidTarget && directTouch -> R.string.kbm_touchpad_hint_android_direct
                             androidTarget -> R.string.kbm_touchpad_hint_android
                             effectiveThreeFinger == dev.pepotech.pepomote.control.ThreeFingerSwipeMode.DESKTOPS ->
                                 R.string.kbm_touchpad_hint_desktops

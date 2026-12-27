@@ -191,6 +191,38 @@ class TwoFingerTracker(
     }
 }
 
+/**
+ * Acumulador puro para el modo «Táctil directo» (1 dedo desliza la pantalla
+ * en lugar de mover el cursor) y para invertir el sentido del scroll.
+ */
+class DirectTouchScroll {
+    data class Step(val wheelUnits: Int = 0, val wheelHUnits: Int = 0)
+
+    private var accX = 0f
+    private var accY = 0f
+
+    fun reset() {
+        accX = 0f
+        accY = 0f
+    }
+
+    fun update(dxPx: Float, dyPx: Float, invert: Boolean = false): Step {
+        accX += dxPx
+        accY += dyPx
+        val sx = accX.toInt()
+        val sy = accY.toInt()
+        accX -= sx
+        accY -= sy
+        val whY = applyInvert(-sy * 4, invert)
+        val whX = applyInvert(sx * 4, invert)
+        return Step(wheelUnits = whY, wheelHUnits = whX)
+    }
+
+    companion object {
+        fun applyInvert(units: Int, invert: Boolean): Int = if (invert) -units else units
+    }
+}
+
 /** Clasifica un deslizamiento de 3 o 4 dedos según dirección y preferencia del usuario. */
 object MultiFingerSwipeClassifier {
     fun classify(

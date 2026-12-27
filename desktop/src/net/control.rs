@@ -696,6 +696,7 @@ fn parse_kbm(v: &serde_json::Value) -> Option<KbmEvent> {
             (b <= 2).then_some(KbmEvent::Button(b as u8, a.get(2)?.as_bool()?))
         }
         "wh" => Some(KbmEvent::Wheel(clamp(a.get(1)?, 12000)?)),
+        "whx" => Some(KbmEvent::WheelH(clamp(a.get(1)?, 12000)?)),
         "key" => {
             let name = a.get(1)?.as_str()?;
             (!name.is_empty() && name.len() <= 24).then(|| KbmEvent::Key(name.to_owned(), a.get(2).and_then(|d| d.as_bool()).unwrap_or(false)))
@@ -735,6 +736,7 @@ mod kbm_tests {
         assert_eq!(parse_kbm(&json!(["btn", 1, true])), Some(KbmEvent::Button(1, true)));
         assert_eq!(parse_kbm(&json!(["btn", 7, true])), None);
         assert_eq!(parse_kbm(&json!(["wh", -120])), Some(KbmEvent::Wheel(-120)));
+        assert_eq!(parse_kbm(&json!(["whx", 120])), Some(KbmEvent::WheelH(120)));
         assert_eq!(parse_kbm(&json!(["key", "KeyW", true])), Some(KbmEvent::Key("KeyW".into(), true)));
         assert_eq!(parse_kbm(&json!(["rel"])), Some(KbmEvent::ReleaseAll));
         assert_eq!(parse_kbm(&json!(["ctr"])), Some(KbmEvent::Center));

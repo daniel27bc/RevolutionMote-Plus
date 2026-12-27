@@ -698,8 +698,10 @@ pub enum KbmEvent {
     Move(i32, i32),
     /// Botón del ratón: 0 izquierdo, 1 derecho, 2 central.
     Button(u8, bool),
-    /// Rueda en 1/120 de muesca (positivo = hacia delante).
+    /// Rueda vertical en 1/120 de muesca (positivo = hacia delante).
     Wheel(i32),
+    /// Rueda horizontal en 1/120 de muesca (positivo = derecha).
+    WheelH(i32),
     Key(String, bool),
     /// Soltar todo lo que este móvil tenga pulsado (se va, cambia de modo).
     ReleaseAll,

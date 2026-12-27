@@ -116,7 +116,9 @@ fun Modifier.mouseGestures(
     threeFingerMode: String = ThreeFingerSwipeMode.WINDOWS,
     onTouching: (Boolean) -> Unit = {},
     onFeedback: (TouchpadFeedback) -> Unit = {},
-    accept: (Offset) -> Boolean = { true }
+    accept: (Offset) -> Boolean = { true },
+    directTouch: Boolean = false,
+    invertScroll: Boolean = false
 ): Modifier {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -128,6 +130,8 @@ fun Modifier.mouseGestures(
     val touching by rememberUpdatedState(onTouching)
     val feedback by rememberUpdatedState(onFeedback)
     val acceptNow by rememberUpdatedState(accept)
+    val direct by rememberUpdatedState(directTouch)
+    val invert by rememberUpdatedState(invertScroll)
     val m = remember { FloatArray(2) }
     val lastMove = remember { LongArray(1) }
     var isDown by remember { mutableStateOf(false) }
@@ -177,6 +181,7 @@ fun Modifier.mouseGestures(
 
     return this.pointerInput(Unit) {
         val twoFinger = TwoFingerTracker()
+        val directScroll = dev.pepotech.pepomote.control.DirectTouchScroll()
         awaitEachGesture {
             val first = awaitFirstDown()
             if (!acceptNow(first.position)) {
@@ -202,6 +207,7 @@ fun Modifier.mouseGestures(
             var swipeY = 0f
             var swiped = false
             twoFinger.reset()
+            directScroll.reset()
 
             fun startDrag() {
                 if (dragging) return
@@ -229,6 +235,7 @@ fun Modifier.mouseGestures(
                 when {
                     pressed.size >= 3 -> {
                         twoFinger.reset()
+                        directScroll.reset()
                         m[0] = 0f; m[1] = 0f
                         val dx = pressed.map { it.positionChangeIgnoreConsumed().x }.average().toFloat() / density
                         val dy = pressed.map { it.positionChangeIgnoreConsumed().y }.average().toFloat() / density
@@ -252,6 +259,7 @@ fun Modifier.mouseGestures(
                         }
                     }
                     pressed.size == 2 -> {
+                        directScroll.reset()
                         m[0] = 0f; m[1] = 0f
                         val spanDp = (pressed[0].position - pressed[1].position).getDistance() / density
                         val dxPx = pressed.map { it.positionChangeIgnoreConsumed().x }.average().toFloat()
@@ -262,11 +270,13 @@ fun Modifier.mouseGestures(
                             o.zoom(step.zoomUnits)
                             feedback(if (step.zoomUnits > 0) TouchpadFeedback.ZOOM_IN else TouchpadFeedback.ZOOM_OUT)
                         }
-                        if (step.wheelUnits != 0) {
-                            o.wheel(step.wheelUnits)
+                        val wy = dev.pepotech.pepomote.control.DirectTouchScroll.applyInvert(step.wheelUnits, invert)
+                        if (wy != 0) {
+                            o.wheel(wy)
                         }
-                        if (step.wheelHUnits != 0) {
-                            o.wheelH(step.wheelHUnits)
+                        val wx = dev.pepotech.pepomote.control.DirectTouchScroll.applyInvert(step.wheelHUnits, invert)
+                        if (wx != 0) {
+                            o.wheelH(wx)
                         }
                     }
                     pressed.size == 1 -> {
@@ -277,8 +287,16 @@ fun Modifier.mouseGestures(
                         travel += d.getDistance() / density
                         // Segundo toque que se mueve: agarrar y arrastrar
                         if (second && fingers == 1 && travel >= MouseGestureTiming.SLOP_DP) startDrag()
-                        m[0] += (d.x / density / dt - m[0]) * 0.55f
-                        m[1] += (d.y / density / dt - m[1]) * 0.55f
+                        if (direct && !dragging && fingers == 1) {
+                            // Modo táctil directo: un dedo desliza la pantalla remota
+                            m[0] = 0f; m[1] = 0f
+                            val step = directScroll.update(d.x, d.y, invert = invert)
+                            if (step.wheelUnits != 0) o.wheel(step.wheelUnits)
+                            if (step.wheelHUnits != 0) o.wheelH(step.wheelHUnits)
+                        } else {
+                            m[0] += (d.x / density / dt - m[0]) * 0.55f
+                            m[1] += (d.y / density / dt - m[1]) * 0.55f
+                        }
                         lastMove[0] = SystemClock.uptimeMillis()
                     }
                 }

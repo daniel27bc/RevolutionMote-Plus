@@ -1,4 +1,4 @@
-# PepoMote en Linux (receptor)
+# RevolutionMote+ en Linux (receptor)
 
 El receptor para Linux es el mismo que el de Windows y macOS: el móvil mueve
 el cursor del PC, hace de mando de Wii en Dolphin y de GamePad de Wii U en
@@ -8,13 +8,13 @@ Manjaro y posteriores).
 
 ## Instalar
 
-- **AppImage** (`PepoMote-x86_64.AppImage`): dale permiso de ejecución
+- **AppImage** (`RevolutionMote+-x86_64.AppImage`): dale permiso de ejecución
   (`chmod +x`) y ábrelo. No lleva bibliotecas dentro: usa las del sistema
   (abajo). Sin FUSE: `./PepoMote-x86_64.AppImage --appimage-extract-and-run`.
-- **tar.gz** (`PepoMote-linux-x86_64.tar.gz`): descomprime y ejecuta
+- **tar.gz** (`RevolutionMote+-linux-x86_64.tar.gz`): descomprime y ejecuta
   `./install.sh`. Instala el binario en `~/.local/bin`, el lanzador del menú,
   la regla udev de uinput y abre el puerto del firewall (pide `sudo`).
-  `install.sh PepoMote-x86_64.AppImage` hace lo mismo con el AppImage.
+  `install.sh RevolutionMote+-x86_64.AppImage` hace lo mismo con el AppImage.
 
 ### Bibliotecas que necesita
 
@@ -23,7 +23,7 @@ Manjaro y posteriores).
 | La ventana (EGL/GL, xkbcommon) | `libegl1 libgl1 libgl1-mesa-dri libxkbcommon0 libxkbcommon-x11-0 libwayland-egl1` | `mesa-libEGL mesa-libGL mesa-dri-drivers libxkbcommon libxkbcommon-x11 libwayland-egl` | `mesa libxkbcommon libxkbcommon-x11 wayland` |
 | La campanita de conexión | `libasound2` | `alsa-lib` | `alsa-lib` |
 
-Vienen en cualquier escritorio normal. `PepoMote --diag` dice cuáles faltan
+Vienen en cualquier escritorio normal. `RevolutionMote+ --diag` dice cuáles faltan
 (sección «Bibliotecas») y la versión de glibc.
 
 ## Primer arranque
@@ -39,7 +39,7 @@ Vienen en cualquier escritorio normal. `PepoMote --diag` dice cuáles faltan
    «Configuración del sistema pendiente» con lo que falta y lo que va a
    pedir. A los tres segundos (o al pulsar «Reparar ahora») aparece el
    diálogo del sistema «Se requiere autenticación para ejecutar /bin/sh como
-   superusuario»: es PepoMote (pkexec) aplicando dos cosas, cada una por su
+   superusuario»: es RevolutionMote+ (pkexec) aplicando dos cosas, cada una por su
    cuenta:
    - la regla udev `/etc/udev/rules.d/99-pepomote.rules` (`uaccess`: acceso
      para el usuario de la sesión, sin grupos), el módulo uinput en
@@ -89,7 +89,7 @@ error tal cual).
 
 - **Cerrar la ventana = salir** (en Linux no hay icono de bandeja). Para
   dejarlo corriendo, minimízala.
-- **Instancia única**: si lanzas PepoMote con otro ya abierto, el nuevo le
+- **Instancia única**: si lanzas RevolutionMote+ con otro ya abierto, el nuevo le
   pide al primero que se muestre (la barra avisa) y se retira; si el primero
   no contesta, el nuevo arranca igual.
 - Un pánico en un hilo secundario (red, pantallas, firewall…) queda en el log
@@ -100,7 +100,7 @@ error tal cual).
 - `~/.config/pepomote/receptor.log` (y `.1`): arranque, sesión (Wayland/X11),
   ventana e intentos, inyección elegida, móviles, firewall, reparación,
   pánicos (hilo, mensaje, archivo:línea) y los errores de eframe/winit.
-- `PepoMote --diag` (o `./PepoMote-x86_64.AppImage --diag`): informe completo
+- `RevolutionMote+ --diag` (o `./PepoMote-x86_64.AppImage --diag`): informe completo
   (sistema, sesión, compositor, `/dev/uinput`, audio, firewall, puertos,
   bibliotecas, glibc y las últimas líneas del log) para pegar en un issue. Se
   guarda también como `diagnostico.txt` junto al log. Funciona aunque la

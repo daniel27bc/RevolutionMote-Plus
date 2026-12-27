@@ -24,6 +24,7 @@ pub struct UinputInjector {
     abs: VirtualDevice,
     keys: VirtualDevice,
     wheel: WheelAcc,
+    wheel_h: WheelAcc,
     /// Pantalla de apuntado dentro del escritorio completo ([x0,y0,w,h] 0..1).
     target: [f32; 4],
     /// Camino X11 para el texto (Unicode completo por XTEST). Se abre a la
@@ -43,6 +44,8 @@ impl UinputInjector {
         rel.insert(RelativeAxisType::REL_Y);
         rel.insert(RelativeAxisType::REL_WHEEL);
         rel.insert(RelativeAxisType::REL_WHEEL_HI_RES);
+        rel.insert(RelativeAxisType::REL_HWHEEL);
+        rel.insert(RelativeAxisType::REL_HWHEEL_HI_RES);
         let mouse = VirtualDeviceBuilder::new()
             .map_err(explain)?
             .name("RevolutionMote+ Pointer")
@@ -86,6 +89,7 @@ impl UinputInjector {
             abs,
             keys,
             wheel: WheelAcc::default(),
+            wheel_h: WheelAcc::default(),
             target: [0.0, 0.0, 1.0, 1.0],
             x11: None,
             x11_tried: false,
@@ -237,6 +241,23 @@ impl Injector for UinputInjector {
             events.push(InputEvent::new(
                 EventType::RELATIVE,
                 RelativeAxisType::REL_WHEEL.0,
+                notches,
+            ));
+        }
+        let _ = self.mouse.emit(&events);
+    }
+
+    fn wheel_h(&mut self, delta: i32) {
+        let mut events = vec![InputEvent::new(
+            EventType::RELATIVE,
+            RelativeAxisType::REL_HWHEEL_HI_RES.0,
+            delta,
+        )];
+        let notches = self.wheel_h.push(delta);
+        if notches != 0 {
+            events.push(InputEvent::new(
+                EventType::RELATIVE,
+                RelativeAxisType::REL_HWHEEL.0,
                 notches,
             ));
         }

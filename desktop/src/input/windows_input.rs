@@ -8,6 +8,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
     MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE,
     MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL,
+    MOUSEEVENTF_HWHEEL,
     VkKeyScanW, KEYEVENTF_UNICODE, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY, VK_BACK,
     VK_BROWSER_BACK, VK_BROWSER_FORWARD, VK_DOWN,
     VK_ESCAPE, VK_LEFT, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_RETURN,
@@ -345,6 +346,10 @@ impl Injector for WinInjector {
 
     fn wheel(&mut self, delta: i32) {
         self.send_mouse(0, 0, delta, MOUSEEVENTF_WHEEL);
+    }
+
+    fn wheel_h(&mut self, delta: i32) {
+        self.send_mouse(0, 0, delta, MOUSEEVENTF_HWHEEL);
     }
 
     fn cursor_pos(&mut self) -> Option<(f32, f32)> {

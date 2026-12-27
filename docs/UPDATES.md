@@ -1,26 +1,26 @@
 # Actualizaciones y novedades
 
-PepoMote consulta automáticamente las versiones publicadas y presenta sus novedades dentro de la app. **Instalar** inicia la descarga y la comprobación; **Más tarde** permite seguir usando la app. Desde Ajustes se puede volver a consultar y abrir el aviso.
+RevolutionMote+ consulta automáticamente las versiones publicadas y presenta sus novedades dentro de la app. **Instalar** inicia la descarga y la comprobación; **Más tarde** permite seguir usando la app. Desde Ajustes se puede volver a consultar y abrir el aviso.
 
-La comprobación usa `https://github.com/pepitolas13/PepoMote/releases/latest/download/update.json`. No envía códigos de enlace, dispositivos conectados ni datos de las partidas. GitHub recibe una petición HTTPS normal, incluida la dirección IP, como en cualquier descarga. El aviso automático se puede desactivar en Ajustes. Las descargas grandes solo empiezan al pedir instalar.
+La comprobación usa `https://github.com/daniel27bc/RevolutionMote-Plus/releases/latest/download/update.json`. No envía códigos de enlace, dispositivos conectados ni datos de las partidas. GitHub recibe una petición HTTPS normal, incluida la dirección IP, como en cualquier descarga. El aviso automático se puede desactivar en Ajustes. Las descargas grandes solo empiezan al pedir instalar.
 
 ## Qué ocurre en cada plataforma
 
 | Plataforma | Instalación |
 |---|---|
-| Windows | Descarga verificada, cierre de PepoMote, sustitución del ejecutable y reapertura. Conserva una copia para recuperarse si falla el arranque. |
+| Windows | Descarga verificada, cierre de RevolutionMote+, sustitución del ejecutable y reapertura. Conserva una copia para recuperarse si falla el arranque. |
 | Linux de escritorio y Linux móvil | Selecciona el ejecutable o AppImage apropiado para la arquitectura y el sistema. Las instalaciones administradas por la distribución se actualizan con su gestor de paquetes. |
 | macOS | Actualiza el paquete `.app` completo. La identidad de firma debe mantenerse entre versiones para conservar los permisos del sistema. |
-| Android | Comprueba tamaño, SHA-256, nombre del paquete, versión y firma antes de abrir el instalador de Android. El sistema pide confirmar la instalación y, la primera vez, permitir instalar desde PepoMote. |
-| iPhone y iPad | Muestra las novedades y permite continuar en SideStore o AltStore. La tienda debe tener configurada la fuente de PepoMote y poder firmar la actualización. Con Sideloadly se usa el ordenador. |
+| Android | Comprueba tamaño, SHA-256, nombre del paquete, versión y firma antes de abrir el instalador de Android. El sistema pide confirmar la instalación y, la primera vez, permitir instalar desde RevolutionMote+. |
+| iPhone y iPad | Muestra las novedades y permite continuar en SideStore o AltStore. La tienda debe tener configurada la fuente de RevolutionMote+ y poder firmar la actualización. Con Sideloadly se usa el ordenador. |
 
-PepoMote no presenta «actualizado» solo porque se haya abierto un instalador o una tienda. El sistema operativo puede pedir permisos o impedir una instalación; ese paso no puede eliminarse desde la app.
+RevolutionMote+ no presenta «actualizado» solo porque se haya abierto un instalador o una tienda. El sistema operativo puede pedir permisos o impedir una instalación; ese paso no puede eliminarse desde la app.
 
 ## Si una actualización falla
 
 Una descarga incompleta o con huella incorrecta no sustituye la app. Comprueba la conexión y vuelve a intentarlo. Si una carpeta de instalación no permite escribir, utiliza una carpeta de tu usuario o el instalador correspondiente. Los ajustes y dispositivos enlazados se almacenan aparte del ejecutable.
 
-Si GitHub no responde, se reintentará la comprobación. También puedes solicitarla desde Ajustes. Las versiones anteriores sin `update.json` siguen disponibles en [Descargas](https://github.com/pepitolas13/PepoMote/releases); no ofrecen el nuevo instalador automático.
+Si GitHub no responde, se reintentará la comprobación. También puedes solicitarla desde Ajustes. Las versiones anteriores sin `update.json` siguen disponibles en [Descargas](https://github.com/daniel27bc/RevolutionMote-Plus/releases); no ofrecen el nuevo instalador automático.
 
 **Primer despliegue:** las apps antiguas solo pueden mostrar el aviso que ya llevan incorporado. Es necesario instalar una vez la versión que incluye este sistema. Las siguientes publicaciones completas podrán usarlo. Implementar el sistema en el código no actualiza por sí solo las instalaciones existentes.
 
@@ -30,8 +30,8 @@ Junto a `docs/releases/vX.Y.Z.md`, crea `docs/releases/vX.Y.Z.json` con entre un
 
 ```json
 {
-  "es": ["Descubre las novedades y actualiza desde PepoMote."],
-  "en": ["See what's new and update from PepoMote."]
+  "es": ["Descubre las novedades y actualiza desde RevolutionMote+."],
+  "en": ["See what's new and update from RevolutionMote+."]
 }
 ```
 

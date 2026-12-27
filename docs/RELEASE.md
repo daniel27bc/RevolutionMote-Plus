@@ -5,13 +5,13 @@
 1. Crear el repo y subir:
    ```
    gh auth login
-   gh repo create pepitolas13/PepoMote --public --source C:\PepoMote --push
+   gh repo create daniel27bc/RevolutionMote-Plus --public --source . --push
    ```
 2. Secrets del repo (Settings → Secrets and variables → Actions):
    - `KEYSTORE_B64`: el keystore de Android en base64 →
-     `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\PepoMote\android\pepomote.jks")) | Set-Clipboard`
+     `[Convert]::ToBase64String([IO.File]::ReadAllBytes("android\release.jks")) | Set-Clipboard`
    - `KEYSTORE_PASSWORD`, `KEY_PASSWORD`: la contraseña del keystore
-   - `KEY_ALIAS`: `pepomote`
+   - `KEY_ALIAS`: el alias configurado en tu keystore
    - `MACOS_SIGN_P12_B64`, `MACOS_SIGN_P12_PASSWORD`: el certificado con el
      que se firma el receptor de macOS (abajo). Sin ellos la CI firma ad hoc
      y los usuarios tendrían que volver a dar los permisos en cada versión.
@@ -31,18 +31,17 @@ release si pasa). Se genera en Windows con el OpenSSL de Git Bash
 
 ```bash
 export MSYS2_ARG_CONV_EXCL='*'
-openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=PepoTech/O=PepoTech" \
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=RevolutionMote+/O=daniel27bc" \
   -addext "extendedKeyUsage=codeSigning" -addext "keyUsage=digitalSignature" -addext "basicConstraints=CA:FALSE" \
-  -keyout pepomote-sign.key -out pepomote-sign.crt
+  -keyout revolutionmote-sign.key -out revolutionmote-sign.crt
 # -legacy: el `security import` de macOS no traga el PBES2 por defecto de OpenSSL 3
-openssl pkcs12 -export -legacy -inkey pepomote-sign.key -in pepomote-sign.crt -name PepoTech \
-  -out pepomote-sign.p12 -passout "pass:LA_CONTRASEÑA"
-base64 -w0 pepomote-sign.p12 | gh secret set MACOS_SIGN_P12_B64
+openssl pkcs12 -export -legacy -inkey revolutionmote-sign.key -in revolutionmote-sign.crt -name "RevolutionMote+" \
+  -out revolutionmote-sign.p12 -passout "pass:LA_CONTRASEÑA"
+base64 -w0 revolutionmote-sign.p12 | gh secret set MACOS_SIGN_P12_B64
 gh secret set MACOS_SIGN_P12_PASSWORD --body "LA_CONTRASEÑA"
 ```
 
-Los archivos viven **fuera del repo** (`C:\Users\DAN\PepoMote-secrets\`,
-con `pepomote-sign.password.txt`) y `.gitignore` excluye `*.p12`, `*.key`,
+Los archivos viven **fuera del repo** y `.gitignore` excluye `*.p12`, `*.key`,
 `*.crt`, `*.pem`. **Guarda el .p12 y la contraseña en el gestor de
 contraseñas**: si se pierden, el siguiente certificado hará que todos los
 usuarios de Mac tengan que volver a dar los permisos.
@@ -64,21 +63,16 @@ usuarios de Mac tengan que volver a dar los permisos.
    cada versión.
 2. Guarda las notas completas en `docs/releases/vX.Y.Z.md` y las novedades breves en `docs/releases/vX.Y.Z.json` (listas `es` y `en`, 1–8 frases de hasta 280 caracteres; ver [UPDATES.md](UPDATES.md)). El borrador de la próxima entrega está en `docs/releases/unreleased.json`: revisa y copia su contenido con el número definitivo. Sube los cambios a `main` y comprueba que los workflows de las plataformas y `update-contract` pasan. Después crea y sube únicamente el tag de esta versión:
    ```
-   git tag v1.0.0
-   git push origin v1.0.0
+   git tag v1.4.0
+   git push origin v1.4.0
    ```
-3. GitHub Actions construye `PepoMote.exe`, `PepoMote-x86_64.AppImage`,
-   `PepoMote-linux-x86_64.tar.gz`, `PepoMote-macOS.dmg` (firmado con el
-   certificado del repo), `PepoMote.apk` firmado, `PepoMote.ipa` con su
-   `altstore.json` y el emisor para Linux móvil
-   (`pepomote-mobile_<versión>_arm64.deb` para Mobian,
-   `PepoMote-Mobile-aarch64.AppImage` para glibc y
-   `PepoMote-Mobile-aarch64-musl.tar.gz` para postmarketOS, en runners ARM),
-   genera los ejecutables de actualización de Linux, `PepoMote-macOS.zip`,
-   `update.json` con notas, tamaños y huellas reales, y `SHA256SUMS.txt`
-   (incluidos el manifiesto y la fuente de AltStore) y prepara el Release
-   como **borrador** con las notas guardadas. Todas las plataformas son
-   obligatorias: si falta un paquete o falla un job, no se prepara la entrega.
+3. GitHub Actions construye `RevolutionMote-Plus-Receptor-Windows-vX.Y.Z.exe`,
+   `RevolutionMote-Plus-Receptor-Linux-x86_64-vX.Y.Z.AppImage`,
+   `RevolutionMote-Plus-Receptor-Linux-x86_64-vX.Y.Z.tar.gz`,
+   `RevolutionMote-Plus-Receptor-macOS-vX.Y.Z.dmg`,
+   `RevolutionMote-Plus-vX.Y.Z.apk` firmado, `RevolutionMote-Plus-vX.Y.Z.ipa`
+   con su `altstore.json`, `update.json` con notas, tamaños y huellas reales,
+   y `SHA256SUMS.txt`.
    Antes de compilar, el flujo comprueba que Android, iOS, los paquetes Rust
    y sus archivos de bloqueo coinciden con el tag y que existen las notas.
    Los trabajos ejecutan las pruebas del protocolo y de las apps, las pruebas
@@ -88,7 +82,7 @@ usuarios de Mac tengan que volver a dar los permisos.
    automatizadas; no sustituye jugar en dispositivos reales.
 4. Revisa el borrador y descarga los paquetes para verificar sus huellas,
    versiones y firma de Android. Cuando todos estén correctos, publícalo con
-   `gh release edit vX.Y.Z --draft=false --latest --title "PepoMote X.Y — título"`.
+   `gh release edit vX.Y.Z --draft=false --latest --title "RevolutionMote+ X.Y.Z — título"`.
    Las notas explican qué cambia y qué archivo corresponde a cada plataforma.
    El receptor de macOS va como **beta** mientras no se pruebe en un Mac
    real: decirlo en las notas y en la tabla de descargas.
@@ -103,10 +97,10 @@ usuarios de Mac tengan que volver a dar los permisos.
 
 ## El keystore
 
-`android/pepomote.jks` + `android/keystore.properties` (AMBOS fuera de git).
+El archivo `.jks` y `android/keystore.properties` viven siempre fuera de git.
 **Si se pierde el keystore o su contraseña, no se pueden publicar
 actualizaciones del APK que instalen encima de la anterior.** Guarda copia
-del .jks y la contraseña en un sitio seguro (gestor de contraseñas).
+del `.jks` y la contraseña en un sitio seguro (gestor de contraseñas).
 
 ## Checklist legal antes de publicar (docs/LEGAL.md)
 

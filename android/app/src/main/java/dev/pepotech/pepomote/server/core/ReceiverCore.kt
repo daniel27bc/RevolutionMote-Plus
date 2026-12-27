@@ -29,10 +29,19 @@ import java.security.SecureRandom
 import java.util.ArrayDeque
 import java.util.Collections
 
-/** Destino opcional de teclado y ratón Wi-Fi en el servidor Android. */
+/** Resultado de una petición de portapapeles o enlace en el servidor Android. */
+sealed class ClipboardOpResult {
+    data class Ok(val text: String? = null) : ClipboardOpResult()
+    data class Error(val code: String) : ClipboardOpResult()
+}
+
+/** Destino opcional de teclado, ratón y portapapeles Wi-Fi en el servidor Android. */
 interface ReceiverRemoteSink {
     fun onKbm(events: JSONArray): RemoteDispatchResult
     fun onText(text: String): RemoteDispatchResult
+    fun onClipboardGet(): ClipboardOpResult = ClipboardOpResult.Error("disabled")
+    fun onClipboardSet(text: String): ClipboardOpResult = ClipboardOpResult.Error("disabled")
+    fun onOpenUrl(url: String): ClipboardOpResult = ClipboardOpResult.Error("disabled")
 }
 
 data class ReceiverConfig(
@@ -482,6 +491,40 @@ class ReceiverCore private constructor(
                     noticeLocked(run, peer, config.texts.textUnavailable)
                 }
             }
+            "clipboard" -> {
+                val id = message.optString("id")
+                if (id.isEmpty() || id.length > 36) return
+                val op = message.optString("op")
+                val sink = remoteSink
+                val result = if (!config.remoteInput || sink == null) {
+                    ClipboardOpResult.Error("disabled")
+                } else when (op) {
+                    "get" -> sink.onClipboardGet()
+                    "set" -> {
+                        val body = message.opt("text") as? String
+                        if (body == null || !dev.pepotech.pepomote.control.ClipboardTransfer.valid(body)) {
+                            ClipboardOpResult.Error("invalid_text")
+                        } else sink.onClipboardSet(body)
+                    }
+                    "open_url" -> {
+                        val body = message.opt("text") as? String
+                        val url = body?.let { dev.pepotech.pepomote.control.ClipboardTransfer.extractHttpUrl(it) }
+                        if (url == null) ClipboardOpResult.Error("invalid_url") else sink.onOpenUrl(url)
+                    }
+                    else -> ClipboardOpResult.Error("unsupported")
+                }
+                val reply = JSONObject().put("m", "clipboard").put("id", id)
+                when (result) {
+                    is ClipboardOpResult.Ok -> {
+                        reply.put("ok", true)
+                        if (result.text != null) reply.put("text", result.text)
+                    }
+                    is ClipboardOpResult.Error -> {
+                        reply.put("ok", false).put("error", result.code)
+                    }
+                }
+                enqueueLocked(run, peer, reply)
+            }
             "screen" -> noticeLocked(run, peer, config.texts.screenUnavailable)
             // Unknown additive messages are ignored, per PMP v1.
         }
@@ -555,6 +598,7 @@ class ReceiverCore private constructor(
         .put("nunchuk", if (peer.ownNunchuk) "own" else "none").put("screen_only", false)
         .put("text_input", config.remoteInput && remoteSink != null)
         .put("kbm", config.remoteInput && remoteSink != null)
+        .put("clipboard", config.remoteInput && remoteSink != null)
         .put("pair_token", config.token)
 
     private fun effectivePad(peer: Peer) = when (mode) {

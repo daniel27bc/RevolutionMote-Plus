@@ -382,6 +382,9 @@ class LinkForegroundService : Service() {
                     LinkState.requestClipboard = if (ok.supportsClipboard) ({ id, text ->
                         if (gen == generation) control?.requestClipboard(id, text)
                     }) else null
+                    LinkState.requestOpenUrl = if (ok.supportsClipboard) ({ id, url ->
+                        if (gen == generation) control?.requestOpenUrl(id, url)
+                    }) else null
                     LinkState.sendKbm = if (ok.supportsKbm) ({ ev -> control?.sendKbm(ev) }) else null
                     LinkState.sendNunchuk = { own -> control?.sendNunchuk(own) }
                     LinkState.sendScreenOnly = { on ->
@@ -765,6 +768,7 @@ class LinkForegroundService : Service() {
         LinkState.sendPad = null
         LinkState.sendText = null
         LinkState.requestClipboard = null
+        LinkState.requestOpenUrl = null
         LinkState.microphoneEndpoint.value = null
         LinkState.sendKbm = null
         LinkState.sendNunchuk = null

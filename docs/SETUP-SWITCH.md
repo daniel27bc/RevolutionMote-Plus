@@ -64,15 +64,15 @@ giro, **Teclado** y el modo, arriba a la derecha y siempre a la vista.
 Cuando el juego abra su teclado, toca **Teclado**: en Android y en iPhone/iPad
 está al lado de la pastilla de la cabecera; en Linux móvil, entre los chips de
 arriba a la derecha.
-En Windows y macOS, PepoMote activa la ventana de Eden antes de enviar el texto.
+En Windows y macOS, RevolutionMote+ activa la ventana de Eden antes de enviar el texto.
 En Linux, deja el diálogo de Eden en primer plano. Si Eden está cerrado, el
 receptor no envía texto de Switch a otra aplicación.
 
 ## Recuperar tus mandos anteriores
 
 En el receptor, **Restaurar mis mandos de Eden** devuelve únicamente las claves
-de los jugadores configurados por PepoMote. Conserva las demás preferencias y
-los cambios ajenos al mando, como sonido y gráficos. Los mandos que PepoMote
+de los jugadores configurados por RevolutionMote+. Conserva las demás preferencias y
+los cambios ajenos al mando, como sonido y gráficos. Los mandos que RevolutionMote+
 no haya sustituido no se restauran desde una copia antigua.
 
 La restauración desactiva **Configurar Eden automáticamente** para que una
@@ -80,7 +80,7 @@ reconexión no vuelva a sustituir tus mandos. Puedes volver a activarlo en Ajust
 o usar **Configurar Eden** manualmente. Si Eden está abierto, la restauración
 queda pendiente hasta que se cierre, también si reinicias el receptor.
 
-Si has añadido servidores DSU después de configurar PepoMote, se conserva la
+Si has añadido servidores DSU después de configurar RevolutionMote+, se conserva la
 lista actual para no renumerar sus mandos. Puede quedar una entrada local sin
 mandos asociados; eso no impide usar los demás.
 
@@ -100,10 +100,10 @@ En Linux se comprueba también el directorio de trabajo del proceso. Si una
 instalación portable de macOS arranca desde otra carpeta, selecciona directamente
 su carpeta de configuración.
 
-PepoMote mantiene el orden de los servidores DSU ya configurados y usa el índice
+RevolutionMote+ mantiene el orden de los servidores DSU ya configurados y usa el índice
 de mando que corresponde a su servidor. Por eso el mando puede aparecer en Eden
 como **UDP Controller 4** u otro número, en lugar de **UDP Controller 0**.
-Si ya hay ocho servidores, PepoMote pide liberar uno antes de configurar nada.
+Si ya hay ocho servidores, RevolutionMote+ pide liberar uno antes de configurar nada.
 
 ## Comprobar esta compilación
 

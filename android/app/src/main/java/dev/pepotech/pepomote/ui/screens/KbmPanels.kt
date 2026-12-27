@@ -59,7 +59,9 @@ internal fun KbmSurface(
     gestures: Boolean,
     threeFingerMode: String,
     modifier: Modifier,
-    androidTarget: Boolean = false
+    androidTarget: Boolean = false,
+    directTouch: Boolean = false,
+    invertScroll: Boolean = false
 ) {
     val touchpad: @Composable (Modifier) -> Unit = { m ->
         BoxWithConstraints(m) {
@@ -73,7 +75,9 @@ internal fun KbmSurface(
                 gestures = gestures,
                 threeFingerMode = threeFingerMode,
                 showGestureHint = panel == KbmPanel.Touchpad,
-                androidTarget = androidTarget
+                androidTarget = androidTarget,
+                directTouch = directTouch,
+                invertScroll = invertScroll
             )
         }
     }

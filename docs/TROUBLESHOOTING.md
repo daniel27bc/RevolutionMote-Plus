@@ -5,7 +5,7 @@ Se completa con cada hito. Esqueleto:
 ## El móvil no encuentra el PC
 
 1. Móvil y PC en la misma red (el Wi-Fi de invitados NO vale: aísla clientes).
-2. Firewall de Windows: permite PepoMote en redes privadas (pregunta en el primer arranque).
+2. Firewall de Windows: permite RevolutionMote+ en redes privadas (pregunta en el primer arranque).
 3. Firewall de Linux: muchas distros (CachyOS, Fedora, openSUSE…) traen ufw o
    firewalld activados y descartan TODO lo entrante — el receptor arranca
    perfecto pero ningún paquete del móvil llega. El receptor lo detecta: la
@@ -23,15 +23,15 @@ Se completa con cada hito. Esqueleto:
    Si el diálogo de contraseña no aparece (sesión sin agente de polkit), la
    ventana enseña estos comandos con un botón para copiarlos. Más en
    [docs/LINUX.md](LINUX.md).
-4. Si el mDNS está roto en tu router, PepoMote prueba solo el broadcast; si tampoco, teclea la IP:puerto que muestra el receptor bajo el QR.
+4. Si el mDNS está roto en tu router, RevolutionMote+ prueba solo el broadcast; si tampoco, teclea la IP:puerto que muestra el receptor bajo el QR.
 5. Último recurso: hotspot del móvil + PC conectado a él. Funciona siempre.
 
 ## «Vuelve a escanear el QR» al darle a Conectar
 
 El PC ya no reconoce el emparejamiento que guarda el móvil. El secreto del QR
 vive en `token.txt`, en la carpeta de configuración del receptor (Windows:
-`%APPDATA%\pepotech\PepoMote\config`; Linux: `~/.config/pepomote`), y ha
-cambiado: PepoMote reinstalado o restablecido, carpeta borrada, o el receptor
+`%APPDATA%\daniel27bc\RevolutionMote\config`; Linux: `~/.config/revolutionmote`), y ha
+cambiado: RevolutionMote+ reinstalado o restablecido, carpeta borrada, o el receptor
 lanzado con otra carpeta de configuración (`PEPOMOTE_CONFIG_DIR`). No hay nada
 que reparar: escanea el QR otra vez.
 
@@ -41,7 +41,7 @@ que reparar: escanea el QR otra vez.
   Ajustes → «Vincular con otro PC».
 - Linux móvil: lo mismo con la pantalla Conectar (elige tu PC y teclea el
   código nuevo de 4 dígitos que hay bajo el QR).
-- En el PC, la ventana de PepoMote dice qué móvil ha llegado con un QR antiguo.
+- En el PC, la ventana de RevolutionMote+ dice qué móvil ha llegado con un QR antiguo.
 
 ## Linux: «Sin permiso para mover el cursor (/dev/uinput)» o «el módulo uinput no está cargado»
 
@@ -86,25 +86,25 @@ funciona, avisa con una notificación de escritorio. Los motivos de siempre:
   máquina virtual sin 3D): el log dice «failed to find a matching
   configuration» o «NoGlutinConfigs». El relanzamiento con software lo
   cubre si Mesa está instalado (`libgl1-mesa-dri` / `mesa-dri-drivers`).
-- **Falta una biblioteca**: `PepoMote --diag` → sección «Bibliotecas» dice
+- **Falta una biblioteca**: `RevolutionMote+ --diag` → sección «Bibliotecas» dice
   cuál (`libxkbcommon.so.0`, `libEGL.so.1`, `libasound.so.2`…) y qué paquete
   instalar según la distro está en [docs/LINUX.md](LINUX.md).
 - **glibc antigua** (Ubuntu 20.04, Debian 11, RHEL 8/9): «GLIBC_2.34 not
   found» al lanzarlo desde un terminal; el binario necesita glibc 2.35 o más
   nueva, y no hay log porque el proceso ni arranca.
 - **Otra copia ya abierta**: la nueva le pide a la primera que se muestre y
-  se retira (el log dice «Ya hay un PepoMote escuchando»); si la primera no
+  se retira (el log dice «Ya hay un RevolutionMote+ escuchando»); si la primera no
   contesta, la nueva arranca igual.
 - **Cerrar la ventana = salir**: en Linux no hay bandeja; minimízala para
   dejarlo corriendo.
 
-Si sigue sin abrir: `PepoMote --diag` y pega el informe en un issue, junto con
+Si sigue sin abrir: `RevolutionMote+ --diag` y pega el informe en un issue, junto con
 `receptor.log`. `PEPOMOTE_NO_UI_FALLBACK=1` desde un terminal enseña el error
 tal cual, sin relanzamientos.
 
 ## Linux: el diálogo «Se requiere autenticación para ejecutar /bin/sh como superusuario»
 
-Es PepoMote (pkexec) pidiendo permiso para dos cosas, una sola vez y cada una
+Es RevolutionMote+ (pkexec) pidiendo permiso para dos cosas, una sola vez y cada una
 por su cuenta: la regla udev y el módulo uinput para mover el cursor, y el
 puerto 26761 (y mDNS) en el firewall. La tarjeta de arriba de la ventana lo
 explica antes de que salte, cuenta atrás incluida; «Ahora no» lo deja para el
@@ -126,7 +126,7 @@ todo lo demás sigue) y un pánico en un hilo secundario ya no cierra el
 receptor: queda en el log y en la ventana. Si te pasa algo parecido:
 
 - El log: `~/.config/pepomote/receptor.log` (Windows:
-  `%APPDATA%\pepotech\PepoMote\config\receptor.log`). Arranque, sesión,
+  `%APPDATA%\pepotech\RevolutionMote+\config\receptor.log`). Arranque, sesión,
   inyección elegida, móviles que entran y salen, firewall, puertos y pánicos
   (hilo, mensaje y archivo:línea).
 - `./PepoMote-x86_64.AppImage --diag` (Windows: `PepoMote.exe --diag > diag.txt`)
@@ -165,7 +165,7 @@ En Windows y macOS entra cualquier carácter. En Linux depende del escritorio:
   tildes, ñ y emoji incluidos.
 - **X11** (Mint, XFCE, Cinnamon, MATE, i3…): entra todo también.
 - **GNOME o KDE en Wayland**: el sistema solo deja escribir lo que esté en tu
-  disposición de teclado. PepoMote escribe lo que puede, cambia lo que tiene
+  disposición de teclado. RevolutionMote+ escribe lo que puede, cambia lo que tiene
   equivalente (`ñ` → `n`) y **te avisa en el móvil** de lo que no pudo
   escribir. No hay forma de arreglarlo sin pedirte permisos de escritorio
   remoto en cada sesión.
@@ -191,7 +191,7 @@ Unisoc) no llevan giroscopio de verdad y exponen uno «virtual» sacado del
 acelerómetro: da un rotation vector y algo de giro vertical, pero nada de
 horizontal, y además puede tener deriva, retardo o inconsistencias.
 
-Qué hace PepoMote (con la app y el receptor actualizados):
+Qué hace RevolutionMote+ (con la app y el receptor actualizados):
 
 - Detecta si el giroscopio es real. Si no lo es, la primera vez que entras en
   modo puntero te lo dice y pasa a **apuntar por inclinación**: inclinas el
@@ -228,7 +228,7 @@ real del escritorio (Wayland xdg-output o X11 xrandr).
 
 Nota: con los monitores en "L" o "T" quedan zonas sin pantalla dentro del
 rectángulo que las envuelve; si apuntas a una de esas zonas, el cursor cae en
-el borde de la pantalla más próxima (lo coloca el escritorio, no PepoMote).
+el borde de la pantalla más próxima (lo coloca el escritorio, no RevolutionMote+).
 
 ## En Dolphin el móvil entra como "Jugador 2" y no puedo activar Dolphin
 
@@ -286,12 +286,12 @@ mando, y el táctil llega por ese DSU. Si algo no va:
 - **Controller 1 en Cemu no es un GamePad** (aviso «Cemu: el mando 1 no es un
   GamePad»): el táctil de la Wii U solo existe en el GamePad emulado. En Cemu
   → Configuración de mandos → Controller 1 → emulated controller **Wii U
-  GamePad**, con tu mando dentro; PepoMote añadirá el DSU del móvil al
+  GamePad**, con tu mando dentro; RevolutionMote+ añadirá el DSU del móvil al
   reconfigurar (con Cemu cerrado).
 - **Tu mando ha desaparecido de Cemu**: mira `controller0.xml.pepomote.bak`
   en `controllerProfiles`: es tu perfil tal cual, que vuelve solo al irse el
   móvil o al apagar la opción. Si no vuelve, cópialo tú encima.
-- **«El receptor no conoce la pantalla completa»**: el PC lleva un PepoMote
+- **«El receptor no conoce la pantalla completa»**: el PC lleva un RevolutionMote+
   anterior a 1.6, que escribe el perfil de siempre con el móvil como mando;
   actualiza el receptor.
 - El móvil sigue en modo Wii U como GamePad: con «Mando de Wii» o como
@@ -300,16 +300,16 @@ mando, y el táctil llega por ese DSU. Si algo no va:
 ## «El puerto 26760/26761 está ocupado»
 
 Otro programa tenía abierto el puerto del servidor DSU (26760: DS4Windows,
-BetterJoy, otro servidor cemuhook, o un PepoMote antiguo que se quedó
-colgado) o el del móvil (26761). Desde 1.3 PepoMote averigua qué proceso lo
+BetterJoy, otro servidor cemuhook, o un RevolutionMote+ antiguo que se quedó
+colgado) o el del móvil (26761). Desde 1.3 RevolutionMote+ averigua qué proceso lo
 tiene, lo cierra y recupera el puerto; la ventana dice a quién ha cerrado
 («Puerto UDP 26760 estaba ocupado por DS4Windows.exe: lo he cerrado…»). Si
 no puede (el otro programa va como administrador), te lo dice con su nombre:
-ciérralo tú y vuelve a abrir PepoMote. Si el mando iba «a la vez» a otro
+ciérralo tú y vuelve a abrir RevolutionMote+. Si el mando iba «a la vez» a otro
 servidor DSU, Dolphin puede haber estado hablando con ese otro y no con
-PepoMote: al recuperar el puerto, reinicia Dolphin.
+RevolutionMote+: al recuperar el puerto, reinicia Dolphin.
 
-Justo después de una actualización en caliente (o de cerrar PepoMote y volver
+Justo después de una actualización en caliente (o de cerrar RevolutionMote+ y volver
 a abrirlo enseguida) el puerto del móvil puede seguir un instante en manos del
 receptor que acaba de cerrarse. Hasta la 1.13.0 el receptor nuevo se rendía a
 la primera y se quedaba sin puntero (el pie de la ventana decía «Inyección:
@@ -324,7 +324,7 @@ siempre es una de estas: el móvil no está en modo Dolphin; Dolphin estaba
 abierto cuando se configuró (ciérralo y ábrelo: desde 1.3 lo pendiente se
 escribe solo al cerrarse); es un juego de GameCube; o ese Dolphin es portable
 y guarda su configuración junto al exe: compara la carpeta que dice la
-ventana de PepoMote con Dolphin → Archivo → Abrir carpeta de usuario, y si no
+ventana de RevolutionMote+ con Dolphin → Archivo → Abrir carpeta de usuario, y si no
 coinciden, Ajustes → Carpeta de Dolphin → Detectar. Detalle en
 `docs/SETUP-DOLPHIN.md`.
 
@@ -332,7 +332,7 @@ coinciden, Ajustes → Carpeta de Dolphin → Detectar. Detalle en
 
 Con el modo Wii U activo en el móvil, la ventana del PC debe decir «Cemu
 (Wii U): 1 cliente(s) DSU» en cuanto Cemu arranca: si no, Cemu no está
-leyendo nuestro perfil. Causas: PepoMote no encontró Cemu («No encuentro Cemu
+leyendo nuestro perfil. Causas: RevolutionMote+ no encontró Cemu («No encuentro Cemu
 en este equipo»: Ajustes → Carpeta de Cemu → Detectar, o abre Cemu una vez y
 la aprende); Cemu estaba abierto cuando entró el móvil («Cemu está abierto:
 ciérralo…»: ciérralo, pulsa Configurar Cemu y vuelve a abrirlo); o el perfil
@@ -341,7 +341,7 @@ debe ser Wii U GamePad con DSUController «Controller 1»). Detalles en
 `docs/SETUP-CEMU.md`.
 
 Con **varios móviles como Mando de Wii** (Mario Party 10) y ninguno como
-GamePad, PepoMote deja igualmente un Wii U GamePad en el Controller 1,
+GamePad, RevolutionMote+ deja igualmente un Wii U GamePad en el Controller 1,
 manejado por el teclado del PC (o tu mando real si lo tenías ahí), y pone los
 Mandos de Wii en los Controller 2, 3…: Cemu necesita ese GamePad, y con un
 dispositivo detrás (uno sin dispositivo cuenta como desconectado), para
@@ -358,27 +358,27 @@ apaisado (desde 1.8.5; en modo puntero no aparece porque el PC no le da uso).
 
 ## «Cemu (Wii U): 0 cliente(s) DSU» con Cemu abierto
 
-Si PepoMote se cerró o se reinició mientras Cemu estaba abierto, Cemu deja de
+Si RevolutionMote+ se cerró o se reinició mientras Cemu estaba abierto, Cemu deja de
 preguntar por los mandos DSU y no vuelve a intentarlo: cierra Cemu y ábrelo
-otra vez (con PepoMote ya en marcha). Lo mismo si ves que el juego no responde
+otra vez (con RevolutionMote+ ya en marcha). Lo mismo si ves que el juego no responde
 al móvil aunque el PC diga «Modo Wii U».
 
 ## El móvil no enseña la pantalla del GamePad (doble pantalla)
 
 El hueco central del GamePad dice el motivo: «Cemu no está abierto» o «Abre la
 vista del GamePad en Cemu (Options → Separate GamePad view)». Minimizada no se
-puede capturar: PepoMote la restaura al fondo (sin robar el foco) mientras el
+puede capturar: RevolutionMote+ la restaura al fondo (sin robar el foco) mientras el
 móvil pida la pantalla. Que no la veas en el PC es lo normal: con un móvil en
 modo Wii U la ventana se queda escondida detrás de la de Cemu (sin botón en la
 barra de tareas), porque la pantalla es para el móvil.
-PepoMote deja `open_pad = true` en el settings.xml de Cemu al configurarlo, así
+RevolutionMote+ deja `open_pad = true` en el settings.xml de Cemu al configurarlo, así
 que la ventana GamePad View se abre sola al arrancar Cemu; si la cerraste,
 vuelve a abrirla desde ese menú. En Linux la captura es X11 (vale XWayland):
 con Cemu nativo en Wayland, lánzalo con `GDK_BACKEND=x11`.
 
 **«Cemu está abierto como administrador…» (Windows):** Cemu se abrió como
 administrador (algunas guías, incluida la wiki de Cemu, lo aconsejan) y
-PepoMote no, y Windows no deja a un programa normal tocar las ventanas de uno
+RevolutionMote+ no, y Windows no deja a un programa normal tocar las ventanas de uno
 elevado: ni esconder la GamePad View ni escribirle, y en Windows 10 y en
 Windows 11 anteriores a 24H2 tampoco capturarla (en 24H2 la imagen llega
 igual). Hasta la 1.13.2 el móvil decía entonces «Abre la vista del
@@ -394,7 +394,7 @@ aconseja ahí.
 Es cosa de Cemu: su teclado en pantalla (nombre del jugador, mensajes…) solo
 acepta teclas del PC, no toques. Pulsa el botón **Teclado** del móvil (modo
 Wii U), escribe y **Aceptar**. En Linux, el texto entra por el teclado virtual
-de PepoMote: la ventana de Cemu tiene que tener el foco. Si el móvil avisa de
+de RevolutionMote+: la ventana de Cemu tiene que tener el foco. Si el móvil avisa de
 que «Cemu está abierto como administrador», Windows no deja que las teclas le
 lleguen: ábrelo normal (sección anterior).
 
@@ -437,7 +437,7 @@ atrás (pasa sin que uno lo note), el cursor lo hace también, porque el cursor
 es la mano. Si aun así notas algo raro,
 grábalo y mándalo: arranca el receptor con la variable de entorno
 `PEPOMOTE_RECORD=C:\ruta\gesto.bin`, repite el gesto, cierra el receptor y
-pasa el archivo por `PepoMote --replay gesto.bin` (saca un CSV con lo que
+pasa el archivo por `RevolutionMote+ --replay gesto.bin` (saca un CSV con lo que
 llegó del móvil y lo que salió del motor, paquete a paquete).
 
 En **modo relativo** (Ajustes → apuntado absoluto desactivado) Windows aplica
@@ -466,7 +466,7 @@ sin parar crecía sin tope.
 2. O deja el móvil quieto unos segundos.
 3. Si vuelve a pasar, grábalo y mándalo: arranca el receptor con
    `PEPOMOTE_RECORD=C:\ruta\sesion.bin`, juega hasta que se tuerza, cierra el
-   receptor y pasa el archivo por `PepoMote --replay sesion.bin`. Al terminar
+   receptor y pasa el archivo por `RevolutionMote+ --replay sesion.bin`. Al terminar
    imprime una línea con el **roll máximo del marco propio** y cuánto tiempo
    estuvo congelado; con eso se ve al instante si es esto.
 
@@ -487,7 +487,7 @@ entrada desde un programa normal.
 
 Casi siempre es **Dolphin**: ignora el mando (también el DSU del móvil) en
 cuanto su ventana pierde el foco, salvo que tenga marcado «Background Input»
-en la configuración de mandos. Desde 1.6 PepoMote lo deja activado al
+en la configuración de mandos. Desde 1.6 RevolutionMote+ lo deja activado al
 configurar Dolphin (`[Input] BackgroundInput = True` en `Dolphin.ini`): con
 Dolphin cerrado, entra en modo Dolphin y vuelve a abrirlo. Si es el propio
 receptor el que se para al pasar a segundo plano: desde 1.6 se excluye del
@@ -545,32 +545,32 @@ en el siguiente reposo sin vibrar.
 Cuánto mete el motor de TU móvil no se sabe desde aquí: depende del motor,
 de la carcasa y de la mano. Para medirlo: arranca el receptor con
 `PEPOMOTE_RECORD=C:\ruta\vibra.bin`, juega a algo que vibre y deja el móvil
-quieto en la mano mientras vibra; `PepoMote --replay vibra.bin` saca un CSV
+quieto en la mano mientras vibra; `RevolutionMote+ --replay vibra.bin` saca un CSV
 con la columna `vibrando` y los tres ejes del giroscopio: lo que lea el
 giroscopio quieto mientras `vibrando` sea 1 es el sesgo del motor. Si el
 cursor se sigue yendo con la 1.13, manda esa grabación en una incidencia.
 
 ## Windows: la ventana no aparece (solo se ve en el Administrador de tareas o en la bandeja)
 
-Síntoma (hasta la 1.13.2): al abrir PepoMote «se abre un momento y se
-cierra»; en el Administrador de tareas sale PepoMote y en la bandeja (junto
+Síntoma (hasta la 1.13.2): al abrir RevolutionMote+ «se abre un momento y se
+cierra»; en el Administrador de tareas sale RevolutionMote+ y en la bandeja (junto
 al reloj) está su icono, pero la ventana no aparece ni pulsándolo.
 
 Había dos causas, arregladas después de la 1.13.2:
 
-1. **La ventana cerrada con la X no volvía.** La X no cierra PepoMote: lo
+1. **La ventana cerrada con la X no volvía.** La X no cierra RevolutionMote+: lo
    esconde en la bandeja para que el móvil siga conectado. Para enseñarla
-   otra vez, PepoMote buscaba su ventana por el título, «PepoMote», y cogía la
+   otra vez, RevolutionMote+ buscaba su ventana por el título, «RevolutionMote+», y cogía la
    primera de cualquier programa. En Windows 10 el Explorador abierto en una
-   carpeta llamada «PepoMote» (donde mucha gente guarda el exe) se titula
+   carpeta llamada «RevolutionMote+» (donde mucha gente guarda el exe) se titula
    igual, así que el aviso iba a esa ventana (y hasta la desmaximizaba), y ni
    el icono de la bandeja ni volver a abrir el exe la sacaban: la segunda
    copia le pasa el aviso a la primera y se cierra al momento.
-   Ahora PepoMote enseña siempre su propia ventana, la trae delante y no toca
+   Ahora RevolutionMote+ enseña siempre su propia ventana, la trae delante y no toca
    las de otros programas. La primera vez que pulsas la X avisa de que sigue
    en la bandeja (con «Salir del todo» si lo que querías era cerrarlo), y si
    no hay icono en la bandeja la X minimiza.
-2. **PCs sin OpenGL 2.0.** PepoMote pintaba solo con OpenGL. Sin el driver de
+2. **PCs sin OpenGL 2.0.** RevolutionMote+ pintaba solo con OpenGL. Sin el driver de
    la tarjeta gráfica (el «Adaptador de pantalla básico de Microsoft»:
    Windows recién instalado o recortado sin Windows Update, gráficas muy
    antiguas, máquinas virtuales, escritorio remoto) Windows solo trae un
@@ -586,7 +586,7 @@ Había dos causas, arregladas después de la 1.13.2:
    pinta, sale un mensaje con lo que pasa y dónde está el log. Y salir ya no
    deja iconos fantasma en la bandeja.
 
-`receptor.log` (`%APPDATA%\pepotech\PepoMote\config`) dice qué gráfica tiene
+`receptor.log` (`%APPDATA%\pepotech\RevolutionMote+\config`) dice qué gráfica tiene
 el PC («Gráfica: …», con «OpenGL del fabricante: no» si falta el driver), qué
 contestó la sonda y con qué pintó («Ventana: primer fotograma pintado
 (intento 1 · Direct3D 12 · Microsoft Basic Render Driver (por CPU, WARP))»).
@@ -594,12 +594,12 @@ contestó la sonda y con qué pintó («Ventana: primer fotograma pintado
 Para forzar uno (soporte): la variable `PEPOMOTE_UI_RENDERER=direct3d` u
 `opengl`.
 
-## Windows: la ventana de PepoMote sale negra
+## Windows: la ventana de RevolutionMote+ sale negra
 
 Síntoma (1.12.0): la ventana se abre pero está entera en negro, sin ni
 siquiera el fondo gris o blanco, y el móvil se queda en «Conectando…». En
-`receptor.log` (`%APPDATA%\pepotech\PepoMote\config`) está la línea
-«PepoMote 1.12.0 arranca…» pero no «Ventana: primer fotograma pintado».
+`receptor.log` (`%APPDATA%\pepotech\RevolutionMote+\config`) está la línea
+«RevolutionMote+ 1.12.0 arranca…» pero no «Ventana: primer fotograma pintado».
 
 Por qué: la 1.12 le preguntaba al driver del mando virtual (ViGEmBus) antes
 de pintar el primer fotograma, y el móvil, al conectar, esperaba a esa misma
@@ -618,7 +618,7 @@ fotograma a los 15 s» con lo que la está frenando.
 
 Si te pasa con la 1.12: Configuración → Aplicaciones → «Nefarius Virtual
 Gamepad Emulation Bus» → Modificar (reparar) o Desinstalar, reinicia si lo
-pide y vuelve a abrir PepoMote; o instala ViGEmBus 1.22.0 desde su página.
+pide y vuelve a abrir RevolutionMote+; o instala ViGEmBus 1.22.0 desde su página.
 Si sigue negra, manda `receptor.log` en un issue (en 1.12, `PepoMote.exe
 --diag` puede colgarse por lo mismo: eso también lo confirma).
 
@@ -639,17 +639,17 @@ anterior y lo apunta), y un vigilante deja en `receptor.log` «Ventana: sin
 repintar desde hace N s · último paso: …» (a los 10 s, a los 60 s y luego
 cada 10 min) y «Ventana: vuelve a repintar» si se recupera. Al abrir el
 exe otra vez con la ventana negra, la copia abierta apunta cómo está
-(«Otra copia de PepoMote pide mostrar la ventana · último fotograma hace
+(«Otra copia de RevolutionMote+ pide mostrar la ventana · último fotograma hace
 N s · último paso: …»), y `PepoMote.exe --diag` se lo pregunta por el
 cerrojo de instancia única y lo imprime en «Receptor abierto:», aunque su
 ventana esté colgada.
 
 Si te pasa: con la ventana negra a la vista, `PepoMote.exe --diag > diag.txt`
 desde una consola en la carpeta del exe, y manda `diag.txt` y
-`receptor.log` (`%APPDATA%\pepotech\PepoMote\config`) en un issue, con
+`receptor.log` (`%APPDATA%\pepotech\RevolutionMote+\config`) en un issue, con
 la versión de Windows y la tarjeta gráfica, y si el móvil conecta y mueve
 el puntero aunque la ventana esté negra (entonces es solo la ventana; el
-receptor sigue vivo). Para cerrar PepoMote no hace falta el Administrador
+receptor sigue vivo). Para cerrar RevolutionMote+ no hace falta el Administrador
 de tareas: cerrar la ventana la esconde en la bandeja; «Salir» está en el
 menú del icono.
 
@@ -660,7 +660,7 @@ menú del icono.
 
 ## Latencia jugando en Dolphin
 
-PepoMote añade lo mismo que en modo puntero (~10-20 ms en LAN 5 GHz). Si notas
+RevolutionMote+ añade lo mismo que en modo puntero (~10-20 ms en LAN 5 GHz). Si notas
 retardo, casi siempre viene de la cadena de vídeo, no del mando:
 
 1. **La TV**: activa el "Modo juego" de la tele. Una TV en modo normal mete
@@ -680,13 +680,13 @@ Más en [MOBILE-LINUX.md](MOBILE-LINUX.md).
 
 ## Android mata la conexión al apagar la pantalla
 
-PepoMote usa un servicio en primer plano con wakelock; concédele la exención de optimización de batería cuando la pida. En OEMs agresivos (Xiaomi, Huawei…): dontkillmyapp.com/<tu-marca>.
+RevolutionMote+ usa un servicio en primer plano con wakelock; concédele la exención de optimización de batería cuando la pida. En OEMs agresivos (Xiaomi, Huawei…): dontkillmyapp.com/<tu-marca>.
 
-## Android: la notificación de PepoMote
+## Android: la notificación de RevolutionMote+
 
 Con la app en pantalla no hay notificación: el enlace va en un servicio
 normal. Al irte a otra app o apagar la pantalla, el servicio sube a primer
-plano y aparece la notificación «PepoMote · Conectado a …» (con
+plano y aparece la notificación «RevolutionMote+ · Conectado a …» (con
 «Desconectar»), que es lo que impide que Android duerma la conexión. Desde
 Android 13 se puede deslizar (el enlace sigue); en Android 12 o anterior el
 sistema no deja quitar la de un servicio en primer plano, y se va sola al
@@ -814,7 +814,7 @@ del PC; el log y `--diag` siempre en español.
 
 Falta el permiso de **Accesibilidad** (así funciona cualquier app que mueva
 el ratón en macOS). La ventana enseña una tarjeta con **Abrir Ajustes →
-Accesibilidad**: marca PepoMote en la lista y vuelve; se activa solo, sin
+Accesibilidad**: marca RevolutionMote+ en la lista y vuelve; se activa solo, sin
 reiniciar, y el pie pasa a «Inyección: CGEvent». Si quitas el permiso, la
 tarjeta vuelve. Como cada versión va firmada con el mismo certificado, el
 permiso se conserva al actualizar. Más en [MACOS.md](MACOS.md).
@@ -824,14 +824,14 @@ permiso se conserva al actualizar. Más en [MACOS.md](MACOS.md).
 La captura de la ventana GamePad View necesita **Grabación de pantalla**
 (Ajustes del Sistema → Privacidad y seguridad) y macOS solo lo aplica al
 reiniciar la app: la tarjeta de la ventana tiene **Abrir Ajustes** y
-**Reiniciar PepoMote**. Además: Options → Separate GamePad view en Cemu, y la
+**Reiniciar RevolutionMote+**. Además: Options → Separate GamePad view en Cemu, y la
 ventana GamePad View **no minimizada** (tapada por otra sí se captura). En
-macOS 15 o más, el sistema recuerda cada mes que PepoMote captura la ventana
+macOS 15 o más, el sistema recuerda cada mes que RevolutionMote+ captura la ventana
 de Cemu: **Permitir**.
 
-## macOS: «Apple no ha podido verificar "PepoMote"» al abrirlo
+## macOS: «Apple no ha podido verificar "RevolutionMote+"» al abrirlo
 
-PepoMote no está notarizado (cuenta de desarrollador de pago). Una vez por
+RevolutionMote+ no está notarizado (cuenta de desarrollador de pago). Una vez por
 versión descargada: en macOS 15/26, **Listo** → Ajustes del Sistema →
 Privacidad y seguridad → abajo del todo **Abrir igualmente** → **Abrir**; en
 macOS 13/14, Control-clic sobre la app → **Abrir**. Por terminal:
@@ -839,9 +839,9 @@ macOS 13/14, Control-clic sobre la app → **Abrir**. Por terminal:
 
 ## macOS: el móvil no encuentra el Mac
 
-Permiso de **Red local** para PepoMote (macOS 15 o más lo pregunta al
+Permiso de **Red local** para RevolutionMote+ (macOS 15 o más lo pregunta al
 arrancar; si dijiste que no: Ajustes → Privacidad y seguridad → Red local),
-misma Wi-Fi, y el firewall del Mac con «Permitir» para PepoMote. El
+misma Wi-Fi, y el firewall del Mac con «Permitir» para RevolutionMote+. El
 autodescubrimiento (mDNS) puede no funcionar en algún Mac: el **QR** funciona
 igual. Informe: `/Applications/PepoMote.app/Contents/MacOS/PepoMote --diag`.
 
@@ -875,28 +875,28 @@ Guía completa: [SETUP-SWITCH.md](SETUP-SWITCH.md).
 ## RetroArch
 
 - **No aparece RetroArch en el móvil:** tanto el mando como el receptor (PC o servidor Android) deben incluir esta integración. El receptor lo anuncia como `retroarch` en sus modos; los servidores Android anteriores no lo ofrecen.
-- **Servidor Android: «Esperando a que RetroArch responda»:** RetroArch solo atiende la red mientras está delante. Activa Comandos de red y RetroPad de red en Ajustes → Red, con «Mostrar ajustes avanzados» activado, y guarda en Menú principal → Archivo de configuración → Guardar configuración actual. Sal de RetroArch y vuelve a abrirlo. Android no deja que PepoMote toque `Android/data`. Ver [ANDROID-SERVER.md](ANDROID-SERVER.md#retroarch).
+- **Servidor Android: «Esperando a que RetroArch responda»:** RetroArch solo atiende la red mientras está delante. Activa Comandos de red y RetroPad de red en Ajustes → Red, con «Mostrar ajustes avanzados» activado, y guarda en Menú principal → Archivo de configuración → Guardar configuración actual. Sal de RetroArch y vuelve a abrirlo. Android no deja que RevolutionMote+ toque `Android/data`. Ver [ANDROID-SERVER.md](ANDROID-SERVER.md#retroarch).
 - **Servidor Android: conexión comprobada pero los botones no funcionan:** la respuesta comprueba los comandos de red; activa también RetroPad de red y RetroPad de red del usuario 1 (y los demás jugadores) en RetroArch. Puedes abrir «Ver la guía otra vez» desde el panel.
 - **Servidor Android: el móvil no cambia al mando de la consola:** enlaza la carpeta RetroArch (Servidor → RetroArch → Elegir la carpeta RetroArch). Si RetroArch no tiene acceso a todos los archivos, guarda su historial en `Android/data`, que no se puede leer: elige la consola a mano en el móvil.
 - **Servidor Android: no hay Pistola:** el servidor Android no tiene ratón que mover; el selector del móvil no la ofrece y el servidor, si se la piden, mantiene el mando anterior.
-- **«Esperando a RetroArch» en el receptor:** RetroArch no contesta a los comandos de red (UDP 55355). Ciérralo, pulsa **Configurar RetroArch** y ábrelo; en RetroArch, Ajustes → Red → Comandos de red debe estar activado, y Ajustes → Entrada → Mando en red también (PepoMote pone ambos en `retroarch.cfg`, pero solo con RetroArch cerrado, porque lo reescribe al salir).
+- **«Esperando a RetroArch» en el receptor:** RetroArch no contesta a los comandos de red (UDP 55355). Ciérralo, pulsa **Configurar RetroArch** y ábrelo; en RetroArch, Ajustes → Red → Comandos de red debe estar activado, y Ajustes → Entrada → Mando en red también (RevolutionMote+ pone ambos en `retroarch.cfg`, pero solo con RetroArch cerrado, porque lo reescribe al salir).
 - **«Abierto pero no responde a los comandos de red»:** el mando funciona en modo degradado (sin sincronizar con los fotogramas). Activa los comandos de red y reinicia RetroArch.
-- **RetroArch se cierra solo al poco de enlazar:** en la 1.22.2 y anteriores el comando de red `GET_STATUS` cierra RetroArch si el núcleo cargado no está en su lista de información (fallo de RetroArch corregido en enero de 2026). PepoMote solo pregunta el estado a versiones posteriores; si otro programa usa la interfaz de comandos, es él.
+- **RetroArch se cierra solo al poco de enlazar:** en la 1.22.2 y anteriores el comando de red `GET_STATUS` cierra RetroArch si el núcleo cargado no está en su lista de información (fallo de RetroArch corregido en enero de 2026). RevolutionMote+ solo pregunta el estado a versiones posteriores; si otro programa usa la interfaz de comandos, es él.
 - **«Responde» pero el juego no se mueve:** RetroArch pausa el contenido cuando su ventana no está en primer plano (Ajustes → Interfaz → «Pausar el contenido cuando no está activo», `pause_nonactive`); haz clic en su ventana o desactívalo. Menú, capturas y estados funcionan igual con la ventana detrás.
 - **El móvil no cambia al mando de la consola del juego:** el receptor lee el historial de RetroArch (`content_history.lpl`, activado de serie) y la ficha `.info` del núcleo; sin historial, sin ficha y con un nombre de núcleo raro, o con una extensión ambigua en un núcleo multisistema, se queda en el RetroPad completo: elige la consola a mano en el selector del móvil (se recuerda para ese juego). Con RetroArch en el menú sigue el último juego cargado.
 - **Las etiquetas del mando no cuadran con el juego:** son los mapeos por defecto de cada núcleo; con controles remapeados en RetroArch o el dispositivo «Modern» de FBNeo, elige **RetroPad completo**.
 - **El mando no aparece en el juego:** los mandos en red no salen en la lista de dispositivos; se suman al puerto del jugador (Jugador 1 = usuario 1, puerto 55400). Ajustes → Entrada → Usuarios máximos debe ser ≥ el número de móviles.
-- **Un botón se suelta solo o dura un fotograma:** RetroArch en Windows vacía el mando en red en los fotogramas sin datagrama; PepoMote lo esquiva refrescando cada fotograma. Si pasa, la ventana del receptor debe decir «responde»; si dice degradado, ver arriba.
-- **La pistola no apunta:** en el núcleo, Menú rápido → Controles → Puerto 1 → dispositivo de pistola (Zapper, Super Scope, GunCon…); PepoMote mueve el cursor del PC y B/A son los botones 1 y 2 del ratón. En Linux usa el driver de entrada `x11` o `sdl2` si con `udev` no sigue al cursor. Solo apunta el Jugador 1.
+- **Un botón se suelta solo o dura un fotograma:** RetroArch en Windows vacía el mando en red en los fotogramas sin datagrama; RevolutionMote+ lo esquiva refrescando cada fotograma. Si pasa, la ventana del receptor debe decir «responde»; si dice degradado, ver arriba.
+- **La pistola no apunta:** en el núcleo, Menú rápido → Controles → Puerto 1 → dispositivo de pistola (Zapper, Super Scope, GunCon…); RevolutionMote+ mueve el cursor del PC y B/A son los botones 1 y 2 del ratón. En Linux usa el driver de entrada `x11` o `sdl2` si con `udev` no sigue al cursor. Solo apunta el Jugador 1.
 - **No entra el texto:** pon la ventana de RetroArch en primer plano (Windows/macOS la activan solos) y, si el juego usa teclado, el foco de juego (Bloq Despl).
-- **Quiero mi retroarch.cfg de antes:** Restaurar mi retroarch.cfg en el receptor (solo las claves de PepoMote; apaga la autoconfiguración de RetroArch).
+- **Quiero mi retroarch.cfg de antes:** Restaurar mi retroarch.cfg en el receptor (solo las claves de RevolutionMote+; apaga la autoconfiguración de RetroArch).
 
 Guía completa: [SETUP-RETROARCH.md](SETUP-RETROARCH.md).
 
 ## Vibración en los juegos
 
-- **El móvil no vibra con el juego:** mira la tarjeta «Vibración en los juegos» de Ajustes: ahí abajo dice lo que puede hacer el PC conectado. En Windows hace falta el mando virtual, que PepoMote instala él mismo la primera vez que abres su ventana (pide permiso de administrador una vez): si lo cancelaste, en la ventana del receptor está el botón «Instalar el mando virtual». En Linux es el permiso de `/dev/uinput`.
-- **Windows: nunca vi el permiso de administrador:** hasta la 1.13.2 el receptor lo pedía a los pocos milisegundos de arrancar, sin su ventana, y Windows lo dejaba minimizado, parpadeando en la barra de tareas (y al arrancar con Windows, ni eso). Ahora lo pide con la ventana del receptor delante, y arriba, bajo el título, sale «Instalando el mando virtual…» mientras tanto. Si no llegaste a aceptarlo, PepoMote no vuelve a preguntar solo: pulsa «Instalar el mando virtual» en la ventana del receptor (en las tarjetas de Dolphin, Cemu o mando universal). `receptor.log` dice cuándo se pidió y, si no se pide, por qué.
+- **El móvil no vibra con el juego:** mira la tarjeta «Vibración en los juegos» de Ajustes: ahí abajo dice lo que puede hacer el PC conectado. En Windows hace falta el mando virtual, que RevolutionMote+ instala él mismo la primera vez que abres su ventana (pide permiso de administrador una vez): si lo cancelaste, en la ventana del receptor está el botón «Instalar el mando virtual». En Linux es el permiso de `/dev/uinput`.
+- **Windows: nunca vi el permiso de administrador:** hasta la 1.13.2 el receptor lo pedía a los pocos milisegundos de arrancar, sin su ventana, y Windows lo dejaba minimizado, parpadeando en la barra de tareas (y al arrancar con Windows, ni eso). Ahora lo pide con la ventana del receptor delante, y arriba, bajo el título, sale «Instalando el mando virtual…» mientras tanto. Si no llegaste a aceptarlo, RevolutionMote+ no vuelve a preguntar solo: pulsa «Instalar el mando virtual» en la ventana del receptor (en las tarjetas de Dolphin, Cemu o mando universal). `receptor.log` dice cuándo se pidió y, si no se pide, por qué.
 - **Vibra el móvil de otro jugador:** actualiza el receptor. Hasta la 1.12 el PC escribía el mismo número de mando en los perfiles de todos los jugadores, así que la vibración de todos acababa en el Jugador 1.
 - **Vibra demasiado o demasiado poco:** Ajustes → Vibración en los juegos → Alta / Normal / Baja. El botón «Probar» te deja oírlo sin abrir un juego.
 - **No vibra nada y el móvil sí tiene motor:** algunos móviles apagan la vibración con el modo de ahorro de energía o con «No molestar». Compruébalo en los ajustes del sistema.

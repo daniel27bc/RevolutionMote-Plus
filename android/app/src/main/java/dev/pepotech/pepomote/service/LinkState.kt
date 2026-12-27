@@ -202,6 +202,9 @@ object LinkState {
     @Volatile
     var requestClipboard: ((String, String?) -> Unit)? = null
 
+    @Volatile
+    var requestOpenUrl: ((String, String) -> Unit)? = null
+
     internal val microphoneEndpoint = MutableStateFlow<MicrophoneEndpoint?>(null)
 
     internal val clipboardReplies = MutableSharedFlow<ClipboardTransfer.Reply>(extraBufferCapacity = 1)

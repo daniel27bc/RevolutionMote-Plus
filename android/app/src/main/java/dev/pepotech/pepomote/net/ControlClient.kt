@@ -311,6 +311,10 @@ class ControlClient(
         if (confirmedClipboard) ClipboardTransfer.request(id, text)?.let(::sendJson)
     }
 
+    fun requestOpenUrl(id: String, url: String) {
+        if (confirmedClipboard) ClipboardTransfer.requestOpenUrl(id, url)?.let(::sendJson)
+    }
+
     private fun sendJson(obj: JSONObject) = sendLine(obj.toString())
 
     /** Una línea JSON al receptor (el `\n` final se pone aquí). */

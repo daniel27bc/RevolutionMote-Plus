@@ -426,6 +426,46 @@ class ReceiverCoreTest {
         }
     }
 
+    @Test fun servidorAndroidAnunciaYAtiendePortapapelesYEnlaces() {
+        var stored = "inicial"
+        val opened = mutableListOf<String>()
+        val sink = object : ReceiverRemoteSink {
+            override fun onKbm(events: org.json.JSONArray) = dev.pepotech.pepomote.server.remote.RemoteDispatchResult.OK
+            override fun onText(text: String) = dev.pepotech.pepomote.server.remote.RemoteDispatchResult.OK
+            override fun onClipboardGet() = ClipboardOpResult.Ok(stored)
+            override fun onClipboardSet(text: String): ClipboardOpResult { stored = text; return ClipboardOpResult.Ok() }
+            override fun onOpenUrl(url: String): ClipboardOpResult { opened += url; return ClipboardOpResult.Ok() }
+        }
+        ReceiverCore(config().copy(remoteInput = true), sink).use { core ->
+            core.start()
+            Client(core).use { client ->
+                assertTrue(client.ok.getBoolean("clipboard"))
+
+                client.send(JSONObject().put("m", "clipboard").put("id", "c1").put("op", "set").put("text", "Hola tablet ñ"))
+                val setReply = client.read("clipboard")
+                assertEquals("c1", setReply.getString("id"))
+                assertTrue(setReply.getBoolean("ok"))
+                assertEquals("Hola tablet ñ", stored)
+
+                client.send(JSONObject().put("m", "clipboard").put("id", "c2").put("op", "get"))
+                val getReply = client.read("clipboard")
+                assertEquals("c2", getReply.getString("id"))
+                assertTrue(getReply.getBoolean("ok"))
+                assertEquals("Hola tablet ñ", getReply.getString("text"))
+
+                client.send(JSONObject().put("m", "clipboard").put("id", "c3").put("op", "open_url").put("text", "https://example.com"))
+                val openReply = client.read("clipboard")
+                assertTrue(openReply.getBoolean("ok"))
+                assertEquals(listOf("https://example.com"), opened)
+
+                client.send(JSONObject().put("m", "clipboard").put("id", "c4").put("op", "open_url").put("text", "no es url"))
+                val badReply = client.read("clipboard")
+                assertFalse(badReply.getBoolean("ok"))
+                assertEquals("invalid_url", badReply.getString("error"))
+            }
+        }
+    }
+
     private class Client(core: ReceiverCore, hello: JSONObject = hello()) : AutoCloseable {
         private val socket = Socket(loopback, core.snapshot().port).apply { soTimeout = 2200; tcpNoDelay = true }
         private val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))

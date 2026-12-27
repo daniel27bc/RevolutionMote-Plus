@@ -1,18 +1,18 @@
-# SETUP-DOLPHIN — jugar a la Wii con PepoMote
+# SETUP-DOLPHIN — jugar a la Wii con RevolutionMote+
 
 ## Multijugador (v1.1): se configura solo
 
 Conecta el segundo móvil escaneando el MISMO QR: entra como Jugador 2. Con
-Dolphin CERRADO y el modo Dolphin activo, PepoMote deja Dolphin listo por ti:
+Dolphin CERRADO y el modo Dolphin activo, RevolutionMote+ deja Dolphin listo por ti:
 selecciona **Emular el adaptador Bluetooth de la Wii** (con "Acceder
 directamente a un adaptador de Bluetooth" el juego se cierra al arrancar),
 escribe un mando emulado por móvil conectado (Wiimote N = móvil N por orden
-de conexión) con el mapeo PepoMote, deja los demás en «Ninguno» (un mando de
+de conexión) con el mapeo RevolutionMote+, deja los demás en «Ninguno» (un mando de
 más aparece en pantalla en los juegos y molesta), registra el servidor DSU y
 activa **Background Input** (desde 1.6: sin él Dolphin ignora el mando en
 cuanto su ventana pierde el foco). Deja copia `.pepomote.bak` de cada archivo que
 toca. Abre Dolphin y a jugar: cada móvil es su propio Wiimote. Si Dolphin
-estaba abierto, PepoMote lo deja pendiente y lo escribe solo en cuanto lo
+estaba abierto, RevolutionMote+ lo deja pendiente y lo escribe solo en cuanto lo
 cierras (Dolphin pisa su configuración al salir): ciérralo, ábrelo y listo.
 El automatismo se puede apagar en Ajustes. Los pasos manuales de abajo solo
 hacen falta si prefieres mapear a mano.
@@ -25,7 +25,7 @@ portable…», «AppData…»). Un Dolphin portable (RetroBat, LaunchBox, una
 carpeta suelta) se reconoce al verlo abierto; si no, pon la carpeta del
 `Dolphin.exe` en Ajustes → Carpeta de Dolphin → Detectar.
 
-Requisitos: Dolphin 5.0+ reciente (2023 en adelante), PepoMote en el PC y el
+Requisitos: Dolphin 5.0+ reciente (2023 en adelante), RevolutionMote+ en el PC y el
 móvil emparejado. Para el puntero IR completo (acercar el mando a la pantalla
 y el giro del cursor con el roll del móvil) hace falta **Dolphin 2407 o
 posterior** (grupo «Point (Passthrough)» del Wiimote emulado); con uno
@@ -105,7 +105,7 @@ las esquinas entre dos brazos son diagonales y el centro muerto es pequeño.
 
 ## Nunchuk: dos móviles, uno en cada mano
 
-Abre PepoMote en un segundo móvil y toca **Nunchuk**: entra emparejado con el
+Abre RevolutionMote+ en un segundo móvil y toca **Nunchuk**: entra emparejado con el
 mando del Jugador 1 (la ventana del PC lo lista como «J1 · Nunchuk»). En el
 móvil tienes el stick, C y Z; su acelerómetro también llega a Dolphin (agitar
 e inclinar el Nunchuk: boxeo de Wii Sports). El receptor configura solo el
@@ -140,9 +140,9 @@ todo el movimiento va ahora al servidor DSU en `127.0.0.1:26760`.
 
 1. Dolphin → **Opciones → Configuración del mando** (Controllers).
 2. Abajo: **Alternate Input Sources** → marcar **Enable**.
-3. Add server: descripción **PepoMote** (importante: este nombre exacto, el
+3. Add server: descripción **RevolutionMote+** (importante: este nombre exacto, el
    perfil lo referencia), dirección `127.0.0.1`, puerto `26760`. Aceptar.
-4. En la ventana de PepoMote del PC verás "Dolphin: 1 cliente(s) DSU" —
+4. En la ventana de RevolutionMote+ del PC verás "Dolphin: 1 cliente(s) DSU" —
    confirmación de que Dolphin está escuchando.
 
 ## 3. Perfil del Wiimote (una sola vez)
@@ -152,7 +152,7 @@ todo el movimiento va ahora al servidor DSU en `127.0.0.1:26760`.
    - Linux: `~/.config/dolphin-emu/Profiles/Wiimote/` (o el equivalente flatpak)
 2. Dolphin → Controllers → en «Mandos de Wii» marca **Emular el adaptador
    Bluetooth de la Wii** y pon **Wiimote 1 = Emulated Wii Remote** → Configure.
-3. Arriba a la derecha, en **Profile**: elige `PepoMote` → **Load**.
+3. Arriba a la derecha, en **Profile**: elige `RevolutionMote+` → **Load**.
 4. Comprueba en vivo: pestaña **Motion Input** — al mover el móvil, las barras
    de `Accel` y `Gyro` deben moverse; plano sobre la mesa, `Accel Up` marcada.
 

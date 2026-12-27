@@ -172,6 +172,22 @@ object AppPrefs {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("touchGestures", value).apply()
     }
 
+    /** Invertir el sentido del desplazamiento en el touchpad (vertical y horizontal). */
+    fun invertScroll(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("invertScroll", false)
+
+    fun setInvertScroll(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("invertScroll", value).apply()
+    }
+
+    /** Al controlar otro Android: 1 dedo desliza directamente en vez de mover el cursor. */
+    fun androidDirectTouch(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("androidDirectTouch", false)
+
+    fun setAndroidDirectTouch(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("androidDirectTouch", value).apply()
+    }
+
     /** Qué hace deslizar en horizontal con 3 dedos en el touchpad (`windows` o `desktops`). */
     fun threeFingerSwipe(context: Context): String = ThreeFingerSwipeMode.normalize(
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("threeFingerSwipe", ThreeFingerSwipeMode.WINDOWS)

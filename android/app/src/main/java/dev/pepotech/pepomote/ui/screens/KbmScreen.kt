@@ -110,6 +110,8 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
     var inputMode by remember { mutableStateOf(AppPrefs.kbmInputMode(context)) }
     var touchGestures by remember { mutableStateOf(AppPrefs.touchGestures(context)) }
     var threeFingerMode by remember { mutableStateOf(AppPrefs.threeFingerSwipe(context)) }
+    var invertScroll by remember { mutableStateOf(AppPrefs.invertScroll(context)) }
+    var directTouch by remember { mutableStateOf(AppPrefs.androidDirectTouch(context)) }
     var showSettings by remember { mutableStateOf(false) }
     var showClipboard by remember { mutableStateOf(false) }
     // Qué hay en el hueco grande: touchpad, multimedia, numérico o presentar
@@ -239,7 +241,13 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 // Apaisado: el touchpad a la izquierda, a todo lo alto; los
                 // clics, las teclas y el texto a la derecha
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1.25f).fillMaxHeight(), androidTarget)
+                    KbmSurface(
+                        panel, mouse, appBackend, touchGestures, threeFingerMode,
+                        Modifier.weight(1.25f).fillMaxHeight(),
+                        androidTarget = androidTarget,
+                        directTouch = directTouch,
+                        invertScroll = invertScroll
+                    )
                     Column(
                         Modifier
                             .weight(1f)
@@ -247,7 +255,12 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (androidTarget) AndroidNavStrip()
+                        if (androidTarget) {
+                            AndroidNavStrip(directTouch) { next ->
+                                directTouch = next
+                                AppPrefs.setAndroidDirectTouch(context, next)
+                            }
+                        }
                         clicks(Modifier.fillMaxWidth())
                         SpecialKeys()
                         TextSender(inputMode, onInputModeChange, openClipboard)
@@ -255,10 +268,19 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 }
             } else {
                 // El touchpad grande
-                KbmSurface(panel, mouse, appBackend, touchGestures, threeFingerMode, Modifier.weight(1f).fillMaxWidth(), androidTarget)
+                KbmSurface(
+                    panel, mouse, appBackend, touchGestures, threeFingerMode,
+                    Modifier.weight(1f).fillMaxWidth(),
+                    androidTarget = androidTarget,
+                    directTouch = directTouch,
+                    invertScroll = invertScroll
+                )
                 if (androidTarget) {
                     Spacer(Modifier.height(8.dp))
-                    AndroidNavStrip()
+                    AndroidNavStrip(directTouch) { next ->
+                        directTouch = next
+                        AppPrefs.setAndroidDirectTouch(context, next)
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 clicks(Modifier.fillMaxWidth())
@@ -286,7 +308,8 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
         if (showClipboard) {
             ClipboardDialog(
                 ready = transport == KbmTransport.APP && !asking && connected?.supportsClipboard == true,
-                connected = connected != null
+                connected = connected != null,
+                androidTarget = androidTarget
             ) { showClipboard = false }
         }
         if (showSettings) {
@@ -299,6 +322,10 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 SwitchRow(stringResource(R.string.gestures_title), touchGestures, stringResource(R.string.gestures_sub)) {
                     touchGestures = it
                     AppPrefs.setTouchGestures(context, it)
+                }
+                SwitchRow(stringResource(R.string.invert_scroll_title), invertScroll, stringResource(R.string.invert_scroll_sub)) {
+                    invertScroll = it
+                    AppPrefs.setInvertScroll(context, it)
                 }
                 if (touchGestures) {
                     ThreeFingerSwipeSelector(threeFingerMode) {
@@ -326,13 +353,19 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
     }
 }
 
-/** Barra de acciones rápidas cuando el receptor es otro Android (Atrás, Inicio, Recientes, Menú superior). */
+/** Barra de acciones rápidas cuando el receptor es otro Android (Táctil directo, Atrás, Inicio, Recientes, Menú superior). */
 @Composable
-private fun AndroidNavStrip() {
+private fun AndroidNavStrip(directTouch: Boolean, onDirectTouch: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        ModeChip(
+            stringResource(R.string.kbm_android_direct_touch),
+            selected = directTouch,
+            dense = true,
+            toggle = true
+        ) { onDirectTouch(!directTouch) }
         ModeChip(stringResource(R.string.kbm_android_back), selected = false, dense = true) {
             Kbm.button(1, true)
             Kbm.button(1, false)

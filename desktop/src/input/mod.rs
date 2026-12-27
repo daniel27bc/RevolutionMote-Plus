@@ -145,6 +145,10 @@ pub trait Injector: Send {
     fn key(&mut self, key: KeyCode, down: bool);
     /// Rueda en 1/120 de muesca; positivo = rueda hacia delante (scroll arriba).
     fn wheel(&mut self, delta: i32);
+    /// Rueda horizontal en 1/120 de muesca; positivo = derecha, negativo = izquierda.
+    fn wheel_h(&mut self, delta: i32) {
+        let _ = delta;
+    }
     /// Teclea un texto en la ventana con el foco (Intro = `\n`, borrar =
     /// `\u{8}`). Devuelve lo que NO se pudo teclear, para que el móvil que
     /// escribió se entere: nada se pierde en silencio. Vacío = entero y exacto.

@@ -1,4 +1,4 @@
-# SETUP-CEMU — jugar a la Wii U con PepoMote
+# SETUP-CEMU — jugar a la Wii U con RevolutionMote+
 
 Modo **Wii U**: el móvil apaisado es un **Wii U GamePad** para el emulador
 [Cemu](https://cemu.info/) (2.0 o más reciente, Windows y Linux): dos sticks,
@@ -11,7 +11,7 @@ micrófono y el botón TV↔Pad de Cemu. Cemu se configura solo.
    del mando): se abre directamente el GamePad apaisado. La ventana del PC pasa
    a «Modo Wii U (Cemu)» y deja de mover el cursor: todo va al servidor DSU
    (`127.0.0.1:26760`).
-2. Con **Cemu cerrado**, PepoMote escribe en la carpeta de configuración de Cemu
+2. Con **Cemu cerrado**, RevolutionMote+ escribe en la carpeta de configuración de Cemu
    un perfil de mando por móvil conectado:
    `controllerProfiles/controller0.xml` = Jugador 1 (**Wii U GamePad**, con
    movimiento y táctil), `controller1.xml` = Jugador 2 (**Pro Controller**), y
@@ -24,14 +24,14 @@ micrófono y el botón TV↔Pad de Cemu. Cemu se configura solo.
 3. Abre Cemu y juega. Si conectas el móvil después de abrir Cemu también vale:
    Cemu reintenta la conexión DSU solo.
 
-Si Cemu estaba abierto cuando el móvil entró, la ventana de PepoMote (y el
+Si Cemu estaba abierto cuando el móvil entró, la ventana de RevolutionMote+ (y el
 móvil, en un aviso) te lo dice: cierra Cemu y pulsa **Configurar Cemu** (o
 simplemente vuelve a abrirlo cuando el aviso desaparezca). Si en un índice
 había ya un mando tuyo (un gamepad USB, por ejemplo), queda a salvo en
 `controllerN.xml.pepomote.bak` y vuelve solo cuando ese jugador se va. El
 automatismo se apaga en Ajustes («Configurar Cemu automáticamente»).
 
-Dónde busca PepoMote la configuración (las mismas reglas que Cemu):
+Dónde busca RevolutionMote+ la configuración (las mismas reglas que Cemu):
 
 | Instalación | Carpeta |
 |---|---|
@@ -41,7 +41,7 @@ Dónde busca PepoMote la configuración (las mismas reglas que Cemu):
 | Linux | `~/.config/Cemu` (o `$XDG_CONFIG_HOME/Cemu`) |
 | Linux Flatpak | `~/.var/app/info.cemu.Cemu/config/Cemu` |
 
-Para saber si tienes una instalación portable, PepoMote busca `Cemu.exe` (o el
+Para saber si tienes una instalación portable, RevolutionMote+ busca `Cemu.exe` (o el
 AppImage) en los sitios habituales (Escritorio, Descargas, Documentos,
 `C:\Cemu`, Archivos de programa…), y si Cemu está abierto, aprende su carpeta
 y la guarda. Si vive en un sitio raro, escríbela en **Ajustes → Carpeta de
@@ -80,7 +80,7 @@ un Wiimote emulado con su propio pad DSU y su propio puntero. Cemu exige un
 **Wii U GamePad en el mando 1, con un dispositivo detrás**, aunque nadie
 juegue con él (un GamePad sin dispositivo cuenta como desconectado: el juego
 no arranca ni lee los Mandos Wii). Si todos los móviles son Mando de Wii,
-PepoMote deja en `controller0.xml` un GamePad manejado por **el teclado del
+RevolutionMote+ deja en `controller0.xml` un GamePad manejado por **el teclado del
 PC** (o conserva tu GamePad real si tenías uno ahí, y si lo había sustituido
 por un móvil, te lo devuelve) y los Mandos Wii van a `controller1.xml`,
 `controller2.xml`… La ventana del PC lo dice: «mando 1 GamePad por teclado
@@ -117,11 +117,11 @@ Como en el Wii U de verdad, el móvil GamePad enseña la segunda pantalla del
 juego (mapa, inventario, «Tap the screen!», off-TV play…) en su zona central,
 y tocarla es tocar la pantalla del GamePad. Funciona así:
 
-1. PepoMote deja `open_pad = true` en el `settings.xml` de Cemu al configurarlo:
+1. RevolutionMote+ deja `open_pad = true` en el `settings.xml` de Cemu al configurarlo:
    Cemu abre su ventana **GamePad View** (la segunda pantalla) al arrancar. Si
    la cierras, se vuelve a abrir en *Options → Separate GamePad view* (o al
    reconfigurar con Cemu cerrado).
-   **En el PC no la verás**: mientras haya un móvil en modo Wii U, PepoMote la
+   **En el PC no la verás**: mientras haya un móvil en modo Wii U, RevolutionMote+ la
    mantiene escondida detrás de la ventana de Cemu (dentro de su rectángulo,
    justo debajo en el orden de ventanas, sin botón en la barra de tareas ni
    en Alt+Tab), porque la captura necesita que la ventana exista y esté en
@@ -138,8 +138,8 @@ y tocarla es tocar la pantalla del GamePad. Funciona así:
    propio hueco dice por qué («Cemu no está abierto», «Abre la vista del
    GamePad en Cemu…», «Cemu está abierto como administrador…»).
 
-**Abre Cemu normal, sin administrador.** Con Cemu elevado y PepoMote no,
-Windows no deja a PepoMote esconder la GamePad View ni escribirle, y en
+**Abre Cemu normal, sin administrador.** Con Cemu elevado y RevolutionMote+ no,
+Windows no deja a RevolutionMote+ esconder la GamePad View ni escribirle, y en
 Windows 10 y en Windows 11 anteriores a 24H2 tampoco capturarla: el móvil y
 el PC lo dicen. Si Cemu tiene marcado «Ejecutar este programa como
 administrador» (Propiedades de `Cemu.exe`, pestaña Compatibilidad),
@@ -165,10 +165,10 @@ pequeña arriba a la izquierda en iPhone y en Linux móvil (en el GamePad
 normal, «Salir» está dentro de la tarjeta de la pastilla). Los avisos del PC
 siguen saliendo arriba.
 
-Lo que hace el receptor: el móvil se anuncia como «solo pantalla» y PepoMote,
+Lo que hace el receptor: el móvil se anuncia como «solo pantalla» y RevolutionMote+,
 en vez de sustituir tu `controllerProfiles/controller0.xml`, lo **fusiona**:
 conserva tu mando tal cual (con sus botones) y añade el DSU del móvil como
-segundo mando del GamePad emulado, sin movimiento ni botones (`PepoMote J1
+segundo mando del GamePad emulado, sin movimiento ni botones (`RevolutionMote+ J1
 pantalla`); el táctil llega por ese DSU. Deja copia `.pepomote.bak` de tu
 perfil, que vuelve cuando el móvil se va o apagas la opción. Si no tienes
 ningún perfil en Controller 1, escribe el perfil completo de siempre (táctil
@@ -196,7 +196,7 @@ de la tarjeta de la cabecera, y en vertical arriba como siempre): escribe con
 el teclado del móvil y pulsa **Aceptar** (escribe y confirma), **Escribir**
 (escribe sin confirmar) o **Borrar** (borra un carácter en Cemu). El receptor manda las
 teclas a la ventana de Cemu; en Linux las escribe con el teclado virtual de
-PepoMote, así que Cemu debe tener el foco.
+RevolutionMote+, así que Cemu debe tener el foco.
 
 ## Movimiento apaisado
 
@@ -210,7 +210,7 @@ tumbado: girar el móvil = girar el GamePad (Splatoon, Zelda, Mario Kart 8…).
 
 Cemu → Opciones → **Configuración de mandos** → Controller 1 → emulated
 controller **Wii U GamePad** → Controller API **DSUController** (IP `127.0.0.1`,
-puerto `26760`) → Controller 1. Mapeo PepoMote: A = Cross, B = Circle, X =
+puerto `26760`) → Controller 1. Mapeo RevolutionMote+: A = Cross, B = Circle, X =
 Square, Y = Triangle, L = L, R = R, ZL = X-Trigger+, ZR = Y-Trigger+, + =
 Options, − = Share, cruceta = Up/Down/Left/Right, click de sticks = Stick L /
 Stick R, stick izquierdo = X/Y-Axis, stick derecho = X/Y-Rotation, Home =
@@ -223,9 +223,9 @@ copiarlo a `controllerProfiles/`.
 - **Controller 1 aparece desconectado en Cemu**: ¿modo Wii U activo en el
   móvil? ¿«Cemu (Wii U): 1 cliente(s) DSU» en la ventana del PC? El móvil tiene
   que estar conectado (Cemu reintenta solo, sin reiniciar). Si el PC dice
-  «0 cliente(s) DSU» con Cemu abierto, PepoMote se reinició después de abrir
+  «0 cliente(s) DSU» con Cemu abierto, RevolutionMote+ se reinició después de abrir
   Cemu: cierra Cemu y vuelve a abrirlo.
-- **«Cemu está abierto: ciérralo…»**: PepoMote no escribe con Cemu abierto
+- **«Cemu está abierto: ciérralo…»**: RevolutionMote+ no escribe con Cemu abierto
   (al salir, Cemu sobreescribiría la configuración). Ciérralo, pulsa
   **Configurar Cemu** y vuelve a abrirlo.
 - **«No encuentro Cemu en este equipo»**: pon la carpeta de `Cemu.exe` en
@@ -240,10 +240,10 @@ copiarlo a `controllerProfiles/`.
 - **En el móvil no aparece la pantalla del GamePad**: el hueco central dice el
   motivo. Comprueba que Cemu tiene abierta la ventana GamePad View (Options →
   Separate GamePad view; escondida detrás de Cemu es lo normal); minimizada,
-  PepoMote la restaura al fondo él solo; en Wayland, `GDK_BACKEND=x11`.
+  RevolutionMote+ la restaura al fondo él solo; en Wayland, `GDK_BACKEND=x11`.
 - **«Cemu está abierto como administrador…»** (en la pantalla del GamePad o
   al escribir): ciérralo y ábrelo normal, sin administrador. Windows no deja
-  a PepoMote esconder las ventanas de un Cemu elevado ni escribirles, ni
+  a RevolutionMote+ esconder las ventanas de un Cemu elevado ni escribirles, ni
   capturarlas antes de Windows 11 24H2.
 - **El teclado en pantalla de Cemu no hace caso a los toques**: es así en Cemu
   (solo teclas). Usa el botón **Teclado** del móvil.

@@ -139,6 +139,9 @@ open class ServerForegroundService : Service() {
         ReceiverCore(config, object : ReceiverRemoteSink {
             override fun onKbm(events: JSONArray) = RemoteInputHub.dispatchKbm(applicationContext, events)
             override fun onText(text: String) = RemoteInputHub.dispatchText(text)
+            override fun onClipboardGet() = RemoteInputHub.clipboardGet(applicationContext)
+            override fun onClipboardSet(text: String) = RemoteInputHub.clipboardSet(applicationContext, text)
+            override fun onOpenUrl(url: String) = RemoteInputHub.openUrl(applicationContext, url)
         }, onState)
 
     /** Los avisos del receptor, en el idioma de la app. */

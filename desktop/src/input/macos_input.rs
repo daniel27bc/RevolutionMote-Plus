@@ -81,6 +81,7 @@ pub struct MacInjector {
     source: CGEventSource,
     /// (ver `unsafe impl Send` abajo)
     wheel: WheelAcc,
+    wheel_h: WheelAcc,
     /// Rect 0..1 de la pantalla de apuntado dentro del escritorio (`set_screen`).
     target: [f32; 4],
     /// Botones (izquierdo, derecho) que el SO ve pulsados: moviendo con uno
@@ -107,6 +108,7 @@ impl MacInjector {
         Ok(Self {
             source,
             wheel: WheelAcc::default(),
+            wheel_h: WheelAcc::default(),
             target: [0.0, 0.0, 1.0, 1.0],
             held: [false; 2],
             clicks: ClickCounter::new(),
@@ -288,6 +290,17 @@ impl Injector for MacInjector {
             return;
         }
         if let Ok(ev) = CGEvent::new_scroll_event(self.source.clone(), ScrollEventUnit::LINE, 1, notches, 0, 0) {
+            ev.post(CGEventTapLocation::HID);
+        }
+    }
+
+    fn wheel_h(&mut self, delta: i32) {
+        let notches = self.wheel_h.push(delta);
+        if notches == 0 {
+            return;
+        }
+        // En macOS wheel2 positivo desplaza a la izquierda; negamos para + = derecha
+        if let Ok(ev) = CGEvent::new_scroll_event(self.source.clone(), ScrollEventUnit::LINE, 2, 0, -notches, 0) {
             ev.post(CGEventTapLocation::HID);
         }
     }

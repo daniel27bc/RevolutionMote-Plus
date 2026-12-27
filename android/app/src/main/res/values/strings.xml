@@ -588,6 +588,10 @@
     <string name="kbm_touchpad_hint_windows">2 dedos: clic dcho · rueda · zoom · 3 dedos: ventanas · 4 dedos: escritorios</string>
     <string name="kbm_touchpad_hint_desktops">2 dedos: clic dcho · rueda · zoom · 3 dedos: escritorios virtuales</string>
     <string name="kbm_touchpad_hint_android">2 dedos: tocar = Atrás · deslizar = mover/paneles · pellizcar = zoom · 3 dedos: ↑ Recientes · ↓ Notificaciones · 4 dedos: paneles</string>
+    <string name="kbm_touchpad_hint_android_direct">Modo táctil directo: 1 dedo desliza la pantalla y toca · 2 dedos: Atrás / zoom · 3 dedos: Recientes / Notificaciones</string>
+    <string name="kbm_android_direct_touch">Táctil directo</string>
+    <string name="invert_scroll_title">Invertir dirección del desplazamiento</string>
+    <string name="invert_scroll_sub">Cambia el sentido al deslizar en vertical y horizontal en el touchpad</string>
     <string name="kbm_android_back">Atrás</string>
     <string name="kbm_android_home">Inicio</string>
     <string name="kbm_android_recents">Recientes</string>
@@ -889,7 +893,15 @@
     <string name="clipboard_unavailable">No se pudo completar la transferencia. Inténtalo de nuevo.</string>
     <string name="clipboard_waiting">Transfiriendo…</string>
     <string name="clipboard_sent">Texto copiado en el PC.</string>
+    <string name="clipboard_sent_android">Texto copiado en el equipo Android.</string>
     <string name="clipboard_received">Texto copiado en el móvil.</string>
+    <string name="clipboard_to_android">Enviar a este Android</string>
+    <string name="clipboard_from_android">Traer de este Android</string>
+    <string name="clipboard_android_hint">Envía o recibe texto con este dispositivo Android. Si tienes un enlace copiado, puedes abrirlo directamente en su navegador.</string>
+    <string name="clipboard_android_empty">Sin texto disponible. En Android 10 o superior, para traer texto desde el otro equipo, RevolutionMote+ debe estar visible en su pantalla.</string>
+    <string name="clipboard_open_url">Abrir enlace en este Android</string>
+    <string name="clipboard_url_opened">Enlace abierto en el otro equipo.</string>
+    <string name="clipboard_no_url">El portapapeles del móvil no contiene un enlace web válido (http/https).</string>
     <string name="dsu_direct_title">DSU directo</string>
     <string name="dsu_direct_sub">Conecta el móvil al emulador</string>
     <string name="dsu_direct_emulator">Añade la dirección indicada como servidor DSU del emulador y elige el mando 1. Usa la misma red local.</string>

@@ -202,6 +202,75 @@ object RemoteInputHub {
         return RemoteDispatchResult.OK
     }
 
+    /** Escribe texto en el portapapeles local del servidor Android. */
+    fun clipboardSet(context: Context, text: String): dev.pepotech.pepomote.server.core.ClipboardOpResult {
+        if (!dev.pepotech.pepomote.control.ClipboardTransfer.valid(text)) {
+            return dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("invalid_text")
+        }
+        val app = context.applicationContext
+        return runOnMainSync {
+            runCatching {
+                val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    ?: return@runCatching dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("RevolutionMote+", text))
+                dev.pepotech.pepomote.server.core.ClipboardOpResult.Ok()
+            }.getOrElse {
+                dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+            }
+        } ?: dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+    }
+
+    /** Lee texto del portapapeles local del servidor Android (Android 10+ requiere ventana en foco). */
+    fun clipboardGet(context: Context): dev.pepotech.pepomote.server.core.ClipboardOpResult {
+        val app = context.applicationContext
+        return runOnMainSync {
+            runCatching {
+                val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    ?: return@runCatching dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+                val clip = cm.primaryClip
+                if (clip == null || clip.itemCount == 0) {
+                    return@runCatching dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("empty")
+                }
+                val value = clip.getItemAt(0).coerceToText(app)?.toString().orEmpty()
+                when {
+                    value.isEmpty() -> dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("empty")
+                    !dev.pepotech.pepomote.control.ClipboardTransfer.valid(value) ->
+                        dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("invalid_text")
+                    else -> dev.pepotech.pepomote.server.core.ClipboardOpResult.Ok(value)
+                }
+            }.getOrElse {
+                dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+            }
+        } ?: dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+    }
+
+    /** Abre un enlace http(s) en el navegador predeterminado del servidor Android. */
+    fun openUrl(context: Context, url: String): dev.pepotech.pepomote.server.core.ClipboardOpResult {
+        val normalized = dev.pepotech.pepomote.control.ClipboardTransfer.extractHttpUrl(url)
+            ?: return dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("invalid_url")
+        val launcher: Context = mouseService ?: context.applicationContext
+        return runOnMainSync {
+            runCatching {
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(normalized))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                launcher.startActivity(intent)
+                dev.pepotech.pepomote.server.core.ClipboardOpResult.Ok()
+            }.getOrElse {
+                dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+            }
+        } ?: dev.pepotech.pepomote.server.core.ClipboardOpResult.Error("unavailable")
+    }
+
+    private fun <T> runOnMainSync(block: () -> T): T? {
+        if (Looper.myLooper() == Looper.getMainLooper()) return block()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var out: T? = null
+        main.post {
+            try { out = block() } finally { latch.countDown() }
+        }
+        return if (latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)) out else null
+    }
+
     /** Suelta cualquier gesto o modificador pendiente al parar el servidor. */
     fun reset() {
         val actions = synchronized(lock) {

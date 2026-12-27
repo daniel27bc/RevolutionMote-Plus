@@ -37,11 +37,16 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
   - Servicio en primer plano (`BtHidForegroundService`) para evitar cortes en HyperOS/MIUI, cierre limpio del proxy (`closeProfileProxy`), reintento automático de registro y doble reintento al emparejar.
 
 - **En curso (`feat/v1.4.9-android-touchpad-polish`)**:
-  - **Touchpad táctil natural para tablets/móviles Android**:
+  - **Touchpad táctil natural + Modo «Táctil directo» para tablets/móviles Android**:
     - Deslizamiento omnidireccional con 2 dedos (`whx` + `wh`) con sentido táctil natural para hacer scroll y pasar paneles de inicio sin esfuerzo; deslizar hacia abajo desde el borde superior despliega notificaciones.
+    - Conmutador **Táctil directo** en la barra rápida de Android (`KbmScreen`, `DirectTouchScroll`, `MouseGestures`): permite deslizar y hacer scroll con **un solo dedo** en la tablet (mientras toques, arrastres y gestos de 2/3/4 dedos siguen funcionando), más ajuste de **Invertir dirección del desplazamiento** para PC y Android.
     - Gestos de 3 y 4 dedos adaptados a Android (3 dedos ↑ Recientes, 3 dedos ↓ Notificaciones, 4 dedos cambiar de panel) con avisos y pista contextual para Android.
-    - Barra rápida de navegación Android (Atrás, Inicio, Recientes, Notificaciones y Ajustes rápidos) en la pantalla de Teclado y ratón al conectarse a un servidor Android.
-  - **Limpieza de marca en servidor y ajustes**: eliminadas menciones visibles y de perfil de `PepoMote` en `ServerIdentity`, perfiles de Dolphin/Eden (migrando automáticamente `PepoMote:127.0.0.1:26760`), notificación, mosaico rápido, portapapeles y APK cacheado, manteniendo la atribución GPL en tercera persona y compatibilidad de protocolo.
+    - Barra rápida de navegación Android (Táctil directo, Atrás, Inicio, Recientes, Notificaciones y Ajustes rápidos) en la pantalla de Teclado y ratón al conectarse a un servidor Android.
+  - **Portapapeles compartido y «Abrir enlace» en el Servidor Android** (`ReceiverCore`, `RemoteInputHub`, `ClipboardTransfer`, `ClipboardDialog`):
+    - Enviar y traer texto entre móvil y tablet Android por Wi-Fi, y abrir enlaces `http/https` copiados directamente en el navegador del otro Android con un toque.
+  - **Rueda horizontal real (`whx`) en el receptor de PC** (`desktop/src/input/*`, `control.rs`, `telemetry.rs`):
+    - Deslizamiento lateral con 2 dedos soportado de forma nativa en Windows (`MOUSEEVENTF_HWHEEL`), macOS (`CGEvent` rueda 2), Linux uinput (`REL_HWHEEL` / `REL_HWHEEL_HI_RES`) y Wayland (`HorizontalScroll`).
+  - **Limpieza de marca en servidor, ajustes y guías `docs/`**: eliminadas menciones visibles y de perfil de `PepoMote` en `ServerIdentity`, perfiles de Dolphin/Eden (migrando automáticamente `PepoMote:127.0.0.1:26760`), notificación, mosaico rápido, portapapeles, APK cacheado y guías activas de `docs/` (`UPDATES.md`, `RELEASE.md`, `ANDROID-SERVER.md`, `SETUP-*.md`, `LINUX.md`, `MOBILE-LINUX.md`, `TROUBLESHOOTING.md`), manteniendo la atribución GPL en tercera persona y compatibilidad de protocolo.
   - **Interfaz más despejada**: mayor aire y separadores visuales en paneles de ajustes (`EditorDialog`, `PadSettingsDialog`, `MouseSettingsSection`, `KbmScreen`, `SettingsScreen`) y selectores de modo dentro de los mandos (`CollapsibleHeader`, `GamePadHeaderCard`, `ModeChips`).
 
 ## Cosas del mando Bluetooth que conviene saber
@@ -52,7 +57,8 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
 
 ## Por probar en hardware real
 
-- Touchpad táctil natural en tablet Android (2 dedos en vertical/horizontal, borde superior para notificaciones, 3/4 dedos y barra de navegación Android).
+- Touchpad táctil natural y modo **Táctil directo** (1 dedo) en tablet Android, portapapeles compartido y apertura remota de enlaces.
+- Rueda horizontal (`whx`) en PC Windows / Linux / macOS al deslizar con 2 dedos en horizontal.
 - Sensación de espaciado en los paneles de ajustes y selectores de modo dentro de los mandos.
 - Sensación táctil de los sticks con base dinámica y renderizado en `graphicsLayer`.
 - Latencia real de KBM y teclado **Directo** tras el despertar instantáneo del receptor y el envío atómico de atajos.

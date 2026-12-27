@@ -588,6 +588,10 @@
     <string name="kbm_touchpad_hint_windows">2 fingers: right click · scroll · zoom · 3 fingers: windows · 4 fingers: desktops</string>
     <string name="kbm_touchpad_hint_desktops">2 fingers: right click · scroll · zoom · 3 fingers: virtual desktops</string>
     <string name="kbm_touchpad_hint_android">2 fingers: tap = Back · slide = scroll/panels · pinch = zoom · 3 fingers: ↑ Recents · ↓ Notifications · 4 fingers: panels</string>
+    <string name="kbm_touchpad_hint_android_direct">Direct touch mode: 1 finger scrolls screen and taps · 2 fingers: Back / zoom · 3 fingers: Recents / Notifications</string>
+    <string name="kbm_android_direct_touch">Direct touch</string>
+    <string name="invert_scroll_title">Invert scroll direction</string>
+    <string name="invert_scroll_sub">Reverses vertical and horizontal scrolling on the touchpad</string>
     <string name="kbm_android_back">Back</string>
     <string name="kbm_android_home">Home</string>
     <string name="kbm_android_recents">Recents</string>
@@ -888,7 +892,15 @@
     <string name="clipboard_unavailable">Could not complete the transfer. Try again.</string>
     <string name="clipboard_waiting">Transferring…</string>
     <string name="clipboard_sent">Text copied on the PC.</string>
+    <string name="clipboard_sent_android">Text copied on the Android device.</string>
     <string name="clipboard_received">Text copied on the phone.</string>
+    <string name="clipboard_to_android">Send to this Android</string>
+    <string name="clipboard_from_android">Get from this Android</string>
+    <string name="clipboard_android_hint">Share text with this Android device. If you copied a web link, you can open it straight in its browser.</string>
+    <string name="clipboard_android_empty">No text available. On Android 10+, RevolutionMote+ must be visible on the other device to read its clipboard.</string>
+    <string name="clipboard_open_url">Open link on this Android</string>
+    <string name="clipboard_url_opened">Link opened on the other device.</string>
+    <string name="clipboard_no_url">The phone clipboard does not contain a valid web link (http/https).</string>
     <string name="dsu_direct_title">Direct DSU</string>
     <string name="dsu_direct_sub">Connect the phone to the emulator</string>
     <string name="dsu_direct_emulator">Add the address shown as a DSU server in the emulator and select controller 1. Use the same local network.</string>

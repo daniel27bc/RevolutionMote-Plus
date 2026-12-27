@@ -1,4 +1,4 @@
-# Jugar en RetroArch con PepoMote
+# Jugar en RetroArch con RevolutionMote+
 
 El modo **RetroArch** convierte el móvil en un mando para RetroArch: **el
 mando de la consola del juego que RetroArch tiene cargado** (NES, Game Boy,
@@ -13,27 +13,27 @@ DSU; funciona igual en Windows, Linux y macOS.
 
 ## Primera partida
 
-1. Abre el receptor de PepoMote en el PC y conecta el móvil al mismo PC.
+1. Abre el receptor de RevolutionMote+ en el PC y conecta el móvil al mismo PC.
 2. **Cierra RetroArch**. En el móvil toca **RetroArch**: se abre el RetroPad.
 3. Espera el aviso de que RetroArch está listo. Abre RetroArch y juega.
 
-PepoMote escribe en `retroarch.cfg` las claves que activan el mando en red
+RevolutionMote+ escribe en `retroarch.cfg` las claves que activan el mando en red
 (`network_remote_enable`, `network_remote_enable_user_p1`…`p4`,
 `network_remote_base_port`) y la interfaz de comandos (`network_cmd_enable`,
 `network_cmd_port`) y el ratón del menú (`menu_mouse_enable`), con una copia de seguridad en `retroarch.cfg.pepomote.bak`.
 Si RetroArch está abierto, espera a que lo cierres: RetroArch reescribe su
 configuración al salir y pisaría el cambio. Solo hace falta una vez: si las
-claves ya están, PepoMote no toca nada aunque RetroArch esté abierto.
+claves ya están, RevolutionMote+ no toca nada aunque RetroArch esté abierto.
 
 La ventana del receptor dice en todo momento si RetroArch responde, qué
 versión es y a cuántos sondeos por segundo contesta, y RetroArch enseña
-«PepoMote: mando del móvil conectado» en su pantalla al enlazar. Qué está
+«RevolutionMote+: mando del móvil conectado» en su pantalla al enlazar. Qué está
 corriendo («jugando Super Mario World.sfc (snes9x)») solo se lo pregunta a
 versiones posteriores a la 1.22.2: en la 1.22.2 y anteriores el comando de
 red `GET_STATUS` cierra RetroArch cuando el núcleo cargado no está en su
 lista de información (núcleo fuera de `cores/`, sin archivo `.info` o sin
 caché todavía). Es un fallo de RetroArch corregido en enero de 2026, y
-PepoMote no manda ese comando a esas versiones.
+RevolutionMote+ no manda ese comando a esas versiones.
 
 ## Los tres mandos
 
@@ -61,7 +61,7 @@ hasta terminar de escribir. Actualiza tanto la app móvil como el receptor.
 El Mando Wii conserva sus botones de juego: no genera clics duplicados.
 En el menú, apunta a una opción y confirma con **A** (el botón 2 del mando
 Wii). Para disparar/clicar con el gatillo, elige **Pistola**. El menú debe
-admitir ratón; PepoMote habilita su ajuste al cerrar RetroArch.
+admitir ratón; RevolutionMote+ habilita su ajuste al cerrar RetroArch.
 
 Dentro de un juego, el núcleo debe admitir ratón o pistola y tener ese
 dispositivo seleccionado en **Menú rápido → Controles → Puerto 1**. En el
@@ -118,9 +118,9 @@ multisistema (Genesis Plus GX, mGBA…) por la extensión del ROM.
 ## Multijugador
 
 Cada móvil es un jugador: el Jugador 1 usa el puerto 55400, el 2 el 55401, y
-así hasta cuatro (PepoMote habilita los cuatro usuarios en `retroarch.cfg`).
+así hasta cuatro (RevolutionMote+ habilita los cuatro usuarios en `retroarch.cfg`).
 En RetroArch, Ajustes → Entrada → Mando en red debe quedar activado (lo hace
-PepoMote) y el mando de cada jugador aparece en su puerto sin configurar nada
+RevolutionMote+) y el mando de cada jugador aparece en su puerto sin configurar nada
 más. Solo el Jugador 1 apunta con el cursor del PC y cambia el modo; el rol Nunchuk no tiene papel en
 RetroArch.
 
@@ -129,7 +129,7 @@ RetroArch.
 RetroArch lee **un** datagrama del mando en red por jugador y por fotograma
 emulado. Mandar más rápido acumula cola (y retardo); más lento deja
 fotogramas sin nada, y en Windows un fotograma vacío puede poner el mando a
-cero (es un despiste de RetroArch con `errno`). PepoMote no adivina la
+cero (es un despiste de RetroArch con `errno`). RevolutionMote+ no adivina la
 velocidad: mantiene siempre **una sonda** en la interfaz de comandos y
 RetroArch la contesta en el mismo sondeo en que lee el mando, así que cada
 respuesta es un hueco para un datagrama por jugador, a 50, 60 o 300
@@ -145,7 +145,7 @@ red no lo transporta.
 
 En RetroArch la pistola es el ratón: en el núcleo, Menú rápido → Controles →
 Puerto 1, elige el dispositivo de pistola (Zapper, Super Scope, Justifier,
-GunCon…). PepoMote mueve el cursor con el puntero del móvil como en el modo
+GunCon…). RevolutionMote+ mueve el cursor con el puntero del móvil como en el modo
 puntero (mantén la diana para recentrar; la tira de precisión ralentiza el
 cursor) y B/A son los botones 1 y 2 del ratón, que son los enlaces por
 defecto de RetroArch para disparar y recargar. En Linux, con el driver de
@@ -156,7 +156,7 @@ Pistola hace de mando de NES.
 ## Teclado
 
 Toca **Teclado** en la cabecera para escribir en la ventana de RetroArch
-(núcleos con teclado: DOSBox, ordenadores…). En Windows y macOS PepoMote
+(núcleos con teclado: DOSBox, ordenadores…). En Windows y macOS RevolutionMote+
 activa la ventana de RetroArch antes de teclear; en Linux déjala en primer
 plano. Si el juego usa el teclado, activa el foco de juego en RetroArch
 (Bloq Despl por defecto) para que las letras no se interpreten como botones.
@@ -164,7 +164,7 @@ plano. Si el juego usa el teclado, activa el foco de juego en RetroArch
 ## Restaurar retroarch.cfg
 
 En el receptor, **Restaurar mi retroarch.cfg** devuelve las claves de
-PepoMote a como estaban en la copia (o las quita si no existían), conserva
+RevolutionMote+ a como estaban en la copia (o las quita si no existían), conserva
 todo lo demás y desactiva **Configurar RetroArch automáticamente** para que
 una reconexión no las vuelva a escribir. Puedes volver a activarlo en Ajustes
 o usar **Configurar RetroArch** a mano. Con RetroArch abierto, la
@@ -179,7 +179,7 @@ restauración queda pendiente hasta que se cierre.
 | Linux | `~/.config/retroarch/retroarch.cfg` (o `$XDG_CONFIG_HOME`), Flatpak `~/.var/app/org.libretro.RetroArch/config/retroarch/retroarch.cfg`, Snap `~/snap/retroarch/current/.config/retroarch/retroarch.cfg` |
 | macOS | `~/Library/Application Support/RetroArch/config/retroarch.cfg` |
 
-PepoMote escribe en todos los que existan (para que valga con una instalación
+RevolutionMote+ escribe en todos los que existan (para que valga con una instalación
 nativa y un Flatpak a la vez), y lee el historial (`playlists/builtin/
 content_history.lpl`) y las fichas (`info/`) de la misma carpeta, o de donde
 digan `content_history_path` y `libretro_info_path` en `retroarch.cfg`. En **Ajustes → Carpeta de RetroArch** puedes
@@ -191,7 +191,7 @@ la carpeta al ver RetroArch abierto (Windows).
 
 El mando en red funciona en cualquier RetroArch con red, pero el receptor
 del PC solo manda a `127.0.0.1`: RetroArch tiene que correr en el mismo
-equipo. En **Android**, el servidor Android de PepoMote (dos Android) hace
+equipo. En **Android**, el servidor Android de RevolutionMote+ (dos Android) hace
 de receptor para el RetroArch de ese mismo móvil: el mismo mando en red, las
 mismas teclas rápidas y el mando de cada consola leyendo el historial de la
 carpeta `RetroArch`; sin pistola ni teclado, y con el mando en red y los
@@ -209,13 +209,13 @@ toque `Android/data`, y la pantalla Servidor te guía y comprueba la conexión d
   con los fotogramas). Activa los comandos de red y reinicia RetroArch.
 - **RetroArch se cierra solo al poco de enlazar**: en la 1.22.2 y anteriores
   el comando de red `GET_STATUS` cierra RetroArch si el núcleo no está en
-  su lista de información (ver arriba). PepoMote no se lo manda a esas
+  su lista de información (ver arriba). RevolutionMote+ no se lo manda a esas
   versiones; si otro programa usa la interfaz de comandos (un frontend,
   un script), es él quien pregunta.
 - **Un botón se queda pulsado un solo fotograma o se suelta solo** con otros
   programas que usan el mando en red: es el despiste de `errno` de RetroArch
-  en Windows; PepoMote lo esquiva refrescando el mando cada fotograma. Si te
-  pasa con PepoMote, mira que la ventana del receptor diga «responde».
+  en Windows; RevolutionMote+ lo esquiva refrescando el mando cada fotograma. Si te
+  pasa con RevolutionMote+, mira que la ventana del receptor diga «responde».
 - **El receptor dice «responde» pero el juego no se mueve**: RetroArch pausa
   el contenido mientras su ventana no está en primer plano (Ajustes →
   Interfaz → «Pausar el contenido cuando no está activo»). Haz clic en su
