@@ -182,6 +182,9 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
     // El giro como ratón: sensores propios (sin PC no hay motor de sensores)
     GyroMouseSensors(enabled = mouse.gyro && !asking && transport.isNotEmpty(), mouse = mouse)
 
+    val appBackend = transport == KbmTransport.APP
+    val androidTarget = appBackend && connected?.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID
+
     Box(
         Modifier
             .fillMaxSize()
@@ -216,8 +219,6 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
             Spacer(Modifier.height(6.dp))
             KbmPanelChips(panel) { panel = it }
             Spacer(Modifier.height(6.dp))
-            val appBackend = transport == KbmTransport.APP
-            val androidTarget = appBackend && connected?.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID
             val openClipboard: (() -> Unit)? = if (appBackend) ({ showClipboard = true }) else null
             val onInputModeChange: (String) -> Unit = { mode ->
                 val normalized = KbmInputMode.normalize(mode)
