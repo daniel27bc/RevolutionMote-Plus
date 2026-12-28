@@ -168,7 +168,7 @@ internal fun WolBridgeDiagram(
             Text(
                 stringResource(R.string.wol_diagram_home_wifi),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (relayEnabled) accent else dimColor
+                color = if (relayEnabled) okColor else dimColor
             )
         }
 
@@ -184,9 +184,9 @@ internal fun WolBridgeDiagram(
             val h = size.height
             val cy = h * 0.52f
 
-            val leftX = w * 0.14f
+            val leftX = w * 0.167f
             val midX = w * 0.50f
-            val rightX = w * 0.85f
+            val rightX = w * 0.833f
             val nodeR = (minOf(w * 0.085f, h * 0.28f)).coerceIn(16f, 26f)
 
             // 1. Zona discontinua «Wi-Fi de casa»: abraza solo al PC si está apagado,

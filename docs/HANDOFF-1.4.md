@@ -1,8 +1,8 @@
 # Traspaso de la serie 1.4
 
-Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
+Estado tras la publicación de la serie **1.4.0 – 1.4.9**.
 
-## Publicado en 1.4.0 – 1.4.8
+## Publicado en 1.4.0 – 1.4.9
 
 - **1.4.0**: barra de navegación (Inicio, Conexión, Ajustes), «Continuar», favoritos fijables, equipos vinculados, Wake-on-LAN, conexión por cable USB, mando universal por Bluetooth, macros, capa Shift, gestos (volante y agitar), perfiles por QR, DSU directo, 5 pestañas en Teclado y ratón, portapapeles compartido y micrófono.
 - **1.4.1**: micrófono en Otras herramientas con VB-CABLE integrado en el receptor de Windows; diálogo automático al detectar conexión por cable USB; correcciones de modo ratón, apaisado y giroscopio.
@@ -36,7 +36,7 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
   - Respuestas completas a `onGetReport`, `onSetReport` (LEDs), `onSetProtocol` (adaptación real a Boot Protocol / Report Protocol), `onInterruptData` y `onVirtualCableUnplug`.
   - Servicio en primer plano (`BtHidForegroundService`) para evitar cortes en HyperOS/MIUI, cierre limpio del proxy (`closeProfileProxy`), reintento automático de registro y doble reintento al emparejar.
 
-- **En curso (`feat/v1.4.9-android-touchpad-polish`)**:
+- **1.4.9**:
   - **Touchpad táctil natural + Modo «Táctil directo» para tablets/móviles Android**:
     - Deslizamiento omnidireccional con 2 dedos (`whx` + `wh`) con sentido táctil natural para hacer scroll y pasar paneles de inicio sin esfuerzo; deslizar hacia abajo desde el borde superior despliega notificaciones.
     - Conmutador **Táctil directo** en la barra rápida de Android (`KbmScreen`, `DirectTouchScroll`, `MouseGestures`): permite deslizar y hacer scroll con **un solo dedo** en la tablet (mientras toques, arrastres y gestos de 2/3/4 dedos siguen funcionando), más ajuste de **Invertir dirección del desplazamiento** para PC y Android.
