@@ -103,35 +103,61 @@ object WakeOnLan {
         return p
     }
 
-    /** A dónde difundirlo: a toda la red y a la subred del PC (x.y.z.255). */
-    fun targets(pcHost: String?): List<String> {
-        val out = arrayListOf("255.255.255.255")
+    /** A dónde difundirlo: a toda la red, subred del PC y broadcasts IPv4 de las interfaces activas. */
+    fun targets(pcHost: String?, interfaceBroadcasts: List<String> = emptyList()): List<String> {
+        val out = LinkedHashSet<String>()
+        out += "255.255.255.255"
         val parts = pcHost?.split('.')
         if (parts != null && parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 }) {
             out += parts.take(3).joinToString(".") + ".255"
         }
-        return out
+        for (addr in interfaceBroadcasts) {
+            if (addr.isNotBlank() && addr != "127.255.255.255") out += addr
+        }
+        return out.toList()
+    }
+
+    /** Direcciones de difusión IPv4 reales de las interfaces locales (útil si Tailscale/VPN está activo). */
+    private fun activeInterfaceBroadcasts(): List<String> = runCatching {
+        val out = ArrayList<String>()
+        val ifaces = java.net.NetworkInterface.getNetworkInterfaces() ?: return emptyList()
+        while (ifaces.hasMoreElements()) {
+            val iface = ifaces.nextElement()
+            if (!iface.isUp || iface.isLoopback) continue
+            for (ia in iface.interfaceAddresses) {
+                val bcast = ia.broadcast ?: continue
+                if (bcast is java.net.Inet4Address) {
+                    val host = bcast.hostAddress ?: continue
+                    if (!host.startsWith("127.")) out += host
+                }
+            }
+        }
+        out
+    }.getOrDefault(emptyList())
+
+    /** Envía el paquete mágico de forma síncrona (llamar fuera del hilo principal). */
+    fun sendBlocking(mac: ByteArray, pcHost: String?): Boolean {
+        var ok = false
+        try {
+            java.net.DatagramSocket().use { socket ->
+                socket.broadcast = true
+                val data = packet(mac)
+                val dests = targets(pcHost, activeInterfaceBroadcasts())
+                for (target in dests) for (port in intArrayOf(9, 7)) {
+                    try {
+                        socket.send(java.net.DatagramPacket(data, data.size, java.net.InetAddress.getByName(target), port))
+                        ok = true
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return ok
     }
 
     /** Manda el paquete (en un hilo aparte). [onDone]: si salió al menos una vez. */
     fun send(mac: ByteArray, pcHost: String?, onDone: (Boolean) -> Unit = {}) {
-        Thread({
-            var ok = false
-            try {
-                java.net.DatagramSocket().use { socket ->
-                    socket.broadcast = true
-                    val data = packet(mac)
-                    for (target in targets(pcHost)) for (port in intArrayOf(9, 7)) {
-                        try {
-                            socket.send(java.net.DatagramPacket(data, data.size, java.net.InetAddress.getByName(target), port))
-                            ok = true
-                        } catch (_: Exception) {
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-            }
-            onDone(ok)
-        }, "wake-on-lan").start()
+        Thread({ onDone(sendBlocking(mac, pcHost)) }, "wake-on-lan").start()
     }
 }

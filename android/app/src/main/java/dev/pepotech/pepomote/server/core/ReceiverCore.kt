@@ -42,6 +42,7 @@ interface ReceiverRemoteSink {
     fun onClipboardGet(): ClipboardOpResult = ClipboardOpResult.Error("disabled")
     fun onClipboardSet(text: String): ClipboardOpResult = ClipboardOpResult.Error("disabled")
     fun onOpenUrl(url: String): ClipboardOpResult = ClipboardOpResult.Error("disabled")
+    fun onWakeOnLan(mac: ByteArray, host: String?): Boolean = false
 }
 
 data class ReceiverConfig(
@@ -525,9 +526,27 @@ class ReceiverCore private constructor(
                 }
                 enqueueLocked(run, peer, reply)
             }
+            "wol" -> {
+                val id = message.optString("id")
+                if (id.isEmpty() || id.length > 36) return
+                enqueueLocked(run, peer, wolReply(id, message.optString("mac", ""), message.optString("host", "")))
+            }
             "screen" -> noticeLocked(run, peer, config.texts.screenUnavailable)
             // Unknown additive messages are ignored, per PMP v1.
         }
+    }
+
+    private fun wolReply(id: String, macText: String, hostText: String): JSONObject {
+        val reply = JSONObject().put("m", "wol").put("id", id)
+        val sink = remoteSink
+        if (!config.remoteInput || sink == null) {
+            return reply.put("ok", false).put("error", "disabled")
+        }
+        val mac = dev.pepotech.pepomote.control.WakeOnLan.parseMac(macText)
+            ?: return reply.put("ok", false).put("error", "invalid_mac")
+        val safeHost = dev.pepotech.pepomote.control.WakeOnLanRelay.sanitizeIpv4(hostText)
+        val ok = runCatching { sink.onWakeOnLan(mac, safeHost) }.getOrDefault(false)
+        return if (ok) reply.put("ok", true) else reply.put("ok", false).put("error", "send_failed")
     }
 
     private fun reportRemoteOutcomeLocked(run: Run, peer: Peer, outcome: RemoteDispatchResult, now: Long) {
@@ -569,6 +588,12 @@ class ReceiverCore private constructor(
             peer.closeAfterWrite = true
             return
         }
+        if (message.has("wol_mac")) {
+            val id = message.optString("wol_id").takeIf { it.isNotEmpty() && it.length <= 36 } ?: "wol"
+            enqueueLocked(run, peer, wolReply(id, message.optString("wol_mac", ""), message.optString("wol_host", "")))
+            peer.closeAfterWrite = true
+            return
+        }
         val slot = (0..3).firstOrNull { candidate -> run.sessions.values.none { it.slot == candidate } }
         if (slot == null) { rejectLocked(run, peer, "busy", "All four players are connected"); return }
         var session: Int
@@ -599,6 +624,7 @@ class ReceiverCore private constructor(
         .put("text_input", config.remoteInput && remoteSink != null)
         .put("kbm", config.remoteInput && remoteSink != null)
         .put("clipboard", config.remoteInput && remoteSink != null)
+        .put("wol_relay", config.remoteInput && remoteSink != null)
         .put("pair_token", config.token)
 
     private fun effectivePad(peer: Peer) = when (mode) {

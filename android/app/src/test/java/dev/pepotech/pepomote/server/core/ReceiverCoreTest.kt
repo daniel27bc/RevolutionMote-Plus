@@ -466,6 +466,40 @@ class ReceiverCoreTest {
         }
     }
 
+    @Test fun servidorAndroidRetransmiteWakeOnLanPorPuenteSinOcuparRanura() {
+        val received = mutableListOf<Pair<String, String?>>()
+        val sink = object : ReceiverRemoteSink {
+            override fun onKbm(events: org.json.JSONArray) = dev.pepotech.pepomote.server.remote.RemoteDispatchResult.OK
+            override fun onText(text: String) = dev.pepotech.pepomote.server.remote.RemoteDispatchResult.OK
+            override fun onWakeOnLan(mac: ByteArray, host: String?): Boolean {
+                received += dev.pepotech.pepomote.control.WakeOnLan.format(mac) to host
+                return true
+            }
+        }
+        ReceiverCore(config().copy(remoteInput = true), sink).use { core ->
+            core.start()
+            val port = core.snapshot().port
+            val mac = dev.pepotech.pepomote.control.WakeOnLan.parseMac("AA:BB:CC:DD:EE:FF")!!
+
+            val okOutcome = dev.pepotech.pepomote.control.WakeOnLanRelay.sendViaRelayBlocking(
+                dev.pepotech.pepomote.control.WakeOnLanRelay.Target("127.0.0.1", port, TOKEN, "Tablet casa"),
+                mac,
+                "192.168.1.40"
+            )
+            assertEquals(dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.OK_RELAY, okOutcome)
+            assertEquals(listOf("AA:BB:CC:DD:EE:FF" to "192.168.1.40"), received)
+            // No debe dejar ningún jugador conectado en el servidor
+            assertTrue(core.snapshot().peers.isEmpty())
+
+            val badAuth = dev.pepotech.pepomote.control.WakeOnLanRelay.sendViaRelayBlocking(
+                dev.pepotech.pepomote.control.WakeOnLanRelay.Target("127.0.0.1", port, "token-malo", "Tablet casa"),
+                mac,
+                null
+            )
+            assertEquals(dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.AUTH_FAILED, badAuth)
+        }
+    }
+
     private class Client(core: ReceiverCore, hello: JSONObject = hello()) : AutoCloseable {
         private val socket = Socket(loopback, core.snapshot().port).apply { soTimeout = 2200; tcpNoDelay = true }
         private val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))

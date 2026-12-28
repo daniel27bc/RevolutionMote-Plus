@@ -361,6 +361,30 @@ object AppPrefs {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("wolMac", mac).apply()
     }
 
+    /** Usar un dispositivo con Servidor Android en el Wi-Fi de casa como puente Wake-on-LAN remoto. */
+    fun wolRelayEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("wolRelayEnabled", false)
+
+    fun setWolRelayEnabled(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("wolRelayEnabled", value).apply()
+    }
+
+    /** Token del Servidor Android elegido como puente WoL (vacío = el primero guardado). */
+    fun wolRelayToken(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("wolRelayToken", "") ?: ""
+
+    fun setWolRelayToken(context: Context, token: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("wolRelayToken", token).apply()
+    }
+
+    /** Dirección opcional (por ejemplo IP de Tailscale/VPN) para alcanzar el Servidor Android puente. */
+    fun wolRelayHost(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("wolRelayHost", "") ?: ""
+
+    fun setWolRelayHost(context: Context, host: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("wolRelayHost", host).apply()
+    }
+
     /** Mando universal: por dónde va de serie ("app", "bt"; vacío = preguntar si no hay conexión). */
     fun padTransport(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("padTransport", "") ?: ""

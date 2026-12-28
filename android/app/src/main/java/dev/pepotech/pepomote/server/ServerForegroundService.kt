@@ -142,6 +142,8 @@ open class ServerForegroundService : Service() {
             override fun onClipboardGet() = RemoteInputHub.clipboardGet(applicationContext)
             override fun onClipboardSet(text: String) = RemoteInputHub.clipboardSet(applicationContext, text)
             override fun onOpenUrl(url: String) = RemoteInputHub.openUrl(applicationContext, url)
+            override fun onWakeOnLan(mac: ByteArray, host: String?) =
+                dev.pepotech.pepomote.control.WakeOnLan.sendBlocking(mac, host)
         }, onState)
 
     /** Los avisos del receptor, en el idioma de la app. */

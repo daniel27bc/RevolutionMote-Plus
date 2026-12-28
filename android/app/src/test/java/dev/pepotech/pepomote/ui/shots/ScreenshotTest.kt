@@ -338,4 +338,15 @@ class ScreenshotTest {
             )
         )
     }
+
+    @Test @Config(qualifiers = "es-rES-w420dp-h760dp-port-xhdpi")
+    fun puenteWolDiagrama() = shot("24_wol_puente_diagrama") {
+        Column(
+            Modifier.fillMaxSize().background(PepoColors.Background).padding(16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)
+        ) {
+            dev.pepotech.pepomote.ui.components.WolBridgeDiagram(relayEnabled = false)
+            dev.pepotech.pepomote.ui.components.WolBridgeDiagram(relayEnabled = true)
+        }
+    }
 }

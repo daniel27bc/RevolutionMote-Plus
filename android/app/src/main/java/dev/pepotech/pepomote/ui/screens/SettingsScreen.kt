@@ -574,25 +574,42 @@ private fun ProfileQrDialog(profiles: List<dev.pepotech.pepomote.control.PadProf
     }
 }
 
-/** Encender el PC por la red: su dirección MAC y un botón. */
+/** Encender el PC por la red: dirección MAC, puente remoto con Servidor Android y diagrama interactivo. */
 @Composable
 internal fun WakeOnLanCard() {
     val context = LocalContext.current
     var mac by remember { mutableStateOf(dev.pepotech.pepomote.control.AppPrefs.wolMac(context)) }
+    var relayEnabled by remember { mutableStateOf(dev.pepotech.pepomote.control.AppPrefs.wolRelayEnabled(context)) }
+    var relayToken by remember { mutableStateOf(dev.pepotech.pepomote.control.AppPrefs.wolRelayToken(context)) }
+    var relayHost by remember { mutableStateOf(dev.pepotech.pepomote.control.AppPrefs.wolRelayHost(context)) }
+    var sending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
-    val sent = stringResource(R.string.wol_sent)
-    val failed = stringResource(R.string.wol_failed)
+
+    val androidServers = remember(relayEnabled) {
+        dev.pepotech.pepomote.net.PairStore.all(context)
+            .filter { it.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID }
+    }
+    val selectedRelay = remember(androidServers, relayToken) {
+        androidServers.firstOrNull { it.token == relayToken } ?: androidServers.firstOrNull()
+    }
     val parsed = dev.pepotech.pepomote.control.WakeOnLan.parseMac(mac)
+    val hostInvalid = relayHost.isNotBlank() &&
+        dev.pepotech.pepomote.control.WakeOnLanRelay.parseHostPort(relayHost) == null
+
     Card(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
         border = BorderStroke(1.5.dp, PepoColors.CardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(18.dp)) {
-            Text(stringResource(R.string.wol_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.wol_sub), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.wol_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.wol_sub), style = MaterialTheme.typography.bodyMedium, color = PepoColors.TextDim)
+            }
             androidx.compose.material3.OutlinedTextField(
                 value = mac,
                 onValueChange = {
@@ -606,21 +623,103 @@ internal fun WakeOnLanCard() {
                 placeholder = { Text("AA:BB:CC:DD:EE:FF") },
                 modifier = Modifier.fillMaxWidth()
             )
+            androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
+            SwitchRow(
+                title = stringResource(R.string.wol_relay_title),
+                checked = relayEnabled,
+                sub = stringResource(R.string.wol_relay_sub)
+            ) { on ->
+                relayEnabled = on
+                dev.pepotech.pepomote.control.AppPrefs.setWolRelayEnabled(context, on)
+                status = null
+            }
+            if (relayEnabled) {
+                if (androidServers.isEmpty()) {
+                    Text(
+                        stringResource(R.string.wol_relay_no_server),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PepoColors.Warn
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.wol_relay_device_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PepoColors.TextDim
+                    )
+                    ChipFlow {
+                        for (srv in androidServers) {
+                            ModeChip(
+                                label = srv.pcName,
+                                selected = selectedRelay?.token == srv.token,
+                                dense = true
+                            ) {
+                                relayToken = srv.token
+                                dev.pepotech.pepomote.control.AppPrefs.setWolRelayToken(context, srv.token)
+                                status = null
+                            }
+                        }
+                    }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = relayHost,
+                        onValueChange = {
+                            relayHost = it.take(64)
+                            dev.pepotech.pepomote.control.AppPrefs.setWolRelayHost(context, relayHost.trim())
+                            status = null
+                        },
+                        singleLine = true,
+                        isError = hostInvalid,
+                        label = { Text(stringResource(R.string.wol_relay_host_label)) },
+                        placeholder = { Text(selectedRelay?.host ?: "100.x.y.z") },
+                        supportingText = { Text(stringResource(R.string.wol_relay_host_hint)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            dev.pepotech.pepomote.ui.components.WolBridgeDiagram(relayEnabled = relayEnabled)
+            val canSend = parsed != null && !sending && (!relayEnabled || (selectedRelay != null && !hostInvalid))
             TextButton(
-                enabled = parsed != null,
+                enabled = canSend,
                 onClick = {
-                    val host = dev.pepotech.pepomote.net.PairStore.load(context)?.host
+                    sending = true
+                    status = null
                     val handler = android.os.Handler(android.os.Looper.getMainLooper())
-                    dev.pepotech.pepomote.control.WakeOnLan.send(parsed!!, host) { ok ->
-                        handler.post { status = if (ok) sent else failed }
+                    dev.pepotech.pepomote.control.WakeOnLanRelay.wake(context, parsed!!) { outcome, relayName ->
+                        handler.post {
+                            sending = false
+                            status = wolOutcomeMessage(context, outcome, relayName)
+                        }
                     }
                 }
             ) {
-                IconLabel(R.drawable.ms_bolt, stringResource(R.string.wol_wake), if (parsed != null) PepoColors.Blue else PepoColors.TextDim)
+                IconLabel(
+                    R.drawable.ms_bolt,
+                    stringResource(if (sending) R.string.wol_sending else R.string.wol_wake),
+                    if (canSend) PepoColors.Blue else PepoColors.TextDim
+                )
             }
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PepoColors.TextDim) }
         }
     }
+}
+
+internal fun wolOutcomeMessage(
+    context: android.content.Context,
+    outcome: dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome,
+    relayName: String?
+): String = when (outcome) {
+    dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.OK_LOCAL -> context.getString(R.string.wol_sent)
+    dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.OK_RELAY ->
+        context.getString(R.string.wol_relay_sent, relayName ?: "Android")
+    dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.NO_RELAY_DEVICE ->
+        context.getString(R.string.wol_relay_no_server)
+    dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.UNREACHABLE ->
+        context.getString(R.string.wol_relay_unreachable)
+    dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.AUTH_FAILED ->
+        context.getString(R.string.wol_relay_auth_failed)
+    dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.UNSUPPORTED ->
+        context.getString(R.string.wol_relay_unsupported)
+    dev.pepotech.pepomote.control.WakeOnLanRelay.Outcome.FAILED ->
+        context.getString(R.string.wol_failed)
 }
 
 /** Entrada a la pantalla de diagnóstico. */
@@ -1071,7 +1170,7 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
             }
             }
             SettingItem(listOf(R.string.backup_title, R.string.backup_sub)) { ProfileBackupCard() }
-            SettingItem(listOf(R.string.wol_title, R.string.wol_sub)) { WakeOnLanCard() }
+            SettingItem(listOf(R.string.wol_title, R.string.wol_sub, R.string.wol_relay_title, R.string.wol_relay_sub)) { WakeOnLanCard() }
             SettingItem(listOf(R.string.layout_reset_title, R.string.layout_reset_btn)) {
             Card(
                 shape = MaterialTheme.shapes.medium,

@@ -44,6 +44,9 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
     - Barra rápida de navegación Android (Táctil directo, Atrás, Inicio, Recientes, Notificaciones y Ajustes rápidos) en la pantalla de Teclado y ratón al conectarse a un servidor Android.
   - **Portapapeles compartido y «Abrir enlace» en el Servidor Android** (`ReceiverCore`, `RemoteInputHub`, `ClipboardTransfer`, `ClipboardDialog`):
     - Enviar y traer texto entre móvil y tablet Android por Wi-Fi, y abrir enlaces `http/https` copiados directamente en el navegador del otro Android con un toque.
+  - **Puente remoto Wake-on-LAN con Servidor Android y diagrama interactivo** (`WakeOnLanRelay`, `WolBridgeDiagram`, `WakeOnLanCard`, `ReceiverCore`):
+    - Permite encender el PC desde fuera de casa (por ejemplo vía Tailscale/VPN) enviando una orden `wol` autenticada en una sola ida TCP a un móvil/tablet con Servidor Android encendido en el Wi-Fi de casa (sin ocupar ranura de mando), que difunde el paquete mágico en las subredes IPv4 locales.
+    - Diagrama ilustrativo con iconos y animación sutil de un solo ciclo (`WolBridgeDiagram`): muestra cómo sin puente el encendido se bloquea fuera del Wi-Fi y cómo al activar el puente aparece el Android intermedio y llega al PC; se reactiva al cambiar la opción o al mantener pulsado para desplegar la guía paso a paso.
   - **Rueda horizontal real (`whx`) en el receptor de PC** (`desktop/src/input/*`, `control.rs`, `telemetry.rs`):
     - Deslizamiento lateral con 2 dedos soportado de forma nativa en Windows (`MOUSEEVENTF_HWHEEL`), macOS (`CGEvent` rueda 2), Linux uinput (`REL_HWHEEL` / `REL_HWHEEL_HI_RES`) y Wayland (`HorizontalScroll`).
   - **Limpieza de marca en servidor, ajustes y guías `docs/`**: eliminadas menciones visibles y de perfil de `PepoMote` en `ServerIdentity`, perfiles de Dolphin/Eden (migrando automáticamente `PepoMote:127.0.0.1:26760`), notificación, mosaico rápido, portapapeles, APK cacheado y guías activas de `docs/` (`UPDATES.md`, `RELEASE.md`, `ANDROID-SERVER.md`, `SETUP-*.md`, `LINUX.md`, `MOBILE-LINUX.md`, `TROUBLESHOOTING.md`), manteniendo la atribución GPL en tercera persona y compatibilidad de protocolo.
@@ -57,6 +60,7 @@ Estado tras la publicación de la serie **1.4.0 – 1.4.8**.
 
 ## Por probar en hardware real
 
+- Puente Wake-on-LAN remoto vía Tailscale → Servidor Android en casa → PC apagado, y sensación visual de la animación de `WolBridgeDiagram`.
 - Touchpad táctil natural y modo **Táctil directo** (1 dedo) en tablet Android, portapapeles compartido y apertura remota de enlaces.
 - Rueda horizontal (`whx`) en PC Windows / Linux / macOS al deslizar con 2 dedos en horizontal.
 - Sensación de espaciado en los paneles de ajustes y selectores de modo dentro de los mandos.
