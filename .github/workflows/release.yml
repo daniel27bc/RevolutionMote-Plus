@@ -11,20 +11,30 @@ on:
     tags: ["v*"]
     branches: [release]
   workflow_dispatch:
+    inputs:
+      include_apple:
+        description: "Incluir macOS e iOS (desactívalo si los runners macOS de GitHub están saturados)"
+        type: boolean
+        required: false
+        default: true
 
 jobs:
   # Los receptores de escritorio (Windows, macOS y Linux) y el emisor de iOS
   # salen de sus propios flujos, con sus tests: aquí solo se adjuntan
   desktop:
     uses: ./.github/workflows/desktop.yml
+    with:
+      include_macos: ${{ inputs.include_apple != false }}
     secrets: inherit
 
   ios:
+    if: ${{ inputs.include_apple != false }}
     uses: ./.github/workflows/ios.yml
     secrets: inherit
 
   release:
     needs: [desktop, ios]
+    if: ${{ !cancelled() && needs.desktop.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,6 +82,8 @@ jobs:
           name: RevolutionMote-Plus-windows
           path: receptor
       - uses: actions/download-artifact@v7
+        if: ${{ inputs.include_apple != false }}
+        continue-on-error: true
         with:
           name: RevolutionMote-Plus-macos
           path: extra
@@ -80,15 +92,25 @@ jobs:
           name: RevolutionMote-Plus-linux
           path: extra
       - uses: actions/download-artifact@v7
+        if: ${{ inputs.include_apple != false }}
+        continue-on-error: true
         with:
           name: RevolutionMote-Plus-ios
           path: extra
       - name: Nombres de los demás archivos de la release
         run: |
-          mv extra/RevolutionMote-Plus-macOS.dmg "RevolutionMote-Plus-Receptor-macOS-${TAG}.dmg"
           mv extra/RevolutionMote-Plus-x86_64.AppImage "RevolutionMote-Plus-Receptor-Linux-${TAG}.AppImage"
           mv extra/RevolutionMote-Plus-linux-x86_64.tar.gz "RevolutionMote-Plus-Receptor-Linux-${TAG}.tar.gz"
-          mv extra/RevolutionMote-Plus.ipa "RevolutionMote-Plus-iOS-${TAG}.ipa"
+          if [ -f extra/RevolutionMote-Plus-macOS.dmg ]; then
+            mv extra/RevolutionMote-Plus-macOS.dmg "RevolutionMote-Plus-Receptor-macOS-${TAG}.dmg"
+          else
+            echo "::warning::No se incluyó el receptor de macOS en esta publicación"
+          fi
+          if [ -f extra/RevolutionMote-Plus.ipa ]; then
+            mv extra/RevolutionMote-Plus.ipa "RevolutionMote-Plus-iOS-${TAG}.ipa"
+          else
+            echo "::warning::No se incluyó el IPA de iOS en esta publicación"
+          fi
           ls -la
       - name: update.json (aviso de versión nueva en la app)
         run: |
@@ -131,10 +153,13 @@ jobs:
           [ -f "$NOTES" ] || NOTES=/dev/null
           # Un solo APK por release: RevolutionMote-Plus.apk (el nombre fijo que
           # busca el aviso de actualización de la app)
-          FILES=(RevolutionMote-Plus.apk "RevolutionMote-Plus-iOS-${TAG}.ipa"
-            "RevolutionMote-Plus-Receptor-Windows-${TAG}.exe" "RevolutionMote-Plus-Receptor-macOS-${TAG}.dmg"
-            "RevolutionMote-Plus-Receptor-Linux-${TAG}.AppImage" "RevolutionMote-Plus-Receptor-Linux-${TAG}.tar.gz"
+          FILES=(RevolutionMote-Plus.apk
+            "RevolutionMote-Plus-Receptor-Windows-${TAG}.exe"
+            "RevolutionMote-Plus-Receptor-Linux-${TAG}.AppImage"
+            "RevolutionMote-Plus-Receptor-Linux-${TAG}.tar.gz"
             update.json)
+          [ -f "RevolutionMote-Plus-Receptor-macOS-${TAG}.dmg" ] && FILES+=("RevolutionMote-Plus-Receptor-macOS-${TAG}.dmg")
+          [ -f "RevolutionMote-Plus-iOS-${TAG}.ipa" ] && FILES+=("RevolutionMote-Plus-iOS-${TAG}.ipa")
           gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" \
             --title "RevolutionMote+ ${TAG}" --notes-file "$NOTES" \
             || gh release upload "$TAG" "${FILES[@]}" --clobber
