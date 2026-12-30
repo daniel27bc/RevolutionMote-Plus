@@ -1,0 +1,14 @@
+{
+  "es": [
+    "Rediseño completo con modo oscuro negro neutro y acento dinámico: Teclado y ratón hardware-first (5 pestañas al 100%, teclado Directo de serie y tecla rápida personalizable), Inicio limpio con tarjeta Switch 2 y Micrófono con vúmetro real.",
+    "Mando universal con estética física real, 4 LEDs de jugador, touchpad central opcional, indicador de giroscopio en tiempo real (toque para bloquear, pulsación larga para ajustar) y ajustes en 3 pestañas.",
+    "Ratón y scroll Android → Android a 60/120 fps sin tirones (overlay por GPU con Choreographer) y modo opcional «Ver y tocar pantalla» en el Servidor Android.",
+    "Detección automática de cable USB conectado al PC con acceso rápido a «Compartir conexión por USB»."
+  ],
+  "en": [
+    "Full visual redesign with neutral black dark mode and dynamic accent: hardware-first Keyboard & mouse (5 full-height tabs, Direct typing by default and customizable quick key), clean Home with Switch 2 card, and Microphone with live VU meter.",
+    "Universal gamepad with realistic buttons, triggers and sticks, 4 player LEDs, optional center touchpad, real-time gyroscope indicator (tap to toggle/lock, hold to adjust), and streamlined 3-tab settings.",
+    "Silky 60/120 fps Android-to-Android mouse and scrolling (GPU Choreographer overlay) plus optional Live Screen direct-touch mode on the Android Server.",
+    "Automatic PC USB cable detection with one-tap shortcut to Android USB tethering settings."
+  ]
+}
