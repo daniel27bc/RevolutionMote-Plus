@@ -198,14 +198,16 @@ private fun LaptopTouchpadUnit(
                 .clipToBounds(),
             contentAlignment = Alignment.TopCenter
         ) {
+            val padW = maxWidth + 4.dp
+            val padH = maxHeight + 22.dp
             Box(
                 Modifier
-                    .requiredSize(maxWidth + 4.dp, maxHeight + 22.dp)
+                    .requiredSize(padW, padH)
                     .offset(y = (-2).dp)
             ) {
                 MousePad(
-                    maxWidth + 4.dp,
-                    maxHeight + 22.dp,
+                    padW,
+                    padH,
                     mouseMode = true,
                     sensitivity = mouse.padSens,
                     antiDeadzone = 0f,

@@ -239,6 +239,11 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
             stringResource(R.string.kbm_bt)
         }
     }
+    val onInputModeChange: (String) -> Unit = { mode ->
+        val normalized = KbmInputMode.normalize(mode)
+        inputMode = normalized
+        AppPrefs.setKbmInputMode(context, normalized)
+    }
 
     Box(
         Modifier
@@ -340,11 +345,6 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
             KbmPanelChips(panel) { panel = it }
             Spacer(Modifier.height(8.dp))
 
-            val onInputModeChange: (String) -> Unit = { mode ->
-                val normalized = KbmInputMode.normalize(mode)
-                inputMode = normalized
-                AppPrefs.setKbmInputMode(context, normalized)
-            }
             val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                 android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
