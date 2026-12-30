@@ -68,9 +68,9 @@ fun ChannelCard(
         logoName?.let { ctx.resources.getIdentifier(it, "drawable", ctx.packageName) }?.takeIf { it != 0 }
     }
     val ink = PepoColors.Text
-    // Tinte muy sutil del acento sobre la superficie de tarjeta para identificar cada canal al instante
-    val cardBg = accent.copy(alpha = 0.08f).compositeOver(PepoColors.Card)
-    val cardBorder = accent.copy(alpha = 0.24f)
+    // Tarjetas neutras: el propio logo o silueta aporta el color sin sobrecargar el inicio
+    val cardBg = PepoColors.Card
+    val cardBorder = PepoColors.CardBorder
     val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val glyphSize = if (land) 46.dp else 64.dp

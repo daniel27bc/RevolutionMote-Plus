@@ -956,13 +956,14 @@ private fun LookZoneSegmented(zone: LookZone, onSelect: (LookZone) -> Unit) {
                     .padding(vertical = 9.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    stringResource(labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) PepoColors.OnAccent else PepoColors.Text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                dev.pepotech.pepomote.ui.components.FitText(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) PepoColors.OnAccent else PepoColors.Text
+                    ),
+                    maxSize = 14.sp,
+                    minSize = 10.sp
                 )
             }
         }
