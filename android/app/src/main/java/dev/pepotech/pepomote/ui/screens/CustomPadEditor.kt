@@ -907,7 +907,7 @@ internal fun ElementSettingsDialog(
                 "%.2fx".format(element.sensitivity),
                 log = true
             ) { onChange(element.copy(sensitivity = it)) }
-            InertiaControls(element.inertia) { onChange(element.copy(inertia = it)) }
+            InertiaSlider(element.inertia) { onChange(element.copy(inertia = it)) }
         }
         if (element.isStick) {
             Spacer(Modifier.height(6.dp))
@@ -947,7 +947,7 @@ internal fun ElementSettingsDialog(
                 log = true
             ) { onChange(element.copy(sensitivity = it)) }
             if (element.trackpad) {
-                InertiaControls(element.inertia) { onChange(element.copy(inertia = it)) }
+                InertiaSlider(element.inertia) { onChange(element.copy(inertia = it)) }
             }
         }
 

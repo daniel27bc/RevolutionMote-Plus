@@ -513,7 +513,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                     mouse = mouse.copy(padSens = it)
                     AppPrefs.setGlobalMouse(context, mouse)
                 }
-                InertiaControls(mouse.inertia) {
+                InertiaSlider(mouse.inertia) {
                     mouse = mouse.copy(inertia = it)
                     AppPrefs.setGlobalMouse(context, mouse)
                 }

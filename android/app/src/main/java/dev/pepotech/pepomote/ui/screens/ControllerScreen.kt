@@ -155,13 +155,6 @@ fun ControllerScreen(link: UiLink, showChips: Boolean, onDisconnect: () -> Unit)
         ) {
             // Modo puntero con «ratón con el dedo»: los huecos sin botones son un trackpad
             PointerPadUnderlay(link)
-            // La primera vez en modo puntero: dónde está el selector y cómo se lee
-            if ((link as? UiLink.Connected)?.mode == LinkState.MODE_POINTER) {
-                OneTimeHint(
-                    "pointer_modes", stringResource(R.string.hint_pointer_modes),
-                    Modifier.align(Alignment.TopCenter).padding(top = 56.dp).zIndex(2f)
-                )
-            }
             // En una tablet todo crece a la vez (UiScale; en cualquier móvil, 1),
             // la columna del mando se limita a 520·grow y las tiras la abrazan (en
             // vez de irse a los bordes de la pantalla); los huecos entre grupos se
@@ -382,15 +375,20 @@ fun ControllerScreen(link: UiLink, showChips: Boolean, onDisconnect: () -> Unit)
                 PrecisionStrip(modifier = sideStrip, glyph = 16.dp * grow)
             }
 
-            // Aviso de «sin giroscopio real» (una vez, en modo puntero) y, debajo,
-            // los avisos transitorios del receptor
+            // Avisos superiores apilados en una misma columna para que no se monten
+            // entre sí: pista inicial de puntero, sugerencia de giro, sin giroscopio
+            // y avisos transitorios del receptor
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 64.dp, start = 24.dp, end = 24.dp),
+                    .padding(top = 64.dp, start = 24.dp, end = 24.dp)
+                    .zIndex(2f),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if ((link as? UiLink.Connected)?.mode == LinkState.MODE_POINTER) {
+                    OneTimeHint("pointer_modes", stringResource(R.string.hint_pointer_modes))
+                }
                 RotateSuggestion()
                 GyroWarnCard(link)
                 NoticeBanner()

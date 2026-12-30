@@ -271,6 +271,14 @@ fun ServerScreen(onBack: () -> Unit) {
                             else stringResource(R.string.server_configure_target, target.name)) }
                     }
                 }
+                // Con el servidor parado, explicar por qué el botón del emulador está deshabilitado
+                if (!state.running && !jobs.busy && status != null && status.packageName != null && !status.recoveryRequired) {
+                    Text(
+                        stringResource(R.string.server_start_before_open),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PepoColors.TextDim
+                    )
+                }
                 notice?.let { Text(it, color = PepoColors.Warn) }
                 if (status != null && status.packageName != null) {
                     TextButton(onClick = { options = !options }) { Text(stringResource(R.string.server_control_options)) }

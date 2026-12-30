@@ -200,6 +200,9 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                     onDisconnect = onDisconnect
                 )
 
+                // Aviso del receptor bajo la cabecera para no tapar SwitchLayoutBar ni SL/L/R/SR
+                NoticeBanner(Modifier.padding(top = 6.dp))
+
                 Spacer(Modifier.height(m.topGap.dp))
 
                 // Hombro superior (R o L) + SL/SR laterales (en un Joy-Con único
@@ -344,12 +347,6 @@ fun JoyConScreen(link: UiLink, onDisconnect: () -> Unit) {
                 )
                 Spacer(Modifier.height(10.dp))
             }
-
-            NoticeBanner(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 64.dp, start = 24.dp, end = 24.dp)
-            )
         }
     }
 }

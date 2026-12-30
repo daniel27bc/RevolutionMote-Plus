@@ -1033,4 +1033,12 @@
     <string name="mic_idle">En espera</string>
     <string name="mic_tap_to_start">Toca para activar</string>
     <string name="mic_tap_to_mute">Toca para silenciar</string>
+    <string name="home_android_filter_hint">Solo se muestran los modos compatibles con Servidor Android; elige tu PC en Conexión para ver Wii U, Nunchuk, Puntero WiiMote y Micrófono.</string>
+    <string name="layout_reset_confirm_msg">Se borrarán todos los perfiles personalizados guardados. Esta acción no se puede deshacer.</string>
+    <string name="press_mode_title">Pulsación de botones</string>
+    <string name="press_mode_normal_sub">Un botón se pulsa al tocarlo y se suelta al levantar o sacar el dedo.</string>
+    <string name="gamepad_screen_mode_title">Pantalla del GamePad de Wii U</string>
+    <string name="gamepad_mode_noscreen">Sin pantalla</string>
+    <string name="gamepad_mode_fullscreen">Solo pantalla</string>
+    <string name="gamepad_mode_normal_sub">Muestra los botones y la pantalla táctil del GamePad juntos.</string>
 </resources>

@@ -885,14 +885,24 @@ private fun Root(activity: MainActivity) {
                     )
                 },
                 onDeviceConnect = { token ->
-                    // Cambiar de equipo: se corta el enlace que hubiera y se abre con el elegido
-                    if (token != currentToken) {
-                        LinkForegroundService.stop(context)
-                        PairStore.select(context, token)
+                    val chosen = pairings.firstOrNull { it.token == token }
+                    if (chosen != null && PairList.isTemporaryCode(chosen)) {
+                        // Un código temporal caduca al reiniciar el receptor: abrir Conectar
+                        // para introducir el nuevo código en vez de fallar reconectando
+                        activity.linkRole = LinkState.ROLE_WIIMOTE
+                        activity.controllerDolphinOnly = false
+                        LinkState.pendingMode = null
+                        activity.openPair(context.getString(R.string.server_code_failed))
+                    } else {
+                        // Cambiar de equipo: se corta el enlace que hubiera y se abre con el elegido
+                        if (token != currentToken) {
+                            LinkForegroundService.stop(context)
+                            PairStore.select(context, token)
+                        }
+                        activity.linkRole = LinkState.ROLE_WIIMOTE
+                        LinkForegroundService.start(context)
+                        pairTick++
                     }
-                    activity.linkRole = LinkState.ROLE_WIIMOTE
-                    LinkForegroundService.start(context)
-                    pairTick++
                 },
                 onDeviceDisconnect = {
                     LinkState.clearIntent()

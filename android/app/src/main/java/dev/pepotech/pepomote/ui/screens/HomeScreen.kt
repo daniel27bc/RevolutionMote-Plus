@@ -156,8 +156,9 @@ fun HomeScreen(
                 if (tab != HomeTab.Connection) {
                     Spacer(Modifier.height(10.dp))
                     // Estado del enlace, en una píldora que se toca para cambiar de equipo
+                    // (o volver a Servidor Android si está activo en este dispositivo)
                     val statusShape = RoundedCornerShape(50)
-                    val statusHint = stringResource(R.string.home_status_change)
+                    val statusHint = stringResource(if (serverRunning) R.string.channel_server else R.string.home_status_change)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +167,9 @@ fun HomeScreen(
                                 .background(PepoColors.Card, statusShape)
                                 .border(1.5.dp, PepoColors.CardBorder, statusShape)
                                 .clip(statusShape)
-                                .clickable(onClickLabel = statusHint) { tab = HomeTab.Connection }
+                                .clickable(onClickLabel = statusHint) {
+                                    if (serverRunning) onServer() else tab = HomeTab.Connection
+                                }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             when (status.tone) {
@@ -271,6 +274,14 @@ fun HomeScreen(
                     }
                 }
                 section("fav", R.string.home_favorites, favs, true)
+                // Con Servidor Android se ocultan los modos exclusivos de PC: avisar para evitar confusión
+                if (androidReceiver) item(key = "android-filter-hint", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        stringResource(R.string.home_android_filter_hint),
+                        style = MaterialTheme.typography.bodySmall.copy(color = PepoColors.TextDim),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 section("pads", R.string.home_group_consoles, HomeLayout.group(HomeGroup.Controllers, favorites, androidReceiver), false)
                 section("tools", R.string.home_group_pc, HomeLayout.group(HomeGroup.Tools, favorites, androidReceiver), false)
                 if (favs.isEmpty()) item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
@@ -295,7 +306,8 @@ fun HomeScreen(
                         )
                     }
                 }
-                if (onWake != null) item(key = "wake", span = { GridItemSpan(maxLineSpan) }) {
+                // Wake-on-LAN solo tiene sentido si el destino es un PC y aún no hay enlace vivo
+                if (onWake != null && !androidReceiver && status.tone != HomeTone.On) item(key = "wake", span = { GridItemSpan(maxLineSpan) }) {
                     ChannelCard(
                         title = stringResource(R.string.wol_wake_short),
                         subtitle = stringResource(R.string.conn_wake_sub),

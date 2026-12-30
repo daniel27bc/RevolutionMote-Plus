@@ -42,11 +42,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.pepotech.pepomote.control.AppPrefs
 import dev.pepotech.pepomote.control.Haptics
+import dev.pepotech.pepomote.control.LocaleHelper
 import dev.pepotech.pepomote.ui.theme.ThemeMode
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.platform.LocalView
@@ -68,8 +69,10 @@ import dev.pepotech.pepomote.sensor.MotionSource
 import dev.pepotech.pepomote.ui.theme.PepoColors
 import androidx.compose.ui.res.stringResource
 import dev.pepotech.pepomote.R
+import dev.pepotech.pepomote.service.UpdateCheckStatus
+import dev.pepotech.pepomote.service.UpdateFailure
 import dev.pepotech.pepomote.service.UpdateNotice
-import dev.pepotech.pepomote.ui.components.UpdateSettingsCard
+import dev.pepotech.pepomote.service.UpdatePhase
 
 /** Tarjeta del lado de un mando apaisado fijo: Izquierda / Derecha / Según el sensor. */
 @Composable
@@ -281,9 +284,6 @@ internal fun HapticCustomEditor() {
     Spacer(Modifier.height(10.dp))
     LabeledSlider(stringResource(R.string.haptic_strength), c.strength, 0.05f..1f, "${(c.strength * 100).toInt()}%") {
         set(c.copy(strength = it), feel = false)
-    }
-    TextButton(onClick = { Haptics.preview(view, Haptics.CUSTOM) }) {
-        IconLabel(R.drawable.ms_vibration, stringResource(R.string.haptic_test), PepoColors.Blue)
     }
     Text(stringResource(R.string.haptic_shape), style = MaterialTheme.typography.titleSmall)
     Text(stringResource(R.string.haptic_shape_sub), style = MaterialTheme.typography.bodySmall, color = PepoColors.TextDim)
@@ -743,6 +743,98 @@ internal fun DiagEntryCard(onDiag: () -> Unit) {
     }
 }
 
+/** Tarjeta única de actualizaciones: aviso automático y comprobación/novedades bajo un divisor. */
+@Composable
+private fun UpdatesCard(updateCheck: Boolean, onToggle: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val state by UpdateNotice.state.collectAsState()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
+        border = BorderStroke(1.5.dp, PepoColors.CardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SwitchRow(
+                title = stringResource(R.string.update_title),
+                checked = updateCheck,
+                sub = stringResource(R.string.update_sub),
+                onChange = onToggle
+            )
+            HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
+            Text(stringResource(R.string.update_status_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(
+                    when (state.check) {
+                        UpdateCheckStatus.Checking -> R.string.update_checking
+                        UpdateCheckStatus.Current -> R.string.update_current
+                        UpdateCheckStatus.Failed -> R.string.update_check_failed
+                        UpdateCheckStatus.Available -> R.string.update_found
+                        else -> R.string.update_check_hint
+                    }
+                ),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            state.release?.let { release ->
+                Text(
+                    stringResource(
+                        if (state.installable) R.string.update_available else R.string.update_installed,
+                        release.version.toString()
+                    )
+                )
+                for (note in release.notesFor(LocaleHelper.activeCode(context))) {
+                    Text("• $note", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (state.check == UpdateCheckStatus.Failed) {
+                    Text(stringResource(R.string.update_check_failed))
+                }
+                if (state.cancelling) {
+                    Text(stringResource(R.string.update_cancelling))
+                } else {
+                    when (state.phase) {
+                        UpdatePhase.Downloading -> {
+                            val fraction = (state.bytes.toFloat() / (state.release?.asset?.size ?: 1)).coerceIn(0f, 1f)
+                            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), trackColor = PepoColors.CardBorder)
+                            Text(stringResource(R.string.update_progress, (fraction * 100).toInt()))
+                        }
+                        UpdatePhase.Verifying -> {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.update_verifying))
+                        }
+                        UpdatePhase.Ready -> Text(stringResource(R.string.update_ready))
+                        UpdatePhase.PermissionRequired -> Text(stringResource(R.string.update_permission_hint))
+                        UpdatePhase.InstallerOpened -> Text(stringResource(R.string.update_installer_hint))
+                        UpdatePhase.Cancelled -> Text(stringResource(R.string.update_cancelled))
+                        UpdatePhase.Failed -> Text(
+                            stringResource(
+                                when (state.failure) {
+                                    UpdateFailure.Verification -> R.string.update_verify_failed
+                                    UpdateFailure.Installer -> R.string.update_install_failed
+                                    else -> R.string.update_download_failed
+                                }
+                            )
+                        )
+                        else -> Unit
+                    }
+                }
+                TextButton(onClick = { UpdateNotice.show(context) }) {
+                    Text(stringResource(if (state.installable) R.string.update_view else R.string.update_view_notes))
+                }
+            }
+            TextButton(
+                onClick = { UpdateNotice.checkIfDue(context, manual = true) },
+                enabled = !state.busy && state.check != UpdateCheckStatus.Checking
+            ) {
+                Text(stringResource(R.string.update_check_now))
+            }
+        }
+    }
+}
+
 @Composable
 fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> Unit = {}) {
     val context = LocalContext.current
@@ -780,11 +872,31 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
     val gamePadSide by GamePadSide.saved.collectAsState()
     var notices by remember { mutableStateOf(AppPrefs.receiverNotices(context)) }
     var updateCheck by remember { mutableStateOf(AppPrefs.updateCheckEnabled(context)) }
+    val savedProfiles by PadProfileStore.profiles.collectAsState()
+    var confirmResetProfiles by remember { mutableStateOf(false) }
     val versionName = remember {
         try {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
         } catch (_: Exception) {
             "?"
+        }
+    }
+
+    if (confirmResetProfiles) {
+        EditorDialog(onDismiss = { confirmResetProfiles = false }) {
+            Text(stringResource(R.string.layout_reset_btn), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.layout_reset_confirm_msg), style = MaterialTheme.typography.bodyMedium, color = PepoColors.TextDim)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { confirmResetProfiles = false }) {
+                    Text(stringResource(R.string.ed_cancel), color = PepoColors.TextDim)
+                }
+                TextButton(onClick = {
+                    PadProfileStore.deleteAll(context)
+                    confirmResetProfiles = false
+                }) {
+                    Text(stringResource(R.string.kb_delete), color = PepoColors.Error, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 
@@ -853,41 +965,6 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                     AccentPicker()
                 }
             }
-            }
-            SettingItem(listOf(R.string.sounds_title, R.string.sounds_sub)) {
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
-                border = BorderStroke(1.5.dp, PepoColors.CardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.sounds_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.sounds_sub),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Switch(
-                        checked = sounds,
-                        onCheckedChange = {
-                            sounds = it
-                            AppPrefs.setSoundsEnabled(context, it)
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
-                    )
-                }
-            }
-
-            // Cómo se pulsan los botones del mando: deslizando de uno a otro y,
-            // si no, si se mantienen al salirse el dedo. Los dos se excluyen en
-            // la interfaz (deslizar manda); el valor guardado no se toca
             }
         }
         SettingsSection(R.string.settings_sec_controls, query, counter, open) {
@@ -966,7 +1043,7 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                         AppPrefs.setTrackpadSensitivity(context, it)
                     }
                     if (rightStickMode == AppPrefs.RIGHT_STICK_MODE_TRACKPAD) {
-                        InertiaControls(trackpadInertia) {
+                        InertiaSlider(trackpadInertia) {
                             trackpadInertia = it
                             AppPrefs.setTrackpadInertia(context, it)
                         }
@@ -1001,57 +1078,54 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                 }
             }
             }
-            SettingItem(listOf(R.string.slide_press_title, R.string.slide_press_sub, R.string.sticky_press_title, R.string.sticky_press_sub)) {
+            SettingItem(listOf(R.string.press_mode_title, R.string.slide_press_title, R.string.slide_press_sub, R.string.sticky_press_title, R.string.sticky_press_sub)) {
+            // Modo de pulsación de botones: tres opciones mutuamente excluyentes
+            // respaldadas por las mismas preferencias de AppPrefs (slidePress / stickyPress)
+            val pressMode = when {
+                slidePress -> 2
+                stickyPress -> 1
+                else -> 0
+            }
             Card(
                 shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
                 border = BorderStroke(1.5.dp, PepoColors.CardBorder),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.slide_press_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.slide_press_sub),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text(stringResource(R.string.press_mode_title), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    ChipFlow {
+                        ModeChip(stringResource(R.string.rumble_normal), selected = pressMode == 0) {
+                            slidePress = false
+                            stickyPress = false
+                            AppPrefs.setSlidePress(context, false)
+                            AppPrefs.setStickyPress(context, false)
+                        }
+                        ModeChip(stringResource(R.string.sticky_press_title), selected = pressMode == 1) {
+                            slidePress = false
+                            stickyPress = true
+                            AppPrefs.setSlidePress(context, false)
+                            AppPrefs.setStickyPress(context, true)
+                        }
+                        ModeChip(stringResource(R.string.slide_press_title), selected = pressMode == 2) {
+                            slidePress = true
+                            stickyPress = false
+                            AppPrefs.setSlidePress(context, true)
+                            AppPrefs.setStickyPress(context, false)
+                        }
                     }
-                    Switch(
-                        checked = slidePress,
-                        onCheckedChange = {
-                            slidePress = it
-                            AppPrefs.setSlidePress(context, it)
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 30.dp, end = 18.dp, bottom = 16.dp)
-                        .alpha(if (slidePress) 0.5f else 1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.sticky_press_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.sticky_press_sub),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Switch(
-                        checked = stickyPress,
-                        enabled = !slidePress,
-                        onCheckedChange = {
-                            stickyPress = it
-                            AppPrefs.setStickyPress(context, it)
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(
+                            when (pressMode) {
+                                2 -> R.string.slide_press_sub
+                                1 -> R.string.sticky_press_sub
+                                else -> R.string.press_mode_normal_sub
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PepoColors.TextDim
                     )
                 }
             }
@@ -1120,7 +1194,7 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                     }
 
                     if (volB) {
-                                    Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(14.dp))
                         Text(stringResource(R.string.vol_up_label), style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(6.dp))
                         ChipFlow {
@@ -1170,8 +1244,8 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
             }
             }
             SettingItem(listOf(R.string.backup_title, R.string.backup_sub)) { ProfileBackupCard() }
-            SettingItem(listOf(R.string.wol_title, R.string.wol_sub, R.string.wol_relay_title, R.string.wol_relay_sub)) { WakeOnLanCard() }
             SettingItem(listOf(R.string.layout_reset_title, R.string.layout_reset_btn)) {
+            val hasProfiles = savedProfiles.isNotEmpty()
             Card(
                 shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
@@ -1182,12 +1256,14 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                     Text(stringResource(R.string.layout_reset_title), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     TextButton(
-                        onClick = {
-                            PadProfileStore.deleteAll(context)
-                        },
+                        onClick = { confirmResetProfiles = true },
+                        enabled = hasProfiles,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(stringResource(R.string.layout_reset_btn), color = PepoColors.Blue)
+                        Text(
+                            stringResource(R.string.layout_reset_btn),
+                            color = if (hasProfiles) PepoColors.Error else PepoColors.TextDim
+                        )
                     }
                 }
             }
@@ -1241,73 +1317,6 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                 }
             }
             }
-            SettingItem(listOf(R.string.chips_title, R.string.chips_sub)) {
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
-                border = BorderStroke(1.5.dp, PepoColors.CardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.chips_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.chips_sub),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Switch(
-                        checked = dolphinChips,
-                        onCheckedChange = {
-                            dolphinChips = it
-                            AppPrefs.setShowDolphinChips(context, it)
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
-                    )
-                }
-            }
-
-            // Fila multimedia del mando vertical: solo en modo puntero (el PC no
-            // atiende esas teclas en los demás) o, con esto, en todos los modos
-            }
-            SettingItem(listOf(R.string.media_everywhere_title, R.string.media_everywhere_sub)) {
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
-                border = BorderStroke(1.5.dp, PepoColors.CardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.media_everywhere_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.media_everywhere_sub),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Switch(
-                        checked = mediaEverywhere,
-                        onCheckedChange = {
-                            mediaEverywhere = it
-                            AppPrefs.setMediaEverywhere(context, it)
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
-                    )
-                }
-            }
-
-            // Nunchuk en el mismo móvil (Dolphin): stick, C y Z con el móvil de lado
-            }
         }
         SettingsSection(R.string.settings_sec_vibration, query, counter, open) {
             SettingItem(listOf(R.string.haptic_title, R.string.haptic_sub, R.string.haptic_subtle, R.string.haptic_crisp, R.string.haptic_strong, R.string.haptic_system_title, R.string.haptic_system_sub, R.string.haptic_test)) {
@@ -1350,9 +1359,17 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                         AppPrefs.setHapticSystem(context, it)
                         Haptics.preview(view, hapticLevel)
                     }
+                    val canPreviewHaptic = hapticLevel != Haptics.OFF
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { Haptics.preview(view, maxOf(hapticLevel, Haptics.SUBTLE)) }) {
-                            IconLabel(R.drawable.ms_vibration, stringResource(R.string.haptic_test), PepoColors.Blue)
+                        TextButton(
+                            onClick = { Haptics.preview(view, hapticLevel) },
+                            enabled = canPreviewHaptic
+                        ) {
+                            IconLabel(
+                                R.drawable.ms_vibration,
+                                stringResource(R.string.haptic_test),
+                                if (canPreviewHaptic) PepoColors.Blue else PepoColors.TextDim
+                            )
                         }
                         Text(hapticInfo, style = MaterialTheme.typography.bodySmall, color = PepoColors.TextDim)
                     }
@@ -1361,6 +1378,37 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
             }
             SettingItem(listOf(R.string.rumble_title, R.string.rumble_sub)) {
             GameRumbleCard()
+            }
+            SettingItem(listOf(R.string.sounds_title, R.string.sounds_sub)) {
+            Card(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
+                border = BorderStroke(1.5.dp, PepoColors.CardBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.sounds_title), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.sounds_sub),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Switch(
+                        checked = sounds,
+                        onCheckedChange = {
+                            sounds = it
+                            AppPrefs.setSoundsEnabled(context, it)
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
+                    )
+                }
+            }
             }
         }
         SettingsSection(R.string.settings_sec_wii, query, counter, open) {
@@ -1401,10 +1449,8 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
             }
             SettingItem(listOf(R.string.side_title, R.string.side_sub)) {
             SideCard(R.string.side_title, R.string.side_sub, nunchukSide) { NunchukSide.save(context, it) }
-
-            // GamePad de Wii U sin pantalla táctil: botones más grandes
             }
-            SettingItem(listOf(R.string.noscreen_title, R.string.noscreen_sub)) {
+            SettingItem(listOf(R.string.chips_title, R.string.chips_sub)) {
             Card(
                 shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
@@ -1418,28 +1464,26 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.noscreen_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.chips_title), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            stringResource(R.string.noscreen_sub),
+                            stringResource(R.string.chips_sub),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     Switch(
-                        checked = noScreen,
+                        checked = dolphinChips,
                         onCheckedChange = {
-                            noScreen = it
-                            AppPrefs.setGamePadNoScreen(context, it)
-                            if (it) fullScreen = false
+                            dolphinChips = it
+                            AppPrefs.setShowDolphinChips(context, it)
                         },
                         colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
                     )
                 }
             }
-
-            // Pantalla del GamePad a pantalla completa (mando real en el PC), con la
-            // subopción del botón de teclado
             }
-            SettingItem(listOf(R.string.fullscreen_title, R.string.fullscreen_sub, R.string.fullscreen_kb_title, R.string.fullscreen_kb_sub)) {
+            SettingItem(listOf(R.string.media_everywhere_title, R.string.media_everywhere_sub)) {
+            // Fila multimedia del mando vertical: solo en modo puntero (el PC no
+            // atiende esas teclas en los demás) o, con esto, en todos los modos
             Card(
                 shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
@@ -1453,46 +1497,85 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.fullscreen_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.media_everywhere_title), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            stringResource(R.string.fullscreen_sub),
+                            stringResource(R.string.media_everywhere_sub),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     Switch(
-                        checked = fullScreen,
+                        checked = mediaEverywhere,
                         onCheckedChange = {
-                            fullScreen = it
-                            AppPrefs.setGamePadFullScreen(context, it)
-                            if (it) noScreen = false
-                            LinkState.sendScreenOnly?.invoke(it)
+                            mediaEverywhere = it
+                            AppPrefs.setMediaEverywhere(context, it)
                         },
                         colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
                     )
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 30.dp, end = 18.dp, bottom = 16.dp)
-                        .alpha(if (fullScreen) 1f else 0.5f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.fullscreen_kb_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.fullscreen_kb_sub),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+            }
+            }
+            SettingItem(listOf(R.string.gamepad_screen_mode_title, R.string.noscreen_title, R.string.noscreen_sub, R.string.fullscreen_title, R.string.fullscreen_sub, R.string.fullscreen_kb_title, R.string.fullscreen_kb_sub)) {
+            // Pantalla del GamePad de Wii U: Normal / Sin pantalla / Solo pantalla
+            val screenMode = when {
+                fullScreen -> 2
+                noScreen -> 1
+                else -> 0
+            }
+            Card(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
+                border = BorderStroke(1.5.dp, PepoColors.CardBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text(stringResource(R.string.gamepad_screen_mode_title), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    ChipFlow {
+                        ModeChip(stringResource(R.string.rumble_normal), selected = screenMode == 0) {
+                            noScreen = false
+                            fullScreen = false
+                            AppPrefs.setGamePadNoScreen(context, false)
+                            AppPrefs.setGamePadFullScreen(context, false)
+                            LinkState.sendScreenOnly?.invoke(false)
+                        }
+                        ModeChip(stringResource(R.string.gamepad_mode_noscreen), selected = screenMode == 1) {
+                            noScreen = true
+                            fullScreen = false
+                            AppPrefs.setGamePadNoScreen(context, true)
+                            LinkState.sendScreenOnly?.invoke(false)
+                        }
+                        ModeChip(stringResource(R.string.gamepad_mode_fullscreen), selected = screenMode == 2) {
+                            noScreen = false
+                            fullScreen = true
+                            AppPrefs.setGamePadFullScreen(context, true)
+                            LinkState.sendScreenOnly?.invoke(true)
+                        }
                     }
-                    Switch(
-                        checked = fullScreenKb,
-                        enabled = fullScreen,
-                        onCheckedChange = {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(
+                            when (screenMode) {
+                                2 -> R.string.fullscreen_sub
+                                1 -> R.string.noscreen_sub
+                                else -> R.string.gamepad_mode_normal_sub
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PepoColors.TextDim
+                    )
+                    if (fullScreen) {
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
+                        Spacer(Modifier.height(6.dp))
+                        SwitchRow(
+                            title = stringResource(R.string.fullscreen_kb_title),
+                            checked = fullScreenKb,
+                            sub = stringResource(R.string.fullscreen_kb_sub)
+                        ) {
                             fullScreenKb = it
                             AppPrefs.setGamePadFullScreenKeyboard(context, it)
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
-                    )
+                        }
+                    }
                 }
             }
 
@@ -1500,8 +1583,6 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
             }
             SettingItem(listOf(R.string.side_gamepad_title, R.string.side_gamepad_sub)) {
             SideCard(R.string.side_gamepad_title, R.string.side_gamepad_sub, gamePadSide) { GamePadSide.save(context, it) }
-
-            // Avisos del receptor sobre el mando al cambiar de modo
             }
         }
         SettingsSection(R.string.settings_sec_app, query, counter, open) {
@@ -1536,43 +1617,16 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
                 }
             }
 
-            // Aviso de versión nueva: la única consulta fuera de la red local
+            // Aviso de versión nueva y comprobación manual en una sola tarjeta
             }
-            SettingItem(listOf(R.string.update_title, R.string.update_sub)) {
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
-                border = BorderStroke(1.5.dp, PepoColors.CardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.update_sub),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Switch(
-                        checked = updateCheck,
-                        onCheckedChange = {
-                            updateCheck = it
-                            AppPrefs.setUpdateCheckEnabled(context, it)
-                            UpdateNotice.settingsChanged(context)
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = PepoColors.Blue)
-                    )
+            SettingItem(listOf(R.string.update_title, R.string.update_sub, R.string.update_status_title, R.string.update_check_now)) {
+                UpdatesCard(updateCheck) {
+                    updateCheck = it
+                    AppPrefs.setUpdateCheckEnabled(context, it)
+                    UpdateNotice.settingsChanged(context)
                 }
             }
-            }
-            SettingItem(listOf(R.string.update_title)) {
-            UpdateSettingsCard()
-            }
+            SettingItem(listOf(R.string.wol_title, R.string.wol_sub, R.string.wol_relay_title, R.string.wol_relay_sub)) { WakeOnLanCard() }
             SettingItem(listOf(R.string.link_other_pc, R.string.link_other_pc_sub)) {
             Card(
                 onClick = onNewPairing,
@@ -1621,12 +1675,6 @@ fun SettingsScreen(onNewPairing: () -> Unit, onBack: () -> Unit, onDiag: () -> U
             Text(stringResource(R.string.settings_search_none), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 24.dp))
         }
         if (open == null) {
-        Spacer(Modifier.height(14.dp))
-        Text(
-            stringResource(R.string.settings_override_note),
-            style = MaterialTheme.typography.bodyMedium
-        )
-
         Spacer(Modifier.height(24.dp))
         Text(
             stringResource(R.string.about, versionName),

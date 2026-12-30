@@ -1032,4 +1032,12 @@
     <string name="mic_idle">Standby</string>
     <string name="mic_tap_to_start">Tap to start</string>
     <string name="mic_tap_to_mute">Tap to mute</string>
+    <string name="home_android_filter_hint">Showing only Android Server compatible modes; choose your PC in Connection to see Wii U, Nunchuk, WiiMote Pointer, and Microphone.</string>
+    <string name="layout_reset_confirm_msg">All saved custom layout profiles will be deleted. This action cannot be undone.</string>
+    <string name="press_mode_title">Button press mode</string>
+    <string name="press_mode_normal_sub">A button presses when touched and releases when you lift or slide your finger off.</string>
+    <string name="gamepad_screen_mode_title">Wii U GamePad screen</string>
+    <string name="gamepad_mode_noscreen">No screen</string>
+    <string name="gamepad_mode_fullscreen">Screen only</string>
+    <string name="gamepad_mode_normal_sub">Shows the GamePad buttons and touch screen together.</string>
 </resources>
