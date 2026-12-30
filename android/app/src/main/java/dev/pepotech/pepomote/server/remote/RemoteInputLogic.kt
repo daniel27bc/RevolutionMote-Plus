@@ -27,6 +27,7 @@ sealed class RemoteTextOp {
 /** Acciones de puntero y gestos táctiles que ejecuta el servicio de accesibilidad. */
 sealed class RemoteCursorAction {
     data class MoveCursor(val x: Float, val y: Float) : RemoteCursorAction()
+    data class PressState(val x: Float, val y: Float, val pressed: Boolean) : RemoteCursorAction()
     data class Tap(val x: Float, val y: Float) : RemoteCursorAction()
     data class LongPress(val x: Float, val y: Float) : RemoteCursorAction()
     data class DragStart(val x: Float, val y: Float) : RemoteCursorAction()
@@ -190,9 +191,9 @@ class RemoteCursorEngine(
         const val DRAG_SLOP_PX = 10f
         const val DRAG_STEP_PX = 2f
         const val LONG_PRESS_MS = 450L
-        const val WHEEL_TRIGGER = 60
-        const val SCROLL_PX_PER_NOTCH = 220f
-        const val MAX_SCROLL_PX = 520f
+        const val WHEEL_TRIGGER = 36
+        const val SCROLL_PX_PER_NOTCH = 300f
+        const val MAX_SCROLL_PX = 640f
     }
 
     var width: Int = width.coerceAtLeast(1)
@@ -264,12 +265,15 @@ class RemoteCursorEngine(
                         downAtMs = nowMs
                         lastDragX = x
                         lastDragY = y
+                        // Feedback visual inmediato en el cursor al iniciar la pulsación
+                        actions += RemoteCursorAction.PressState(x, y, pressed = true)
                     }
                 } else if (leftDown) {
                     val wasDragging = dragging
                     val heldMs = (nowMs - downAtMs).coerceAtLeast(0L)
                     leftDown = false
                     dragging = false
+                    actions += RemoteCursorAction.PressState(x, y, pressed = false)
                     actions += when {
                         wasDragging -> RemoteCursorAction.DragEnd(lastDragX, lastDragY, x, y)
                         heldMs >= LONG_PRESS_MS -> RemoteCursorAction.LongPress(x, y)
@@ -371,8 +375,11 @@ class RemoteCursorEngine(
                 actions += RemoteCursorAction.MoveCursor(x, y)
             }
             RemoteKbmEvent.ReleaseAll -> {
-                if (leftDown && dragging) {
-                    actions += RemoteCursorAction.DragEnd(lastDragX, lastDragY, x, y)
+                if (leftDown) {
+                    actions += RemoteCursorAction.PressState(x, y, pressed = false)
+                    if (dragging) {
+                        actions += RemoteCursorAction.DragEnd(lastDragX, lastDragY, x, y)
+                    }
                 }
                 leftDown = false
                 dragging = false

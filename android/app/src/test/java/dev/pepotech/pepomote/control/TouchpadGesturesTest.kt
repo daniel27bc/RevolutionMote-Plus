@@ -148,17 +148,17 @@ class TouchpadGesturesTest {
     fun modoTactilDirectoEInversionDeScroll() {
         val direct = DirectTouchScroll()
         val s1 = direct.update(dxPx = 5.5f, dyPx = 10.5f, invert = false)
-        assertEquals(-40, s1.wheelUnits)
-        assertEquals(20, s1.wheelHUnits)
+        assertEquals(-80, s1.wheelUnits)
+        assertEquals(40, s1.wheelHUnits)
 
         val s2 = direct.update(dxPx = 0.5f, dyPx = 0.5f, invert = false)
-        assertEquals(-4, s2.wheelUnits)
-        assertEquals(4, s2.wheelHUnits)
+        assertEquals(-8, s2.wheelUnits)
+        assertEquals(8, s2.wheelHUnits)
 
         direct.reset()
         val inverted = direct.update(dxPx = 5f, dyPx = 10f, invert = true)
-        assertEquals(40, inverted.wheelUnits)
-        assertEquals(-20, inverted.wheelHUnits)
+        assertEquals(80, inverted.wheelUnits)
+        assertEquals(-40, inverted.wheelHUnits)
         assertEquals(-120, DirectTouchScroll.applyInvert(120, invert = true))
         assertEquals(120, DirectTouchScroll.applyInvert(120, invert = false))
     }

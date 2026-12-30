@@ -213,12 +213,15 @@ class DirectTouchScroll {
         val sy = accY.toInt()
         accX -= sx
         accY -= sy
-        val whY = applyInvert(-sy * 4, invert)
-        val whX = applyInvert(sx * 4, invert)
+        val whY = applyInvert(-sy * GAIN, invert)
+        val whX = applyInvert(sx * GAIN, invert)
         return Step(wheelUnits = whY, wheelHUnits = whX)
     }
 
     companion object {
+        /** Ganancia del deslizamiento directo (8 unidades/px para responder a gestos cortos). */
+        const val GAIN = 8
+
         fun applyInvert(units: Int, invert: Boolean): Int = if (invert) -units else units
     }
 }

@@ -57,14 +57,29 @@ class RemoteInputLogicTest {
         assertEquals(1000f, engine.y, 0.01f)
 
         // Toque corto
-        assertTrue(engine.handle(RemoteKbmEvent.Button(0, true), nowMs = 100L).isEmpty())
+        assertEquals(
+            listOf(RemoteCursorAction.PressState(500f, 1000f, pressed = true)),
+            engine.handle(RemoteKbmEvent.Button(0, true), nowMs = 100L)
+        )
         val tap = engine.handle(RemoteKbmEvent.Button(0, false), nowMs = 180L)
-        assertEquals(listOf(RemoteCursorAction.Tap(500f, 1000f)), tap)
+        assertEquals(
+            listOf(
+                RemoteCursorAction.PressState(500f, 1000f, pressed = false),
+                RemoteCursorAction.Tap(500f, 1000f)
+            ),
+            tap
+        )
 
         // Pulsación larga (>= 450 ms sin arrastrar)
         engine.handle(RemoteKbmEvent.Button(0, true), nowMs = 500L)
         val longPress = engine.handle(RemoteKbmEvent.Button(0, false), nowMs = 1100L)
-        assertEquals(listOf(RemoteCursorAction.LongPress(500f, 1000f)), longPress)
+        assertEquals(
+            listOf(
+                RemoteCursorAction.PressState(500f, 1000f, pressed = false),
+                RemoteCursorAction.LongPress(500f, 1000f)
+            ),
+            longPress
+        )
 
         // Arrastre continuo al superar el umbral
         engine.handle(RemoteKbmEvent.Button(0, true), nowMs = 2000L)
@@ -72,7 +87,31 @@ class RemoteInputLogicTest {
         assertTrue(moveActions.any { it is RemoteCursorAction.DragStart })
         assertTrue(moveActions.any { it is RemoteCursorAction.DragMove })
         val endActions = engine.handle(RemoteKbmEvent.Button(0, false), nowMs = 2080L)
-        assertTrue(endActions.single() is RemoteCursorAction.DragEnd)
+        assertTrue(endActions.any { it == RemoteCursorAction.PressState(530f, 1000f, pressed = false) })
+        assertTrue(endActions.any { it is RemoteCursorAction.DragEnd })
+    }
+
+    @Test fun botonIzquierdoYReleaseAllEmitenPressStateParaFeedbackVisual() {
+        val engine = RemoteCursorEngine(width = 1000, height = 2000)
+
+        // Al pulsar se emite PressState(true) inmediatamente; pulsar de nuevo no duplica
+        assertEquals(
+            listOf(RemoteCursorAction.PressState(500f, 1000f, pressed = true)),
+            engine.handle(RemoteKbmEvent.Button(0, true), nowMs = 10L)
+        )
+        assertTrue(engine.handle(RemoteKbmEvent.Button(0, true), nowMs = 20L).isEmpty())
+
+        // ReleaseAll suelta el estado pulsado aunque no haya habido arrastre
+        assertEquals(
+            listOf(RemoteCursorAction.PressState(500f, 1000f, pressed = false)),
+            engine.handle(RemoteKbmEvent.ReleaseAll, nowMs = 30L)
+        )
+        assertTrue(engine.handle(RemoteKbmEvent.ReleaseAll, nowMs = 40L).isEmpty())
+
+        // Gesto corto de rueda (>= WHEEL_TRIGGER = 36) ya desplaza la pantalla
+        val shortScroll = engine.handle(RemoteKbmEvent.Wheel(40))
+        val s = shortScroll.single() as RemoteCursorAction.Scroll
+        assertTrue(s.dyPx <= -90f)
     }
 
     @Test fun ruedaScrollNaturalHorizontalBordeSuperiorYPellizcoConControlMasRueda() {

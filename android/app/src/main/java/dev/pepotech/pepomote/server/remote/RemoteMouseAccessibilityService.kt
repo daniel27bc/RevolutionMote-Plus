@@ -12,6 +12,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.Choreographer
 import android.view.Gravity
@@ -39,7 +40,7 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
         private const val TAP_DURATION_MS = 35L
         private const val LONG_PRESS_DURATION_MS = 560L
         private const val DRAG_SEGMENT_MS = 28L
-        private const val SCROLL_DURATION_MS = 110L
+        private const val SCROLL_DURATION_MS = 85L
         private const val PINCH_DURATION_MS = 180L
         private const val MAX_QUEUED_SCROLL_PX = 680f
     }
@@ -48,6 +49,7 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
     private var wm: WindowManager? = null
     private var cursorContainer: FrameLayout? = null
     private var cursorView: CursorOverlayView? = null
+    private var cursorTipOffsetPx = 0f
     private var cursorVisible = false
     private var pendingCursorX = 0f
     private var pendingCursorY = 0f
@@ -65,8 +67,8 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
     private val frameCallback = Choreographer.FrameCallback {
         frameScheduled = false
         val view = cursorView ?: return@FrameCallback
-        view.translationX = pendingCursorX
-        view.translationY = pendingCursorY
+        view.translationX = pendingCursorX - cursorTipOffsetPx
+        view.translationY = pendingCursorY - cursorTipOffsetPx
         if (!cursorVisible) {
             view.visibility = View.VISIBLE
             cursorVisible = true
@@ -105,6 +107,7 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
 
     internal fun hideCursorNow() {
         main.removeCallbacks(hideRunnable)
+        cursorView?.setPressedVisual(false)
         cursorView?.visibility = View.INVISIBLE
         cursorVisible = false
     }
@@ -112,16 +115,25 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
     internal fun applyAction(action: RemoteCursorAction) {
         when (action) {
             is RemoteCursorAction.MoveCursor -> showCursorAt(action.x, action.y)
+            is RemoteCursorAction.PressState -> {
+                showCursorAt(action.x, action.y)
+                cursorView?.setPressedVisual(action.pressed)
+            }
             is RemoteCursorAction.Tap -> {
                 showCursorAt(action.x, action.y)
+                cursorView?.setPressedVisual(false)
+                cursorView?.triggerTapRipple()
                 dispatchTap(action.x, action.y, TAP_DURATION_MS)
             }
             is RemoteCursorAction.LongPress -> {
                 showCursorAt(action.x, action.y)
+                cursorView?.setPressedVisual(false)
+                cursorView?.triggerLongPressRipple()
                 dispatchTap(action.x, action.y, LONG_PRESS_DURATION_MS)
             }
             is RemoteCursorAction.DragStart -> {
                 showCursorAt(action.x, action.y)
+                cursorView?.setPressedVisual(true)
                 val path = Path().apply { moveTo(action.x, action.y) }
                 val stroke = GestureDescription.StrokeDescription(path, 0L, DRAG_SEGMENT_MS, true)
                 dragStroke = stroke
@@ -129,6 +141,7 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
             }
             is RemoteCursorAction.DragMove -> {
                 showCursorAt(action.toX, action.toY)
+                cursorView?.setPressedVisual(true)
                 val prev = dragStroke
                 val path = Path().apply {
                     moveTo(action.fromX, action.fromY)
@@ -143,6 +156,7 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
             }
             is RemoteCursorAction.DragEnd -> {
                 showCursorAt(action.toX, action.toY)
+                cursorView?.setPressedVisual(false)
                 val prev = dragStroke
                 dragStroke = null
                 val path = Path().apply {
@@ -310,7 +324,10 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
         if (cursorContainer != null) return
         val manager = wm ?: return
         val density = resources.displayMetrics.density
-        val sizePx = (28 * density).toInt().coerceAtLeast(24)
+        val arrowSizePx = (28f * density).coerceAtLeast(24f)
+        // Margen superior/izquierdo para que los anillos de pulsación/ripple alrededor de la punta no se recorten
+        val tipOffsetPx = 18f * density
+        val viewSizePx = (tipOffsetPx + arrowSizePx + 8f * density).toInt().coerceAtLeast(52)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -326,20 +343,21 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
-        val view = CursorOverlayView(this).apply {
+        val view = CursorOverlayView(this, tipOffsetPx, arrowSizePx).apply {
             visibility = View.INVISIBLE
-            translationX = screenW / 2f
-            translationY = screenH / 2f
+            translationX = screenW / 2f - tipOffsetPx
+            translationY = screenH / 2f - tipOffsetPx
         }
         val container = FrameLayout(this).apply {
             clipChildren = false
             clipToPadding = false
-            addView(view, FrameLayout.LayoutParams(sizePx, sizePx, Gravity.TOP or Gravity.START))
+            addView(view, FrameLayout.LayoutParams(viewSizePx, viewSizePx, Gravity.TOP or Gravity.START))
         }
         runCatching {
             manager.addView(container, params)
             cursorContainer = container
             cursorView = view
+            cursorTipOffsetPx = tipOffsetPx
         }
     }
 
@@ -370,8 +388,27 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Puntero flecha de alto contraste (borde oscuro y relleno blanco). */
-    private class CursorOverlayView(context: Context) : View(context) {
+    /**
+     * Puntero flecha de alto contraste con feedback visual de estado en GPU
+     * (sin llamadas a `WindowManager.updateViewLayout`):
+     * - Reposo: flecha blanca clásica con borde oscuro.
+     * - Pulsado / arrastrando: anillo y halo de acento en la punta + flecha al 90 % con tinte suave.
+     * - Tap: anillo ripple breve (180 ms) que se expande y desvanece.
+     * - LongPress: anillo doble más marcado (380 ms).
+     */
+    private class CursorOverlayView(
+        context: Context,
+        private val tipOffsetPx: Float,
+        private val arrowSizePx: Float
+    ) : View(context) {
+        companion object {
+            private const val TAP_RIPPLE_MS = 180L
+            private const val LONG_PRESS_RIPPLE_MS = 380L
+            private val ACCENT_RGB = Color.rgb(30, 136, 229)
+            private val PRESSED_FILL = Color.rgb(219, 238, 255)
+        }
+
+        private val density = resources.displayMetrics.density
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.FILL
@@ -379,28 +416,120 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(230, 15, 23, 42)
             style = Paint.Style.STROKE
-            strokeWidth = 2.2f * resources.displayMetrics.density
+            strokeWidth = 2.2f * density
             strokeJoin = Paint.Join.ROUND
+        }
+        private val pressGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(72, 30, 136, 229)
+            style = Paint.Style.FILL
+        }
+        private val pressRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ACCENT_RGB
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f * density
+        }
+        private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ACCENT_RGB
+            style = Paint.Style.STROKE
+            strokeWidth = 2.4f * density
         }
         private val arrow = Path()
 
-        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            super.onSizeChanged(w, h, oldw, oldh)
-            val s = minOf(w, h).toFloat()
+        private var pressedVisual = false
+        private var rippleStartMs = 0L
+        private var rippleDurationMs = 0L
+        private var rippleDouble = false
+
+        init {
+            rebuildArrow()
+        }
+
+        fun setPressedVisual(pressed: Boolean) {
+            if (pressedVisual == pressed) return
+            pressedVisual = pressed
+            invalidate()
+        }
+
+        fun triggerTapRipple() {
+            rippleStartMs = SystemClock.uptimeMillis()
+            rippleDurationMs = TAP_RIPPLE_MS
+            rippleDouble = false
+            invalidate()
+        }
+
+        fun triggerLongPressRipple() {
+            rippleStartMs = SystemClock.uptimeMillis()
+            rippleDurationMs = LONG_PRESS_RIPPLE_MS
+            rippleDouble = true
+            invalidate()
+        }
+
+        private fun rebuildArrow() {
+            val s = arrowSizePx
+            val ox = tipOffsetPx
+            val oy = tipOffsetPx
             arrow.reset()
-            arrow.moveTo(s * 0.08f, s * 0.08f)
-            arrow.lineTo(s * 0.08f, s * 0.86f)
-            arrow.lineTo(s * 0.31f, s * 0.64f)
-            arrow.lineTo(s * 0.49f, s * 0.94f)
-            arrow.lineTo(s * 0.62f, s * 0.87f)
-            arrow.lineTo(s * 0.44f, s * 0.58f)
-            arrow.lineTo(s * 0.76f, s * 0.58f)
+            arrow.moveTo(ox, oy)
+            arrow.lineTo(ox, oy + s * 0.78f)
+            arrow.lineTo(ox + s * 0.23f, oy + s * 0.56f)
+            arrow.lineTo(ox + s * 0.41f, oy + s * 0.86f)
+            arrow.lineTo(ox + s * 0.54f, oy + s * 0.79f)
+            arrow.lineTo(ox + s * 0.36f, oy + s * 0.50f)
+            arrow.lineTo(ox + s * 0.68f, oy + s * 0.50f)
             arrow.close()
         }
 
         override fun onDraw(canvas: Canvas) {
-            canvas.drawPath(arrow, fillPaint)
-            canvas.drawPath(arrow, strokePaint)
+            val cx = tipOffsetPx
+            val cy = tipOffsetPx
+
+            // Ripple transitorio de Tap o LongPress centrado en la punta
+            var animating = false
+            if (rippleDurationMs > 0L) {
+                val elapsed = (SystemClock.uptimeMillis() - rippleStartMs).coerceAtLeast(0L)
+                val progress = elapsed.toFloat() / rippleDurationMs.toFloat()
+                if (progress < 1f) {
+                    animating = true
+                    val eased = 1f - (1f - progress) * (1f - progress)
+                    val maxRadius = (if (rippleDouble) 16f else 13f) * density
+                    val outerRadius = 4f * density + eased * (maxRadius - 4f * density)
+                    ripplePaint.strokeWidth = (if (rippleDouble) 2.6f else 2.2f) * density
+                    ripplePaint.alpha = ((1f - progress) * 230f).toInt().coerceIn(0, 230)
+                    canvas.drawCircle(cx, cy, outerRadius, ripplePaint)
+                    if (rippleDouble) {
+                        val innerProgress = ((progress - 0.18f) / 0.82f).coerceIn(0f, 1f)
+                        if (innerProgress > 0f) {
+                            val innerEased = 1f - (1f - innerProgress) * (1f - innerProgress)
+                            val innerRadius = 3f * density + innerEased * (11f * density)
+                            ripplePaint.strokeWidth = 2.0f * density
+                            ripplePaint.alpha = ((1f - innerProgress) * 200f).toInt().coerceIn(0, 200)
+                            canvas.drawCircle(cx, cy, innerRadius, ripplePaint)
+                        }
+                    }
+                } else {
+                    rippleDurationMs = 0L
+                }
+            }
+
+            // Estado pulsado / arrastrando: halo y anillo fijo en la punta
+            if (pressedVisual) {
+                canvas.drawCircle(cx, cy, 8.5f * density, pressGlowPaint)
+                canvas.drawCircle(cx, cy, 6.5f * density, pressRingPaint)
+            }
+
+            fillPaint.color = if (pressedVisual) PRESSED_FILL else Color.WHITE
+            if (pressedVisual) {
+                canvas.save()
+                canvas.scale(0.9f, 0.9f, cx, cy)
+                canvas.drawPath(arrow, fillPaint)
+                canvas.drawPath(arrow, strokePaint)
+                canvas.restore()
+            } else {
+                canvas.drawPath(arrow, fillPaint)
+                canvas.drawPath(arrow, strokePaint)
+            }
+
+            if (animating) postInvalidateOnAnimation()
         }
     }
 }
