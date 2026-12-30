@@ -436,9 +436,11 @@ class LinkForegroundService : Service() {
                     if (!nunchuk && requestedMode == null && (ok.mode == LinkState.MODE_CEMU && ok.supportsCemu || ok.mode == LinkState.MODE_SWITCH && ok.supportsSwitch || ok.mode == LinkState.MODE_RETROARCH && ok.supportsRetroArch)) {
                         restorePrefs(ok.mode)
                     }
-                    // Doble pantalla: la pantalla GamePad abre el canal cuando
-                    // toca; va al mismo puerto que este control. Un Nunchuk no tiene.
-                    if (!nunchuk && ok.mode == LinkState.MODE_CEMU) ScreenLink.bind(pairing.host, pairing.port, ok.sessionId, source)
+                    // Doble pantalla: GamePad (Cemu) o Ver pantalla en Servidor Android
+                    // abren el canal solo cuando la UI lo pide. Un Nunchuk no tiene.
+                    if (!nunchuk && (ok.mode == LinkState.MODE_CEMU || ok.platform == ReceiverCapabilities.ANDROID)) {
+                        ScreenLink.bind(pairing.host, pairing.port, ok.sessionId, source)
+                    }
                     UiSounds.init(this@LinkForegroundService)
                     UiSounds.connect()
                     // "Pulsar la diana" automáticamente al conectar: recentra
@@ -513,7 +515,8 @@ class LinkForegroundService : Service() {
                         if (mode == LinkState.MODE_CEMU && before?.supportsCemu == true || mode == LinkState.MODE_SWITCH && before?.supportsSwitch == true || mode == LinkState.MODE_RETROARCH && before?.supportsRetroArch == true) {
                             restorePrefs(mode)
                         }
-                        if (mode == LinkState.MODE_CEMU) {
+                        val isAndroid = before?.platform == ReceiverCapabilities.ANDROID
+                        if (mode == LinkState.MODE_CEMU || isAndroid) {
                             sessionId?.let { ScreenLink.bind(pairing.host, pairing.port, it, source) }
                         } else ScreenLink.unbind()
                     }

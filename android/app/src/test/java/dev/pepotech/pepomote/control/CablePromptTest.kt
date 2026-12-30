@@ -11,8 +11,9 @@ class CablePromptTest {
         overUsb: Boolean = false,
         androidReceiver: Boolean = false,
         paired: Boolean = true,
-        declined: Boolean = false
-    ) = CablePrompt.decide(pref, cableUp, overUsb, androidReceiver, paired, declined)
+        declined: Boolean = false,
+        usbPlugged: Boolean = false
+    ) = CablePrompt.decide(pref, cableUp, overUsb, androidReceiver, paired, declined, usbPlugged)
 
     @Test fun conElCablePuestoSePreguntaUnaVez() {
         assertEquals(Action.Ask, decide())
@@ -24,6 +25,14 @@ class CablePromptTest {
         assertEquals(Action.Skip, decide(overUsb = true))
         assertEquals(Action.Skip, decide(androidReceiver = true))
         assertEquals(Action.Skip, decide(paired = false))
+    }
+
+    @Test fun conCableEnchufadoSinRedUsbOfreceAjustes() {
+        assertEquals(Action.AskTethering, decide(cableUp = false, usbPlugged = true))
+        assertEquals(Action.AskTethering, decide(pref = CablePrompt.ALWAYS, cableUp = false, usbPlugged = true))
+        assertEquals(Action.Skip, decide(cableUp = false, usbPlugged = true, declined = true))
+        assertEquals(Action.Skip, decide(pref = CablePrompt.NEVER, cableUp = false, usbPlugged = true))
+        assertEquals(Action.Skip, decide(cableUp = false, usbPlugged = true, androidReceiver = true))
     }
 
     @Test fun elAjusteManda() {

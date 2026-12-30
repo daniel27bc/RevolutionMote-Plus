@@ -10,6 +10,7 @@ sealed class RemoteKbmEvent {
     data class Button(val index: Int, val down: Boolean) : RemoteKbmEvent()
     data class Wheel(val units: Int) : RemoteKbmEvent()
     data class WheelH(val units: Int) : RemoteKbmEvent()
+    data class Touch(val phase: Int, val nx: Float, val ny: Float) : RemoteKbmEvent()
     data class Key(val name: String, val down: Boolean) : RemoteKbmEvent()
     data object Center : RemoteKbmEvent()
     data object ReleaseAll : RemoteKbmEvent()
@@ -88,6 +89,16 @@ object RemoteKbmParser {
                 "whx" -> {
                     val units = ev.optInt(1, 0).coerceIn(-2400, 2400)
                     if (units != 0) out += RemoteKbmEvent.WheelH(units)
+                }
+                "tch" -> {
+                    val phase = ev.optInt(1, -1)
+                    if (phase in 0..3) {
+                        val nx = ev.optDouble(2, Double.NaN).toFloat()
+                        val ny = ev.optDouble(3, Double.NaN).toFloat()
+                        if (nx.isFinite() && ny.isFinite()) {
+                            out += RemoteKbmEvent.Touch(phase, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
+                        }
+                    }
                 }
                 "key" -> {
                     val name = ev.optString(1, "")
@@ -301,9 +312,57 @@ class RemoteCursorEngine(
                 wheelHAcc += event.units
                 if (abs(wheelHAcc) >= WHEEL_TRIGGER) {
                     // Sentido táctil natural: 2 dedos izquierda (-units) deslizan hacia la izquierda (panel derecho)
-                    val dx = ((wheelHAcc / 120f) * (SCROLL_PX_PER_NOTCH * 1.45f)).coerceIn(-MAX_SCROLL_PX, MAX_SCROLL_PX)
-                    wheelHAcc = 0
-                    if (abs(dx) >= 24f) actions += RemoteCursorAction.Scroll(x, y, dx, 0f)
+                val dx = ((wheelHAcc / 120f) * (SCROLL_PX_PER_NOTCH * 1.45f)).coerceIn(-MAX_SCROLL_PX, MAX_SCROLL_PX)
+                wheelHAcc = 0
+                if (abs(dx) >= 24f) actions += RemoteCursorAction.Scroll(x, y, dx, 0f)
+            }
+            }
+            is RemoteKbmEvent.Touch -> {
+                val tx = (event.nx * (width - 1)).coerceIn(0f, (width - 1).toFloat())
+                val ty = (event.ny * (height - 1)).coerceIn(0f, (height - 1).toFloat())
+                x = tx
+                y = ty
+                when (event.phase) {
+                    0 -> {
+                        leftDown = true
+                        dragging = false
+                        downX = tx
+                        downY = ty
+                        downAtMs = nowMs
+                        lastDragX = tx
+                        lastDragY = ty
+                    }
+                    1 -> if (leftDown) {
+                        if (!dragging && hypot(tx - downX, ty - downY) >= DRAG_SLOP_PX) {
+                            dragging = true
+                            lastDragX = tx
+                            lastDragY = ty
+                            actions += RemoteCursorAction.DragStart(downX, downY)
+                            actions += RemoteCursorAction.DragMove(downX, downY, tx, ty)
+                        } else if (dragging && hypot(tx - lastDragX, ty - lastDragY) >= DRAG_STEP_PX) {
+                            actions += RemoteCursorAction.DragMove(lastDragX, lastDragY, tx, ty)
+                            lastDragX = tx
+                            lastDragY = ty
+                        }
+                    }
+                    2 -> if (leftDown) {
+                        val wasDragging = dragging
+                        val heldMs = (nowMs - downAtMs).coerceAtLeast(0L)
+                        leftDown = false
+                        dragging = false
+                        actions += when {
+                            wasDragging -> RemoteCursorAction.DragEnd(lastDragX, lastDragY, tx, ty)
+                            heldMs >= LONG_PRESS_MS -> RemoteCursorAction.LongPress(tx, ty)
+                            else -> RemoteCursorAction.Tap(tx, ty)
+                        }
+                    }
+                    3 -> {
+                        if (leftDown && dragging) {
+                            actions += RemoteCursorAction.DragEnd(lastDragX, lastDragY, tx, ty)
+                        }
+                        leftDown = false
+                        dragging = false
+                    }
                 }
             }
             RemoteKbmEvent.Center -> {
@@ -325,6 +384,26 @@ class RemoteCursorEngine(
             is RemoteKbmEvent.Key -> Unit
         }
         return actions
+    }
+}
+
+/**
+ * Compacta movimientos consecutivos del cursor dentro de un mismo lote para
+ * evitar trabajo redundante en el hilo principal sin alterar el orden de
+ * clics, arrastres ni desplazamientos.
+ */
+object RemoteActionCoalescer {
+    fun coalesce(actions: List<RemoteCursorAction>): List<RemoteCursorAction> {
+        if (actions.size <= 1) return actions
+        val out = ArrayList<RemoteCursorAction>(actions.size)
+        for (action in actions) {
+            if (action is RemoteCursorAction.MoveCursor && out.isNotEmpty() && out.last() is RemoteCursorAction.MoveCursor) {
+                out[out.lastIndex] = action
+            } else {
+                out += action
+            }
+        }
+        return out
     }
 }
 

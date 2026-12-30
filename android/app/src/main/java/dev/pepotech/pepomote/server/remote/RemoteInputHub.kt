@@ -122,6 +122,19 @@ object RemoteInputHub {
         var missingAccessibility = false
         var missingKeyboard = false
         val nowMs = SystemClock.uptimeMillis()
+        val cursorBatch = ArrayList<RemoteCursorAction>(events.size)
+
+        fun flushCursorBatch(svc: RemoteMouseAccessibilityService?) {
+            if (cursorBatch.isEmpty()) return
+            val target = svc ?: mouseService
+            if (target == null) {
+                cursorBatch.clear()
+                return
+            }
+            val coalesced = RemoteActionCoalescer.coalesce(ArrayList(cursorBatch))
+            cursorBatch.clear()
+            main.post { coalesced.forEach(target::applyAction) }
+        }
 
         for (event in events) {
             when (event) {
@@ -129,18 +142,18 @@ object RemoteInputHub {
                 is RemoteKbmEvent.Button,
                 is RemoteKbmEvent.Wheel,
                 is RemoteKbmEvent.WheelH,
+                is RemoteKbmEvent.Touch,
                 RemoteKbmEvent.Center -> {
                     val svc = mouseService
                     if (svc == null) {
                         missingAccessibility = true
                     } else {
                         val actions = synchronized(lock) { cursor.handle(event, nowMs) }
-                        if (actions.isNotEmpty()) {
-                            main.post { actions.forEach(svc::applyAction) }
-                        }
+                        if (actions.isNotEmpty()) cursorBatch.addAll(actions)
                     }
                 }
                 is RemoteKbmEvent.Key -> {
+                    flushCursorBatch(mouseService)
                     val action = synchronized(lock) {
                         val act = keyTracker.onKey(event.name, event.down)
                         cursor.setCtrlHeld(keyTracker.isCtrlHeld)
@@ -179,13 +192,11 @@ object RemoteInputHub {
                         cursor.setCtrlHeld(false)
                         cursor.handle(RemoteKbmEvent.ReleaseAll, nowMs)
                     }
-                    val svc = mouseService
-                    if (svc != null && actions.isNotEmpty()) {
-                        main.post { actions.forEach(svc::applyAction) }
-                    }
+                    if (actions.isNotEmpty()) cursorBatch.addAll(actions)
                 }
             }
         }
+        flushCursorBatch(mouseService)
         return when {
             missingAccessibility -> RemoteDispatchResult.MISSING_ACCESSIBILITY
             missingKeyboard -> RemoteDispatchResult.MISSING_KEYBOARD

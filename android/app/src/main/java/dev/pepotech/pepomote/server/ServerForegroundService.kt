@@ -42,6 +42,10 @@ open class ServerForegroundService : Service() {
     companion object {
         const val ACTION_OPEN = "dev.pepotech.pepomote.OPEN_SERVER"
         private const val ACTION_STOP = "dev.pepotech.pepomote.STOP_SERVER"
+        private const val ACTION_START_SCREEN = "dev.pepotech.pepomote.START_SERVER_SCREEN"
+        private const val ACTION_STOP_SCREEN = "dev.pepotech.pepomote.STOP_SERVER_SCREEN"
+        private const val EXTRA_RESULT_CODE = "result_code"
+        private const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL = "android_receiver"
         private const val NOTIFICATION = 3
         // Serial teardown/start even when Android replaces the Service instance.
@@ -57,6 +61,26 @@ open class ServerForegroundService : Service() {
 
         fun stop(context: Context) {
             context.stopService(Intent(context, ServerForegroundService::class.java))
+        }
+
+        fun startScreenShare(context: Context, resultCode: Int, data: Intent) {
+            LinkForegroundService.stop(context)
+            val intent = Intent(context, ServerForegroundService::class.java)
+                .setAction(ACTION_START_SCREEN)
+                .putExtra(EXTRA_RESULT_CODE, resultCode)
+                .putExtra(EXTRA_RESULT_DATA, data)
+            context.startForegroundService(intent)
+        }
+
+        fun stopScreenShare(context: Context) {
+            val owner = current ?: run {
+                dev.pepotech.pepomote.server.remote.ScreenCaptureHub.stop()
+                return
+            }
+            val intent = Intent(context, ServerForegroundService::class.java).setAction(ACTION_STOP_SCREEN)
+            runCatching { context.startService(intent) }.onFailure {
+                dev.pepotech.pepomote.server.remote.ScreenCaptureHub.stop()
+            }
         }
 
         fun setMode(mode: ReceiverMode) {
@@ -88,11 +112,21 @@ open class ServerForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (active) return START_NOT_STICKY
+        if (intent?.action == ACTION_STOP_SCREEN) {
+            dev.pepotech.pepomote.server.remote.ScreenCaptureHub.stop()
+            if (active) foreground(withMediaProjection = false)
+            return START_NOT_STICKY
+        }
+        val startScreenAfter = intent?.action == ACTION_START_SCREEN
+        if (active) {
+            if (startScreenAfter) activateScreenCapture(intent)
+            return START_NOT_STICKY
+        }
         current = this
         active = true
         try {
-            foreground()
+            foreground(withMediaProjection = startScreenAfter)
+            if (startScreenAfter) activateScreenCapture(intent)
             val config = ServerIdentity.config(this).copy(texts = receiverTexts(), remoteInput = true)
             ServerState.mutable.value = ServerUiState(starting = true, config = config)
             acquireLocks()
@@ -144,6 +178,16 @@ open class ServerForegroundService : Service() {
             override fun onOpenUrl(url: String) = RemoteInputHub.openUrl(applicationContext, url)
             override fun onWakeOnLan(mac: ByteArray, host: String?) =
                 dev.pepotech.pepomote.control.WakeOnLan.sendBlocking(mac, host)
+            override fun isScreenAvailable(): Boolean =
+                dev.pepotech.pepomote.server.remote.ScreenCaptureHub.isAvailable()
+            override fun onScreenStream(socket: java.net.Socket, maxW: Int, maxH: Int, quality: Int) =
+                dev.pepotech.pepomote.server.remote.ScreenCaptureHub.serveStream(
+                    socket,
+                    maxW,
+                    maxH,
+                    quality,
+                    getString(R.string.server_screen_stopped)
+                )
         }, onState)
 
     /** Los avisos del receptor, en el idioma de la app. */
@@ -202,11 +246,32 @@ open class ServerForegroundService : Service() {
         stopSelf()
     }
 
-    private fun foreground() {
+    private fun activateScreenCapture(intent: Intent?) {
+        if (intent == null) return
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, android.app.Activity.RESULT_CANCELED)
+        @Suppress("DEPRECATION")
+        val data = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        } else {
+            intent.getParcelableExtra(EXTRA_RESULT_DATA)
+        } ?: return
+        foreground(withMediaProjection = true)
+        val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? android.media.projection.MediaProjectionManager
+            ?: return
+        val projection = runCatching { mgr.getMediaProjection(resultCode, data) }.getOrNull() ?: return
+        val started = dev.pepotech.pepomote.server.remote.ScreenCaptureHub.start(applicationContext, projection)
+        if (!started) foreground(withMediaProjection = false)
+    }
+
+    private fun foreground(withMediaProjection: Boolean = false) {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.channel_server), NotificationManager.IMPORTANCE_LOW))
-        ServiceCompat.startForeground(this, NOTIFICATION, notification(retroArch = false),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+        val types = if (Build.VERSION.SDK_INT >= 29) {
+            var t = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            if (withMediaProjection) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            t
+        } else 0
+        ServiceCompat.startForeground(this, NOTIFICATION, notification(retroArch = false), types)
     }
 
     /** La notificación fija; con RetroArch delante y respondiendo lo dice (se ve desde RetroArch). */
@@ -262,6 +327,7 @@ open class ServerForegroundService : Service() {
             folderStatus = null
         }
         main.removeCallbacksAndMessages(null)
+        dev.pepotech.pepomote.server.remote.ScreenCaptureHub.stop()
         RemoteInputHub.reset()
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
         runCatching { wifiLock?.takeIf { it.isHeld }?.release() }

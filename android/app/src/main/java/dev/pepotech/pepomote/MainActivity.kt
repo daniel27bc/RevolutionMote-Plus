@@ -720,8 +720,9 @@ private fun Root(activity: MainActivity) {
             val l = link
             val pcName = PairStore.load(context)?.pcName
             // Conexión por cable: al abrir un mando con la conexión USB
-            // compartida activa se sugiere usarla (ajuste «Conexión por cable»)
-            var cableNext by remember { mutableStateOf<(() -> Unit)?>(null) }
+            // compartida activa (o con un cable de datos conectado al PC)
+            // se sugiere usarla (ajuste «Conexión por cable»)
+            var cableNext by remember { mutableStateOf<Pair<Boolean, () -> Unit>?>(null) }
             val viaCable: (() -> Unit) -> Unit = { go ->
                 val alive = LinkState.flow.value.alive
                 when (dev.pepotech.pepomote.control.CablePrompt.decide(
@@ -730,15 +731,18 @@ private fun Root(activity: MainActivity) {
                     overUsb = if (alive) LinkState.overUsb else LinkState.preferUsb,
                     androidReceiver = PairStore.load(context)?.platform == ReceiverCapabilities.ANDROID,
                     paired = PairStore.load(context) != null,
-                    declinedThisSession = activity.cableDeclined
+                    declinedThisSession = activity.cableDeclined,
+                    usbPlugged = dev.pepotech.pepomote.net.UsbNetwork.isPcUsbPlugged(context)
                 )) {
                     dev.pepotech.pepomote.control.CablePrompt.Action.Skip -> go()
                     dev.pepotech.pepomote.control.CablePrompt.Action.UseCable -> { activity.useCable(); go() }
-                    dev.pepotech.pepomote.control.CablePrompt.Action.Ask -> cableNext = go
+                    dev.pepotech.pepomote.control.CablePrompt.Action.Ask -> cableNext = false to go
+                    dev.pepotech.pepomote.control.CablePrompt.Action.AskTethering -> cableNext = true to go
                 }
             }
-            cableNext?.let { go ->
+            cableNext?.let { (needsTethering, go) ->
                 dev.pepotech.pepomote.ui.screens.CableDialog(
+                    needsTethering = needsTethering,
                     onAnswer = { useCable, keep ->
                         cableNext = null
                         if (keep) {
@@ -747,8 +751,17 @@ private fun Root(activity: MainActivity) {
                                 if (useCable) dev.pepotech.pepomote.control.CablePrompt.ALWAYS else dev.pepotech.pepomote.control.CablePrompt.NEVER
                             )
                         }
-                        if (useCable) activity.useCable() else activity.cableDeclined = true
-                        go()
+                        if (useCable) {
+                            if (needsTethering) {
+                                dev.pepotech.pepomote.net.UsbNetwork.openTetheringSettings(context)
+                            } else {
+                                activity.useCable()
+                                go()
+                            }
+                        } else {
+                            activity.cableDeclined = true
+                            go()
+                        }
                     },
                     // Cerrar sin contestar: no se abre nada
                     onDismiss = { cableNext = null }

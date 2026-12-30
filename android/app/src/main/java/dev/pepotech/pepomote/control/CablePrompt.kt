@@ -11,7 +11,7 @@ object CablePrompt {
     const val ALWAYS = "always"
     const val NEVER = "never"
 
-    enum class Action { Ask, UseCable, Skip }
+    enum class Action { Ask, AskTethering, UseCable, Skip }
 
     fun decide(
         pref: String,
@@ -23,13 +23,18 @@ object CablePrompt {
         androidReceiver: Boolean,
         paired: Boolean,
         /** Ya se dijo «No» (sin recordar) desde que se abrió la app. */
-        declinedThisSession: Boolean
+        declinedThisSession: Boolean,
+        /** El móvil está enchufado por USB a un ordenador, aunque aún sin red compartida. */
+        usbPlugged: Boolean = false
     ): Action = when {
-        !paired || androidReceiver || !cableUp || overUsb -> Action.Skip
+        !paired || androidReceiver || overUsb -> Action.Skip
         pref == NEVER -> Action.Skip
-        pref == ALWAYS -> Action.UseCable
-        declinedThisSession -> Action.Skip
-        else -> Action.Ask
+        cableUp && pref == ALWAYS -> Action.UseCable
+        cableUp && declinedThisSession -> Action.Skip
+        cableUp -> Action.Ask
+        usbPlugged && declinedThisSession -> Action.Skip
+        usbPlugged -> Action.AskTethering
+        else -> Action.Skip
     }
 
     /** Un valor guardado que no se reconoce cuenta como «preguntar». */

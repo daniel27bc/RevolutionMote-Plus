@@ -252,3 +252,34 @@ object MultiFingerSwipeClassifier {
         TouchpadAction.NEXT_DESKTOP, TouchpadAction.PREV_DESKTOP -> TouchpadFeedback.SWITCH_DESKTOP
     }
 }
+
+/**
+ * Mapea un punto táctil `(px, py)` dentro de un contenedor `(boxW, boxH)` a
+ * coordenadas normalizadas `(0..1, 0..1)` sobre una imagen encajada con
+ * `ContentScale.Fit` (sin distorsión). Si [requireInside] es true, devuelve
+ * `null` si el toque cae en las bandas negras del encaje.
+ */
+object RemoteScreenTouchMap {
+    fun normalize(
+        px: Float,
+        py: Float,
+        boxW: Float,
+        boxH: Float,
+        imgW: Int,
+        imgH: Int,
+        requireInside: Boolean = false
+    ): Pair<Float, Float>? {
+        if (boxW <= 0f || boxH <= 0f || imgW <= 0 || imgH <= 0) return null
+        val scale = minOf(boxW / imgW, boxH / imgH)
+        val drawW = imgW * scale
+        val drawH = imgH * scale
+        val offX = (boxW - drawW) / 2f
+        val offY = (boxH - drawH) / 2f
+        if (requireInside && (px < offX || px > offX + drawW || py < offY || py > offY + drawH)) {
+            return null
+        }
+        val nx = ((px - offX) / drawW).coerceIn(0f, 1f)
+        val ny = ((py - offY) / drawH).coerceIn(0f, 1f)
+        return nx to ny
+    }
+}

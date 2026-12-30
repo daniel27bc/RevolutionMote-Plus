@@ -1003,4 +1003,17 @@
     <string name="server_remote_state_pending">Pending</string>
     <string name="server_remote_kb_selected">Selected</string>
     <string name="server_remote_kb_enabled">Enabled</string>
+    <string name="cable_tethering_text">We detected a USB cable connected to a PC. Enable “USB tethering” in Android to connect without Wi-Fi latency.</string>
+    <string name="cable_tethering_open">Open USB settings</string>
+    <string name="server_screen_title">Live screen (direct touch)</string>
+    <string name="server_screen_hint">Streams this screen to the other phone so you can tap and drag directly on it. Protected apps appear black.</string>
+    <string name="server_screen_start">Share screen</string>
+    <string name="server_screen_stop">Stop sharing</string>
+    <string name="server_screen_state_on">Sharing</string>
+    <string name="server_screen_state_off">Off</string>
+    <string name="server_screen_stopped">Screen sharing stopped on the Android server</string>
+    <string name="server_screen_unavailable">This device cannot start screen capture</string>
+    <string name="kbm_android_screen">Screen</string>
+    <string name="kbm_android_screen_waiting">Connecting to the other Android screen…</string>
+    <string name="kbm_android_screen_enable_hint">Enable “Share screen” on the Android Server to view and touch it here</string>
 </resources>

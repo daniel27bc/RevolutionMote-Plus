@@ -184,6 +184,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
 
     val appBackend = transport == KbmTransport.APP
     val androidTarget = appBackend && connected?.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID
+    var showRemoteScreen by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -247,7 +248,8 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                         Modifier.weight(1.25f).fillMaxHeight(),
                         androidTarget = androidTarget,
                         directTouch = directTouch,
-                        invertScroll = invertScroll
+                        invertScroll = invertScroll,
+                        showRemoteScreen = showRemoteScreen
                     )
                     Column(
                         Modifier
@@ -257,10 +259,15 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (androidTarget) {
-                            AndroidNavStrip(directTouch) { next ->
-                                directTouch = next
-                                AppPrefs.setAndroidDirectTouch(context, next)
-                            }
+                            AndroidNavStrip(
+                                directTouch = directTouch,
+                                onDirectTouch = { next ->
+                                    directTouch = next
+                                    AppPrefs.setAndroidDirectTouch(context, next)
+                                },
+                                showScreen = showRemoteScreen,
+                                onToggleScreen = { showRemoteScreen = it }
+                            )
                         }
                         clicks(Modifier.fillMaxWidth())
                         SpecialKeys()
@@ -274,14 +281,20 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                     Modifier.weight(1f).fillMaxWidth(),
                     androidTarget = androidTarget,
                     directTouch = directTouch,
-                    invertScroll = invertScroll
+                    invertScroll = invertScroll,
+                    showRemoteScreen = showRemoteScreen
                 )
                 if (androidTarget) {
                     Spacer(Modifier.height(8.dp))
-                    AndroidNavStrip(directTouch) { next ->
-                        directTouch = next
-                        AppPrefs.setAndroidDirectTouch(context, next)
-                    }
+                    AndroidNavStrip(
+                        directTouch = directTouch,
+                        onDirectTouch = { next ->
+                            directTouch = next
+                            AppPrefs.setAndroidDirectTouch(context, next)
+                        },
+                        showScreen = showRemoteScreen,
+                        onToggleScreen = { showRemoteScreen = it }
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 clicks(Modifier.fillMaxWidth())
@@ -354,13 +367,24 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
     }
 }
 
-/** Barra de acciones rápidas cuando el receptor es otro Android (Táctil directo, Atrás, Inicio, Recientes, Menú superior). */
+/** Barra de acciones rápidas cuando el receptor es otro Android (Pantalla, Táctil directo, Atrás, Inicio, Recientes, Menú superior). */
 @Composable
-private fun AndroidNavStrip(directTouch: Boolean, onDirectTouch: (Boolean) -> Unit) {
+private fun AndroidNavStrip(
+    directTouch: Boolean,
+    onDirectTouch: (Boolean) -> Unit,
+    showScreen: Boolean,
+    onToggleScreen: (Boolean) -> Unit
+) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        ModeChip(
+            stringResource(R.string.kbm_android_screen),
+            selected = showScreen,
+            dense = true,
+            toggle = true
+        ) { onToggleScreen(!showScreen) }
         ModeChip(
             stringResource(R.string.kbm_android_direct_touch),
             selected = directTouch,

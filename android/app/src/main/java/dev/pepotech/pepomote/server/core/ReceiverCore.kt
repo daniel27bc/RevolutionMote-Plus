@@ -43,6 +43,8 @@ interface ReceiverRemoteSink {
     fun onClipboardSet(text: String): ClipboardOpResult = ClipboardOpResult.Error("disabled")
     fun onOpenUrl(url: String): ClipboardOpResult = ClipboardOpResult.Error("disabled")
     fun onWakeOnLan(mac: ByteArray, host: String?): Boolean = false
+    fun isScreenAvailable(): Boolean = false
+    fun onScreenStream(socket: java.net.Socket, maxW: Int, maxH: Int, quality: Int) = runCatching { socket.close() }.let { Unit }
 }
 
 data class ReceiverConfig(
@@ -561,8 +563,59 @@ class ReceiverCore private constructor(
         noticeLocked(run, peer, msg)
     }
 
+    private fun handleScreenHandshakeLocked(run: Run, peer: Peer, message: JSONObject) {
+        val sessionId = message.optLong("session_id", 0L).toInt()
+        if (sessionId == 0 || !run.sessions.containsKey(sessionId)) {
+            enqueueLocked(
+                run,
+                peer,
+                JSONObject().put("m", "screen").put("ok", false).put("code", "bad_session").put("msg", "Unknown session")
+            )
+            peer.closeAfterWrite = true
+            return
+        }
+        val sink = remoteSink
+        if (sink == null || !sink.isScreenAvailable()) {
+            enqueueLocked(
+                run,
+                peer,
+                JSONObject().put("m", "screen").put("ok", false).put("code", "unavailable").put("msg", config.texts.screenUnavailable)
+            )
+            peer.closeAfterWrite = true
+            return
+        }
+        val w = message.optInt("w", 854).coerceIn(64, 1920)
+        val h = message.optInt("h", 480).coerceIn(64, 1920)
+        val q = message.optInt("q", 70).coerceIn(30, 90)
+        // Separamos el canal del selector NIO para entregarlo al hilo bloqueante de tramas PMPS.
+        run.connections.remove(peer.channel)
+        peer.channel.keyFor(run.selector)?.cancel()
+        runCatching { run.selector.selectNow() }
+        runCatching {
+            peer.channel.configureBlocking(true)
+            val socket = peer.channel.socket()
+            socket.tcpNoDelay = true
+            Thread({
+                try {
+                    val out = socket.getOutputStream()
+                    out.write("{\"m\":\"screen\",\"ok\":true}\n".toByteArray(Charsets.UTF_8))
+                    out.flush()
+                    sink.onScreenStream(socket, w, h, q)
+                } catch (_: Exception) {
+                    runCatching { socket.close() }
+                }
+            }, "RevolutionMote-screen-stream").apply { isDaemon = true; start() }
+        }.onFailure {
+            runCatching { peer.channel.close() }
+        }
+    }
+
     private fun authenticateLocked(run: Run, peer: Peer, message: JSONObject, now: Long) {
-        if (message.optString("m") != "hello") { rejectLocked(run, peer, "unsupported", "Send a PMP hello first; screen streaming is unavailable"); return }
+        if (message.optString("m") == "screen") {
+            handleScreenHandshakeLocked(run, peer, message)
+            return
+        }
+        if (message.optString("m") != "hello") { rejectLocked(run, peer, "unsupported", "Send a PMP hello first"); return }
         if (message.optInt("pv", -1) != 1) { rejectLocked(run, peer, "bad_version", "Update RevolutionMote+ on both devices"); return }
         val window = run.failures[peer.address]?.takeIf { now - it.started < 60 * SECOND }
         if (window != null && window.attempts >= 5) { rejectLocked(run, peer, "rate_limited", "Too many pairing attempts; retry in one minute"); return }

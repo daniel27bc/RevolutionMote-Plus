@@ -149,4 +149,48 @@ class RemoteInputLogicTest {
         assertEquals(RemoteKeyTracker.META_SHIFT_ON, arrow.metaState)
         assertTrue(arrow.down)
     }
+
+    @Test
+    fun parseaYEjecutaToqueAbsolutoYCompactaMovimientos() {
+        val raw = JSONArray(
+            """[["tch",0,0.5,0.25],["tch",2,0.5,0.25],["tch",0,0.1,0.1],["tch",1,0.5,0.5],["tch",2,0.5,0.5],["tch",9,0.5,0.5]]"""
+        )
+        val parsed = RemoteKbmParser.parse(raw)
+        assertEquals(5, parsed.size)
+        val engine = RemoteCursorEngine(width = 1001, height = 2001)
+
+        // Toque corto absoluto en (500, 500)
+        assertTrue(engine.handle(parsed[0], nowMs = 100L).isEmpty())
+        val tap = engine.handle(parsed[1], nowMs = 140L)
+        assertEquals(1, tap.size)
+        assertEquals(RemoteCursorAction.Tap(500f, 500f), tap[0])
+
+        // Arrastre absoluto
+        assertTrue(engine.handle(parsed[2], nowMs = 200L).isEmpty())
+        val drag = engine.handle(parsed[3], nowMs = 220L)
+        assertTrue(drag.any { it is RemoteCursorAction.DragStart })
+        assertTrue(drag.any { it is RemoteCursorAction.DragMove })
+        val end = engine.handle(parsed[4], nowMs = 260L)
+        assertEquals(1, end.size)
+        assertTrue(end[0] is RemoteCursorAction.DragEnd)
+
+        // Compactación de movimientos consecutivos de cursor
+        val actions = listOf(
+            RemoteCursorAction.MoveCursor(10f, 10f),
+            RemoteCursorAction.MoveCursor(20f, 20f),
+            RemoteCursorAction.MoveCursor(30f, 30f),
+            RemoteCursorAction.Tap(30f, 30f),
+            RemoteCursorAction.MoveCursor(40f, 40f),
+            RemoteCursorAction.MoveCursor(50f, 50f)
+        )
+        val coalesced = RemoteActionCoalescer.coalesce(actions)
+        assertEquals(
+            listOf(
+                RemoteCursorAction.MoveCursor(30f, 30f),
+                RemoteCursorAction.Tap(30f, 30f),
+                RemoteCursorAction.MoveCursor(50f, 50f)
+            ),
+            coalesced
+        )
+    }
 }

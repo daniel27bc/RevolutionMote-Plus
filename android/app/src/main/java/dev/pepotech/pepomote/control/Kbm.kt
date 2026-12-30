@@ -179,6 +179,17 @@ object Kbm {
         if (backend == Backend.APP) queue(JSONArray().put("whx").put(units), flushNow = true)
     }
 
+    /**
+     * Toque absoluto sobre la pantalla remota del Servidor Android:
+     * [phase] = 0 pulsar, 1 mover, 2 soltar, 3 cancelar; [nx]/[ny] en 0..1.
+     */
+    fun touch(phase: Int, nx: Float, ny: Float) {
+        if (phase !in 0..3 || backend != Backend.APP) return
+        val cx = nx.coerceIn(0f, 1f)
+        val cy = ny.coerceIn(0f, 1f)
+        queue(JSONArray().put("tch").put(phase).put(cx.toDouble()).put(cy.toDouble()), flushNow = true)
+    }
+
     private fun wheelInternal(units: Int, flushNow: Boolean) {
         if (units == 0) return
         when (backend) {

@@ -13,16 +13,20 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.widget.FrameLayout
 
 /**
  * Servicio de accesibilidad para controlar otro Android por Wi-Fi sin
  * Bluetooth ni root (al estilo KDE Connect):
- * - Dibuja un cursor flotante ligero (`TYPE_ACCESSIBILITY_OVERLAY`) que se
- *   oculta solo tras 5 s sin moverse.
+ * - Dibuja un cursor flotante ligero (`TYPE_ACCESSIBILITY_OVERLAY`) dentro de
+ *   un contenedor transparente a pantalla completa y lo mueve por GPU
+ *   (`translationX`/`translationY` en `Choreographer`), sin llamadas IPC a
+ *   `WindowManager.updateViewLayout` por paquete.
  * - Convierte clics, pulsación larga, arrastre, rueda y pellizco en gestos
  *   táctiles nativos mediante [dispatchGesture].
  * - Ejecuta acciones globales (Atrás, Inicio, Recientes, Captura).
@@ -34,21 +38,40 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
         private const val HIDE_AFTER_MS = 5000L
         private const val TAP_DURATION_MS = 35L
         private const val LONG_PRESS_DURATION_MS = 560L
-        private const val DRAG_SEGMENT_MS = 32L
-        private const val SCROLL_DURATION_MS = 170L
+        private const val DRAG_SEGMENT_MS = 28L
+        private const val SCROLL_DURATION_MS = 110L
         private const val PINCH_DURATION_MS = 180L
+        private const val MAX_QUEUED_SCROLL_PX = 680f
     }
 
     private val main = Handler(Looper.getMainLooper())
     private var wm: WindowManager? = null
+    private var cursorContainer: FrameLayout? = null
     private var cursorView: CursorOverlayView? = null
-    private var cursorParams: WindowManager.LayoutParams? = null
     private var cursorVisible = false
+    private var pendingCursorX = 0f
+    private var pendingCursorY = 0f
+    private var frameScheduled = false
+    private var scrollInFlight = false
+    private var pendingScrollX = 0f
+    private var pendingScrollY = 0f
+    private var pendingScrollDx = 0f
+    private var pendingScrollDy = 0f
     private var dragStroke: GestureDescription.StrokeDescription? = null
     private var screenW = 1080
     private var screenH = 1920
 
     private val hideRunnable = Runnable { hideCursorNow() }
+    private val frameCallback = Choreographer.FrameCallback {
+        frameScheduled = false
+        val view = cursorView ?: return@FrameCallback
+        view.translationX = pendingCursorX
+        view.translationY = pendingCursorY
+        if (!cursorVisible) {
+            view.visibility = View.VISIBLE
+            cursorVisible = true
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -68,6 +91,13 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         main.removeCallbacks(hideRunnable)
+        if (frameScheduled) {
+            runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
+            frameScheduled = false
+        }
+        scrollInFlight = false
+        pendingScrollDx = 0f
+        pendingScrollDy = 0f
         removeCursorOverlay()
         RemoteInputHub.detachMouse(this)
         super.onDestroy()
@@ -186,6 +216,15 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
     }
 
     private fun dispatchScroll(x: Float, y: Float, dxPx: Float, dyPx: Float) {
+        // Si ya hay un gesto de scroll en curso, acumulamos el resto para
+        // lanzarlo en cuanto termine y evitar que Android lo cancele a medias.
+        if (scrollInFlight) {
+            pendingScrollX = x
+            pendingScrollY = y
+            pendingScrollDx = (pendingScrollDx + dxPx).coerceIn(-MAX_QUEUED_SCROLL_PX, MAX_QUEUED_SCROLL_PX)
+            pendingScrollDy = (pendingScrollDy + dyPx).coerceIn(-MAX_QUEUED_SCROLL_PX, MAX_QUEUED_SCROLL_PX)
+            return
+        }
         val maxX = (screenW - 2).coerceAtLeast(2).toFloat()
         val maxY = (screenH - 2).coerceAtLeast(2).toFloat()
         // Si el cursor está pegado al borde en la dirección del gesto, desplazamos
@@ -205,7 +244,27 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
             lineTo(endX, endY)
         }
         val stroke = GestureDescription.StrokeDescription(path, 0L, SCROLL_DURATION_MS)
-        dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        scrollInFlight = true
+        val dispatched = dispatchGesture(
+            GestureDescription.Builder().addStroke(stroke).build(),
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) = finishScroll()
+                override fun onCancelled(gestureDescription: GestureDescription?) = finishScroll()
+            },
+            main
+        )
+        if (!dispatched) scrollInFlight = false
+    }
+
+    private fun finishScroll() {
+        scrollInFlight = false
+        val dx = pendingScrollDx
+        val dy = pendingScrollDy
+        if (dx != 0f || dy != 0f) {
+            pendingScrollDx = 0f
+            pendingScrollDy = 0f
+            dispatchScroll(pendingScrollX, pendingScrollY, dx, dy)
+        }
     }
 
     private fun dispatchPinch(x: Float, y: Float, zoomIn: Boolean) {
@@ -236,27 +295,25 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
 
     private fun showCursorAt(x: Float, y: Float) {
         ensureCursorOverlay()
-        val view = cursorView ?: return
-        val params = cursorParams ?: return
-        params.x = x.toInt()
-        params.y = y.toInt()
-        if (!cursorVisible) {
-            view.visibility = View.VISIBLE
-            cursorVisible = true
+        if (cursorView == null) return
+        pendingCursorX = x
+        pendingCursorY = y
+        if (!frameScheduled) {
+            frameScheduled = true
+            Choreographer.getInstance().postFrameCallback(frameCallback)
         }
-        runCatching { wm?.updateViewLayout(view, params) }
         main.removeCallbacks(hideRunnable)
         main.postDelayed(hideRunnable, HIDE_AFTER_MS)
     }
 
     private fun ensureCursorOverlay() {
-        if (cursorView != null) return
+        if (cursorContainer != null) return
         val manager = wm ?: return
         val density = resources.displayMetrics.density
         val sizePx = (28 * density).toInt().coerceAtLeast(24)
         val params = WindowManager.LayoutParams(
-            sizePx,
-            sizePx,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -265,23 +322,33 @@ class RemoteMouseAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = screenW / 2
-            y = screenH / 2
+            if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
-        val view = CursorOverlayView(this).apply { visibility = View.INVISIBLE }
+        val view = CursorOverlayView(this).apply {
+            visibility = View.INVISIBLE
+            translationX = screenW / 2f
+            translationY = screenH / 2f
+        }
+        val container = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(view, FrameLayout.LayoutParams(sizePx, sizePx, Gravity.TOP or Gravity.START))
+        }
         runCatching {
-            manager.addView(view, params)
+            manager.addView(container, params)
+            cursorContainer = container
             cursorView = view
-            cursorParams = params
         }
     }
 
     private fun removeCursorOverlay() {
-        val view = cursorView ?: return
+        val container = cursorContainer ?: return
+        cursorContainer = null
         cursorView = null
-        cursorParams = null
         cursorVisible = false
-        runCatching { wm?.removeView(view) }
+        runCatching { wm?.removeView(container) }
     }
 
     private fun readScreenSize() {

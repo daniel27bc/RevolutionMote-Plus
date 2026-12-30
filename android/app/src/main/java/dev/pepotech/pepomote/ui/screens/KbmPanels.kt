@@ -1,12 +1,12 @@
 package dev.pepotech.pepomote.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,18 +14,34 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.pepotech.pepomote.R
 import dev.pepotech.pepomote.control.Kbm
 import dev.pepotech.pepomote.control.MouseConfig
+import dev.pepotech.pepomote.control.RemoteScreenTouchMap
+import dev.pepotech.pepomote.net.ScreenClient
+import dev.pepotech.pepomote.service.ScreenLink
 import dev.pepotech.pepomote.ui.theme.PepoColors
 
 /** Qué ocupa el hueco grande de Teclado y ratón. */
@@ -61,7 +77,8 @@ internal fun KbmSurface(
     modifier: Modifier,
     androidTarget: Boolean = false,
     directTouch: Boolean = false,
-    invertScroll: Boolean = false
+    invertScroll: Boolean = false,
+    showRemoteScreen: Boolean = false
 ) {
     val touchpad: @Composable (Modifier) -> Unit = { m ->
         BoxWithConstraints(m) {
@@ -82,11 +99,135 @@ internal fun KbmSurface(
         }
     }
     when (panel) {
-        KbmPanel.Touchpad -> touchpad(modifier)
+        KbmPanel.Touchpad -> if (androidTarget && showRemoteScreen) RemoteScreenView(modifier) else touchpad(modifier)
         KbmPanel.Shortcuts -> ShortcutsPanel(modifier)
         KbmPanel.Media -> MediaPanel(appBackend, modifier)
         KbmPanel.Numpad -> NumpadPanel(modifier)
         KbmPanel.Present -> PresentPanel(modifier, touchpad)
+    }
+}
+
+/**
+ * Vista de la pantalla real del Servidor Android (reutilizando [ScreenLink])
+ * con toque absoluto directo 1:1 al estilo del GamePad de Wii U.
+ */
+@Composable
+private fun RemoteScreenView(modifier: Modifier) {
+    val client by ScreenLink.client.collectAsState()
+    val image = client?.image?.collectAsState()?.value
+    val status = client?.status?.collectAsState()?.value
+    val shape = MaterialTheme.shapes.medium
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier
+            .clip(shape)
+            .background(Color.Black, shape)
+            .border(1.5.dp, PepoColors.CardBorder, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        val boxWPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(240)
+        val boxHPx = with(density) { maxHeight.toPx() }.toInt().coerceAtLeast(240)
+
+        DisposableEffect(boxWPx, boxHPx) {
+            ScreenLink.request(boxWPx.coerceAtMost(960), boxHPx.coerceAtMost(960))
+            onDispose { ScreenLink.release() }
+        }
+
+        if (image != null && !image.isRecycled) {
+            val imgW = image.width
+            val imgH = image.height
+            SideEffect { client?.shown(image) }
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = stringResource(R.string.kbm_android_screen),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(imgW, imgH, boxWPx, boxHPx) {
+                        awaitPointerEventScope {
+                            var activeId: Long? = null
+                            var lastNorm: Pair<Float, Float>? = null
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val primary = event.changes.firstOrNull { c ->
+                                    activeId == null || c.id.value == activeId
+                                } ?: continue
+                                when (event.type) {
+                                    PointerEventType.Press -> if (activeId == null) {
+                                        val norm = RemoteScreenTouchMap.normalize(
+                                            primary.position.x,
+                                            primary.position.y,
+                                            size.width.toFloat(),
+                                            size.height.toFloat(),
+                                            imgW,
+                                            imgH,
+                                            requireInside = true
+                                        )
+                                        if (norm != null) {
+                                            activeId = primary.id.value
+                                            lastNorm = norm
+                                            Kbm.touch(0, norm.first, norm.second)
+                                            primary.consume()
+                                        }
+                                    }
+                                    PointerEventType.Move -> if (activeId != null && primary.pressed) {
+                                        val norm = RemoteScreenTouchMap.normalize(
+                                            primary.position.x,
+                                            primary.position.y,
+                                            size.width.toFloat(),
+                                            size.height.toFloat(),
+                                            imgW,
+                                            imgH,
+                                            requireInside = false
+                                        )
+                                        if (norm != null) {
+                                            lastNorm = norm
+                                            Kbm.touch(1, norm.first, norm.second)
+                                        }
+                                        primary.consume()
+                                    }
+                                    PointerEventType.Release -> if (activeId != null && !primary.pressed) {
+                                        val norm = RemoteScreenTouchMap.normalize(
+                                            primary.position.x,
+                                            primary.position.y,
+                                            size.width.toFloat(),
+                                            size.height.toFloat(),
+                                            imgW,
+                                            imgH,
+                                            requireInside = false
+                                        ) ?: lastNorm
+                                        if (norm != null) Kbm.touch(2, norm.first, norm.second)
+                                        activeId = null
+                                        lastNorm = null
+                                        primary.consume()
+                                    }
+                                    else -> if (activeId != null && event.changes.none { it.pressed }) {
+                                        val norm = lastNorm ?: (0.5f to 0.5f)
+                                        Kbm.touch(3, norm.first, norm.second)
+                                        activeId = null
+                                        lastNorm = null
+                                    }
+                                }
+                            }
+                        }
+                    }
+            )
+        } else {
+            val msg = when {
+                status == null || status == ScreenClient.STATUS_RECONNECTING -> stringResource(R.string.kbm_android_screen_waiting)
+                status == ScreenClient.STATUS_UNAVAILABLE -> stringResource(R.string.kbm_android_screen_enable_hint)
+                status.startsWith(ScreenClient.STATUS_DETAIL) -> status.removePrefix(ScreenClient.STATUS_DETAIL)
+                else -> status
+            }
+            Text(
+                msg,
+                style = MaterialTheme.typography.bodyMedium,
+                color = PepoColors.TextDim,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(24.dp)
+            )
+        }
     }
 }
 

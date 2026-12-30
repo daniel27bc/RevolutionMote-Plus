@@ -37,5 +37,28 @@ internal data class UsbNetwork(val address: Inet4Address, val broadcast: Inet4Ad
         }.getOrDefault(emptyList())
 
         fun sourceFor(host: String): InetAddress? = active().firstOrNull { it.reaches(host) }?.address
+
+        /**
+         * Detecta si el móvil está enchufado a un puerto USB de datos (ordenador),
+         * ignorando cargadores de pared (`BATTERY_PLUGGED_AC`) y carga inalámbrica.
+         */
+        fun isPcUsbPlugged(context: android.content.Context): Boolean = runCatching {
+            val intent = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            val plugged = intent?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+            (plugged and android.os.BatteryManager.BATTERY_PLUGGED_USB) != 0
+        }.getOrDefault(false)
+
+        /** Abre los ajustes de «Compartir conexión por USB» de Android con respaldos seguros. */
+        fun openTetheringSettings(context: android.content.Context): Boolean {
+            val intents = listOf(
+                android.content.Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"),
+                android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS),
+                android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
+            )
+            for (intent in intents) {
+                if (runCatching { context.startActivity(intent) }.isSuccess) return true
+            }
+            return false
+        }
     }
 }

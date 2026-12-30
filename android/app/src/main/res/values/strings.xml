@@ -1004,4 +1004,17 @@
     <string name="server_remote_state_pending">Pendiente</string>
     <string name="server_remote_kb_selected">Seleccionado</string>
     <string name="server_remote_kb_enabled">Activado</string>
+    <string name="cable_tethering_text">Hemos detectado un cable USB conectado al PC. Activa «Compartir conexión por USB» en Android para conectar sin latencia Wi-Fi.</string>
+    <string name="cable_tethering_open">Abrir ajustes USB</string>
+    <string name="server_screen_title">Pantalla en directo (táctil)</string>
+    <string name="server_screen_hint">Muestra esta pantalla en el otro móvil para tocar y arrastrar directamente sobre ella. Las apps protegidas se ven en negro.</string>
+    <string name="server_screen_start">Compartir pantalla</string>
+    <string name="server_screen_stop">Detener pantalla</string>
+    <string name="server_screen_state_on">Compartiendo</string>
+    <string name="server_screen_state_off">Apagada</string>
+    <string name="server_screen_stopped">Se ha detenido la pantalla compartida en el servidor Android</string>
+    <string name="server_screen_unavailable">Este dispositivo no permite iniciar la captura de pantalla</string>
+    <string name="kbm_android_screen">Pantalla</string>
+    <string name="kbm_android_screen_waiting">Conectando con la pantalla del otro Android…</string>
+    <string name="kbm_android_screen_enable_hint">Activa «Compartir pantalla» en el Servidor Android para verla y tocarla aquí</string>
 </resources>

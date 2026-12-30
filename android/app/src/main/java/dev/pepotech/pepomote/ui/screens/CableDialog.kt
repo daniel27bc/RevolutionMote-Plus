@@ -1,5 +1,6 @@
 package dev.pepotech.pepomote.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +31,11 @@ import dev.pepotech.pepomote.ui.theme.PepoColors
  * recordar la respuesta (el ajuste «Conexión por cable» la guarda).
  */
 @Composable
-internal fun CableDialog(onAnswer: (useCable: Boolean, remember: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun CableDialog(
+    needsTethering: Boolean = false,
+    onAnswer: (useCable: Boolean, remember: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
     var keep by remember { mutableStateOf(false) }
     EditorDialog(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -42,9 +47,17 @@ internal fun CableDialog(onAnswer: (useCable: Boolean, remember: Boolean) -> Uni
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.cable_prompt_text), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(if (needsTethering) R.string.cable_tethering_text else R.string.cable_prompt_text),
+            style = MaterialTheme.typography.bodyLarge
+        )
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { keep = !keep }
+        ) {
             Checkbox(checked = keep, onCheckedChange = { keep = it }, colors = CheckboxDefaults.colors(checkedColor = PepoColors.Blue))
             Text(stringResource(R.string.cable_prompt_remember), style = MaterialTheme.typography.bodyLarge)
         }
@@ -53,7 +66,10 @@ internal fun CableDialog(onAnswer: (useCable: Boolean, remember: Boolean) -> Uni
                 Text(stringResource(R.string.cable_prompt_no), color = PepoColors.TextDim)
             }
             TextButton(onClick = { onAnswer(true, keep) }) {
-                Text(stringResource(R.string.cable_prompt_yes), color = PepoColors.Blue)
+                Text(
+                    stringResource(if (needsTethering) R.string.cable_tethering_open else R.string.cable_prompt_yes),
+                    color = PepoColors.Blue
+                )
             }
         }
     }
