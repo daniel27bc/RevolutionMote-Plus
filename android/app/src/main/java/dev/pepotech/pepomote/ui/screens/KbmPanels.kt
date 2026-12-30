@@ -134,12 +134,14 @@ private fun RemoteScreenView(modifier: Modifier) {
             onDispose { ScreenLink.release() }
         }
 
-        if (image != null && !image.isRecycled) {
-            val imgW = image.width
-            val imgH = image.height
-            SideEffect { client?.shown(image) }
+        val frame = image
+        val bmp = frame?.bitmap
+        if (frame != null && bmp != null && !bmp.isRecycled) {
+            val imgW = bmp.width
+            val imgH = bmp.height
+            SideEffect { client?.shown(frame.seq) }
             Image(
-                bitmap = image.asImageBitmap(),
+                bitmap = bmp.asImageBitmap(),
                 contentDescription = stringResource(R.string.kbm_android_screen),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
