@@ -233,7 +233,7 @@ internal fun CustomPadCanvas(
                     .alpha(if (editing) maxOf(profile.opacity, 0.55f) else profile.opacity),
                 contentAlignment = Alignment.Center
             ) {
-                ElementControl(e, layout, profile.gyro, bw, bh)
+                ElementControl(e, layout, profile.faceStyle, profile.gyro, bw, bh)
             }
             if (editing) {
                 EditFrame(
@@ -283,8 +283,63 @@ private fun elementBox(e: PadElement, areaH: Dp): Pair<Dp, Dp> {
     }
 }
 
+/**
+ * Colores reales de las letras/símbolos sobre botón mate en el mando universal:
+ * Xbox (A verde, B rojo, X azul, Y amarillo) y PlayStation (△ turquesa, ○ coral,
+ * × azul, □ rosa). En estilo Nintendo o cualquier otro botón devuelve null.
+ */
+internal fun universalGlyphColor(label: String, faceStyle: String): Color? = when (faceStyle) {
+    dev.pepotech.pepomote.control.FaceStyle.XBOX -> when (label) {
+        "A" -> Color(0xFF3FA55B)
+        "B" -> Color(0xFFE04848)
+        "X" -> Color(0xFF3B8EFF)
+        "Y" -> Color(0xFFE6B82E)
+        else -> null
+    }
+    dev.pepotech.pepomote.control.FaceStyle.PLAYSTATION -> when (label) {
+        "△" -> Color(0xFF40E0D0)
+        "○" -> Color(0xFFFF6666)
+        "✕", "×" -> Color(0xFF7CA8FF)
+        "□" -> Color(0xFFE88FD1)
+        else -> null
+    }
+    else -> null
+}
+
+/**
+ * Rombo frontal del mando universal: botones mate con relieve y glifos con sus
+ * colores físicos reales (Xbox o PlayStation) en lugar de rellenos planos.
+ */
 @Composable
-private fun ElementControl(e: PadElement, layout: RetroLayout, gyro: GyroConfig, bw: Dp, bh: Dp) {
+internal fun UniversalFaceCluster(layout: RetroLayout, faceStyle: String, boxW: Dp, boxH: Dp) {
+    val base = minOf(boxW, boxH) / 2.6f
+    Box(Modifier.size(boxW, boxH)) {
+        for (f in layout.face) {
+            val (bx, by) = when (f.slot) {
+                "top" -> 0f to -1f
+                "left" -> -1f to 0f
+                "right" -> 1f to 0f
+                "bottom" -> 0f to 1f
+                else -> 0f to 0f
+            }
+            val btn = base * f.size
+            val lbl = retroLabel(f.label)
+            Box(Modifier.align(androidx.compose.ui.BiasAlignment(bx, by))) {
+                RoundButton(
+                    label = lbl,
+                    sizeDp = btn,
+                    bit = f.bit,
+                    textSize = (btn.value * (if (f.primary) 20f else 18f) / 44f).roundToInt(),
+                    pop = f.primary,
+                    glyphColor = universalGlyphColor(lbl, faceStyle)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ElementControl(e: PadElement, layout: RetroLayout, faceStyle: String, gyro: GyroConfig, bw: Dp, bh: Dp) {
     when (e.kind) {
         ElementKind.STICK_L, ElementKind.STICK_R -> {
             val sink: (Int, Int) -> Unit = if (e.kind == ElementKind.STICK_L) {
@@ -301,7 +356,11 @@ private fun ElementControl(e: PadElement, layout: RetroLayout, gyro: GyroConfig,
             }
         }
         ElementKind.DPAD -> PadCross(sizeDp = bw)
-        ElementKind.FACE -> FaceCluster(layout, bw, bh)
+        ElementKind.FACE -> if (layout.id == "xbox") {
+            UniversalFaceCluster(layout, faceStyle, bw, bh)
+        } else {
+            FaceCluster(layout, bw, bh)
+        }
         ElementKind.GYRO -> GyroButton(bw, gyro)
         ElementKind.MOUSE_PAD -> {
             val act = LocalPadActions.current
@@ -373,14 +432,23 @@ private fun ElementControl(e: PadElement, layout: RetroLayout, gyro: GyroConfig,
         ElementKind.BUTTON -> {
             val label = buttonLabel(e.bit, layout)
             val text = (bh.value * 0.36f).roundToInt().coerceIn(9, 28)
+            val isTrigger = e.bit == ButtonState.ZL || e.bit == ButtonState.ZR
             when {
                 e.turbo -> TurboButton(
                     label, e.bit, bw, bh,
                     if (e.pill) RoundedCornerShape(bh / 2.5f) else CircleShape,
                     text
                 )
-                e.pill -> ShoulderButton(label, e.bit, bw, bh, textSize = text)
-                else -> RoundButton(label, bw, e.bit, textSize = text, pop = e.bit == ButtonState.A)
+                e.pill -> ShoulderButton(label, e.bit, bw, bh, textSize = text, isTrigger = isTrigger)
+                else -> RoundButton(
+                    label = label,
+                    sizeDp = bw,
+                    bit = e.bit,
+                    textSize = text,
+                    pop = e.bit == ButtonState.A,
+                    glyphColor = if (layout.id == "xbox") universalGlyphColor(label, faceStyle) else null,
+                    icon = if (e.bit == ButtonState.HOME && layout.id == "xbox") R.drawable.ic_nav_home else null
+                )
             }
         }
     }
@@ -616,38 +684,52 @@ internal fun EditorToolbar(
     Card(
         modifier = modifier.padding(top = 6.dp, start = 8.dp, end = 8.dp),
         colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
-        border = BorderStroke(1.5.dp, PepoColors.Glow)
+        border = BorderStroke(1.5.dp, PepoColors.CardBorder)
     ) {
         Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onAdd) { IconLabel(R.drawable.ms_add, stringResource(R.string.ed_add), PepoColors.Blue) }
-            TextButton(onClick = onUndo, enabled = canUndo) {
-                IconLabel(R.drawable.ms_undo, stringResource(R.string.ed_undo), if (canUndo) PepoColors.Text else PepoColors.TextDim)
-            }
-            TextButton(onClick = onSnap) {
-                IconLabel(R.drawable.ms_grid_4x4, stringResource(R.string.ed_snap), if (snap) PepoColors.Blue else PepoColors.TextDim)
-            }
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextButton(onClick = onAdd) { IconLabel(R.drawable.ms_add, stringResource(R.string.ed_add), PepoColors.Blue) }
+                TextButton(onClick = onUndo, enabled = canUndo) {
+                    IconLabel(R.drawable.ms_undo, stringResource(R.string.ed_undo), if (canUndo) PepoColors.Text else PepoColors.TextDim)
+                }
+                TextButton(onClick = onSnap) {
+                    IconLabel(R.drawable.ms_grid_4x4, stringResource(R.string.ed_snap), if (snap) PepoColors.Blue else PepoColors.TextDim)
+                }
 
-            TextButton(onClick = onProfiles) { IconLabel(R.drawable.ms_view_list, profile.name, PepoColors.Text) }
-            TextButton(onClick = onPadSettings) { IconLabel(R.drawable.ms_tune, stringResource(R.string.ed_pad_settings), PepoColors.Blue) }
-            Text(stringResource(R.string.ed_opacity), style = MaterialTheme.typography.labelMedium, color = PepoColors.TextDim)
-            Slider(
-                value = profile.opacity,
-                onValueChange = onOpacity,
-                valueRange = PadProfiles.MIN_OPACITY..1f,
-                modifier = Modifier.width(110.dp),
-                colors = sliderColors()
+                TextButton(onClick = onProfiles) { IconLabel(R.drawable.ms_view_list, profile.name, PepoColors.Text) }
+                TextButton(onClick = onPadSettings) { IconLabel(R.drawable.ms_tune, stringResource(R.string.ed_pad_settings), PepoColors.Blue) }
+                Text(stringResource(R.string.ed_opacity), style = MaterialTheme.typography.labelMedium, color = PepoColors.TextDim)
+                Slider(
+                    value = profile.opacity,
+                    onValueChange = onOpacity,
+                    valueRange = PadProfiles.MIN_OPACITY..1f,
+                    modifier = Modifier.width(110.dp),
+                    colors = sliderColors()
+                )
+                Text("${(profile.opacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+                TextButton(onClick = onReset) { Text(stringResource(R.string.layout_reset), color = PepoColors.Error) }
+            }
+            // Cancelar y Guardar siempre fijos a la derecha para no perderlos en apaisado
+            Box(
+                Modifier
+                    .padding(horizontal = 4.dp)
+                    .width(1.dp)
+                    .height(24.dp)
+                    .background(PepoColors.CardBorder)
             )
-            Text("${(profile.opacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
-            TextButton(onClick = onReset) { Text(stringResource(R.string.layout_reset), color = PepoColors.Error) }
             TextButton(onClick = onCancel) { Text(stringResource(R.string.ed_cancel), color = PepoColors.TextDim) }
             TextButton(onClick = onSave) {
-                Text(stringResource(R.string.layout_save), color = PepoColors.Glow, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.layout_save), color = PepoColors.Blue, fontWeight = FontWeight.Bold)
             }
         }
     }

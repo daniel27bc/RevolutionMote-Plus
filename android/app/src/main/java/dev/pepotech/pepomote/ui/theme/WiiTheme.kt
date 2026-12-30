@@ -65,14 +65,14 @@ val LightPepo = PepoPalette(
 )
 
 val DarkPepo = PepoPalette(
-    background = Color(0xFF14181C),
-    card = Color(0xFF1F252B),
-    cardBorder = Color(0xFF2C343B),
-    text = Color(0xFFE6EBEF),
-    textDim = Color(0xFF8E9BA6),
+    background = Color(0xFF0C0C0E),
+    card = Color(0xFF161619),
+    cardBorder = Color(0xFF28282D),
+    text = Color(0xFFF0F0F2),
+    textDim = Color(0xFF94949C),
     blue = LightPepo.blue,
     blueHover = LightPepo.blueHover,
-    glow = Color(0xFF1D3D52),
+    glow = Color(0xFF242429),
     ok = LightPepo.ok,
     warn = LightPepo.warn,
     error = LightPepo.error,
@@ -82,9 +82,9 @@ val DarkPepo = PepoPalette(
 /** OLED: negro puro de fondo (los píxeles se apagan) y tarjetas casi negras. */
 val OledPepo = DarkPepo.copy(
     background = Color(0xFF000000),
-    card = Color(0xFF0B0D10),
-    cardBorder = Color(0xFF23292F),
-    glow = Color(0xFF103044)
+    card = Color(0xFF0C0C0D),
+    cardBorder = Color(0xFF222226),
+    glow = Color(0xFF1C1C20)
 )
 
 val LocalPepoColors = staticCompositionLocalOf { LightPepo }

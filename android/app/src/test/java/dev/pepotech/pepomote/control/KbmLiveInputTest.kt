@@ -11,9 +11,9 @@ class KbmLiveInputTest {
 
     @Test
     fun modoDeEntradaNormalizaValoresDesconocidosAlClasico() {
-        assertEquals(KbmInputMode.ON_SEND, KbmInputMode.normalize(null))
-        assertEquals(KbmInputMode.ON_SEND, KbmInputMode.normalize(""))
-        assertEquals(KbmInputMode.ON_SEND, KbmInputMode.normalize("raro"))
+        assertEquals(KbmInputMode.DIRECT, KbmInputMode.normalize(null))
+        assertEquals(KbmInputMode.DIRECT, KbmInputMode.normalize(""))
+        assertEquals(KbmInputMode.DIRECT, KbmInputMode.normalize("raro"))
         assertEquals(KbmInputMode.ON_SEND, KbmInputMode.normalize(KbmInputMode.ON_SEND))
         assertEquals(KbmInputMode.DIRECT, KbmInputMode.normalize(KbmInputMode.DIRECT))
     }

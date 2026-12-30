@@ -20,7 +20,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -29,6 +33,7 @@ import dev.pepotech.pepomote.control.ButtonState
 import dev.pepotech.pepomote.control.DpadModel
 import dev.pepotech.pepomote.control.Haptics
 import dev.pepotech.pepomote.control.UiSounds
+import dev.pepotech.pepomote.ui.theme.LocalPepoColors
 import dev.pepotech.pepomote.ui.theme.PepoColors
 import kotlin.math.max
 import kotlin.math.min
@@ -36,39 +41,91 @@ import kotlin.math.sqrt
 
 /**
  * Cruceta de una sola pieza, como la del Mando de Wii: una cruz con las
- * puntas redondeadas y una marca en relieve en cada brazo, sin flechas. El
- * dedo se sigue mientras está apoyado ([DpadModel]): deslizarlo cambia de
- * dirección sin levantarlo, las esquinas entre dos brazos son diagonales y
- * el centro muerto es pequeño. El brazo pulsado se ilumina; cada dirección
- * nueva hace clic (háptica y sonido), como en un mando de verdad. En modo
- * puntero el receptor hace ↑/↓ = flechas del PC y ←/→ = atrás/adelante del
- * navegador. Con [sideways] (mando de lado en un juego) manda los botones
- * del mando girado con el IR a la izquierda ([SidewaysDpad]).
+ * puntas redondeadas, biselado fino en los brazos y depresión circular cóncava
+ * en el centro. El dedo se sigue mientras está apoyado ([DpadModel]): deslizarlo
+ * cambia de dirección sin levantarlo, las esquinas entre dos brazos son
+ * diagonales y el centro muerto es pequeño. El brazo pulsado se ilumina; cada
+ * dirección nueva hace clic (háptica y sonido), como en un mando de verdad. En
+ * modo puntero el receptor hace ↑/↓ = flechas del PC y ←/→ = atrás/adelante del
+ * navegador. Con [sideways] (mando de lado en un juego) manda los botones del
+ * mando girado con el IR a la izquierda ([SidewaysDpad]).
  */
 @Composable
 fun PadCross(sizeDp: Dp, sideways: Boolean = false) {
     val view = LocalView.current
     var dirs by remember { mutableIntStateOf(0) }
+    val isDark = LocalPepoColors.current.isDark
+    val card = PepoColors.Card
     val glow = PepoColors.Glow
+    val accent = PepoColors.Blue
     val mark = PepoColors.CardBorder
+    val bodyBrush = Brush.verticalGradient(
+        listOf(
+            lerp(card, Color.White, if (isDark) 0.08f else 0.30f),
+            card,
+            lerp(card, Color.Black, if (isDark) 0.22f else 0.07f)
+        )
+    )
+    val rimBrush = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.16f else 0.78f),
+            mark,
+            Color.Black.copy(alpha = if (isDark) 0.45f else 0.14f)
+        )
+    )
 
     Box(
         modifier = Modifier
             .size(sizeDp)
-            .shadow(3.dp, PlusShape, clip = false)
-            .background(PepoColors.Card, PlusShape)
-            .border(1.5.dp, PepoColors.CardBorder, PlusShape)
+            .shadow(4.dp, PlusShape, clip = false)
+            .background(bodyBrush, PlusShape)
+            .border(1.4.dp, rimBrush, PlusShape)
             .drawBehind {
                 val g = DpadGeometry(size.width / 2f)
                 val c = center
+                val activeArm = lerp(glow, accent, if (isDark) 0.32f else 0.22f)
+                val bevelLight = Color.White.copy(alpha = if (isDark) 0.07f else 0.45f)
+                val bevelDark = Color.Black.copy(alpha = if (isDark) 0.35f else 0.10f)
                 for (dir in 0 until 4) {
-                    if (dirs and DpadGeometry.FLAGS[dir] != 0) drawPath(g.arm(c, dir), glow)
+                    val armPath = g.arm(c, dir)
+                    if (dirs and DpadGeometry.FLAGS[dir] != 0) {
+                        drawPath(armPath, activeArm)
+                    }
+                    // Biselado fino en cada brazo
+                    drawPath(armPath, bevelLight, style = Stroke(width = 1.dp.toPx()))
                 }
                 val t = max(2.dp.toPx(), g.a * 0.14f)
                 for (dir in 0 until 4) {
                     val (topLeft, markSize) = g.mark(c, dir, t)
+                    drawRoundRect(
+                        bevelDark,
+                        topLeft + Offset(0f, 0.8.dp.toPx()),
+                        markSize,
+                        CornerRadius(t / 2f)
+                    )
                     drawRoundRect(mark, topLeft, markSize, CornerRadius(t / 2f))
                 }
+                // Depresión circular cóncava en el centro para apoyar el pulgar
+                val dishR = g.a * 0.68f
+                val dishDark = lerp(card, Color.Black, if (isDark) 0.42f else 0.16f)
+                val dishLight = lerp(card, Color.White, if (isDark) 0.09f else 0.38f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(dishDark, card, dishLight),
+                        center = Offset(c.x - dishR * 0.24f, c.y - dishR * 0.24f),
+                        radius = dishR * 1.35f
+                    ),
+                    radius = dishR,
+                    center = c
+                )
+                drawCircle(
+                    brush = Brush.verticalGradient(
+                        listOf(bevelDark, bevelLight)
+                    ),
+                    radius = dishR,
+                    center = c,
+                    style = Stroke(width = 1.dp.toPx())
+                )
             }
             .pointerInput(sideways) {
                 var held = 0

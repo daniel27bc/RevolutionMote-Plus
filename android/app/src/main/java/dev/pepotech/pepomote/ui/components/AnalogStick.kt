@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -176,6 +177,17 @@ fun AnalogStick(
             },
         contentAlignment = Alignment.Center
     ) {
+        val isDark = dev.pepotech.pepomote.ui.theme.LocalPepoColors.current.isDark
+        val card = PepoColors.Card
+        val border = PepoColors.CardBorder
+        val accent = PepoColors.Blue
+        val wellDeep = if (isDark) androidx.compose.ui.graphics.Color(0xFF070709) else androidx.compose.ui.graphics.lerp(card, androidx.compose.ui.graphics.Color.Black, 0.14f)
+        val wellWall = if (isDark) androidx.compose.ui.graphics.Color(0xFF141519) else androidx.compose.ui.graphics.lerp(card, androidx.compose.ui.graphics.Color.Black, 0.04f)
+        val knobOuter = if (isDark) androidx.compose.ui.graphics.Color(0xFF2B2D33) else androidx.compose.ui.graphics.Color(0xFF47535D)
+        val knobMid = if (isDark) androidx.compose.ui.graphics.Color(0xFF1B1C20) else androidx.compose.ui.graphics.Color(0xFF333D45)
+        val knobDeep = if (isDark) androidx.compose.ui.graphics.Color(0xFF111215) else androidx.compose.ui.graphics.Color(0xFF232A30)
+
+        // Base/pozo oscuro con anillo exterior (gate) definido
         Box(
             Modifier
                 .graphicsLayer {
@@ -189,8 +201,23 @@ fun AnalogStick(
                     }
                 }
                 .size(baseDp)
-                .background(PepoColors.Card, CircleShape)
-                .border(1.5.dp, if (active) PepoColors.Glow else PepoColors.CardBorder, CircleShape),
+                .background(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(wellDeep, wellDeep, wellWall)
+                    ),
+                    CircleShape
+                )
+                .border(
+                    width = if (active) 2.dp else 1.8.dp,
+                    color = if (active) accent.copy(alpha = 0.85f) else border,
+                    shape = CircleShape
+                )
+                .padding(3.dp)
+                .border(
+                    width = 1.dp,
+                    color = if (active) accent.copy(alpha = 0.28f) else androidx.compose.ui.graphics.Color.Black.copy(alpha = if (isDark) 0.55f else 0.12f),
+                    shape = CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             // Marcas de los cuatro ejes: orientan el pulgar sin mirar
@@ -198,10 +225,14 @@ fun AnalogStick(
                 Box(
                     Modifier
                         .align(alignment)
-                        .size(6.dp)
-                        .background(PepoColors.CardBorder, CircleShape)
+                        .size(5.dp)
+                        .background(
+                            if (active) accent.copy(alpha = 0.45f) else border.copy(alpha = 0.75f),
+                            CircleShape
+                        )
                 )
             }
+            // Pomo cóncavo con gradiente radial oscuro y anillo de brillo en el acento elegido
             Box(
                 Modifier
                     .graphicsLayer {
@@ -215,14 +246,39 @@ fun AnalogStick(
                         }
                     }
                     .size(knobDp)
-                    .shadow(if (active) 2.dp else 6.dp, CircleShape)
-                    .background(if (active) PepoColors.BlueHover else PepoColors.Blue, CircleShape),
+                    .shadow(if (active) 3.dp else 7.dp, CircleShape)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(knobOuter, knobMid, knobDeep)
+                        ),
+                        CircleShape
+                    )
+                    .border(
+                        width = if (active) 2.2.dp else 1.2.dp,
+                        color = if (active) accent else androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDark) 0.14f else 0.25f),
+                        shape = CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
+                // Depresión cóncava interior para el pulgar
                 Box(
                     Modifier
-                        .size(knobDp * 0.28f)
-                        .background(PepoColors.Glow, CircleShape)
+                        .size(knobDp * 0.68f)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.radialGradient(
+                                colors = listOf(
+                                    knobDeep,
+                                    knobMid,
+                                    androidx.compose.ui.graphics.lerp(knobOuter, androidx.compose.ui.graphics.Color.White, 0.08f)
+                                )
+                            ),
+                            CircleShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (active) accent.copy(alpha = 0.40f) else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f),
+                            shape = CircleShape
+                        )
                 )
             }
         }

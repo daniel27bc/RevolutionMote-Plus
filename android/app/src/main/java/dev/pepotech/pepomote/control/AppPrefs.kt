@@ -425,13 +425,31 @@ object AppPrefs {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("kbmTransport", value).apply()
     }
 
-    /** Teclado y ratón: modo de entrada del teclado ([KbmInputMode.ON_SEND] o [KbmInputMode.DIRECT]). */
+    /** Teclado y ratón: modo de entrada del teclado ([KbmInputMode.DIRECT] por defecto o [KbmInputMode.ON_SEND]). */
     fun kbmInputMode(context: Context): String =
         KbmInputMode.normalize(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("kbmInputMode", null))
 
     fun setKbmInputMode(context: Context, value: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString("kbmInputMode", KbmInputMode.normalize(value)).apply()
+    }
+
+    /** Teclado y ratón: tecla especial rápida junto al campo de texto (por defecto `ControlLeft`). */
+    fun kbmQuickKey(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("kbmQuickKey", "ControlLeft")?.takeIf { it.isNotBlank() } ?: "ControlLeft"
+
+    fun setKbmQuickKey(context: Context, keyName: String) {
+        val clean = keyName.takeIf { it.isNotBlank() } ?: "ControlLeft"
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("kbmQuickKey", clean).apply()
+    }
+
+    /** Mando universal: mostrar un touchpad central (moviendo Select/Inicio/Start debajo). */
+    fun padCenterTouchpad(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("padCenterTouchpad", false)
+
+    fun setPadCenterTouchpad(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("padCenterTouchpad", enabled).apply()
     }
 
     /** Modo ratón del diseño original (los perfiles llevan el suyo). */

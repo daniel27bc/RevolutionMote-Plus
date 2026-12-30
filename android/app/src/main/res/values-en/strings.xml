@@ -1016,4 +1016,20 @@
     <string name="kbm_android_screen">Screen</string>
     <string name="kbm_android_screen_waiting">Connecting to the other Android screen…</string>
     <string name="kbm_android_screen_enable_hint">Enable “Share screen” on the Android Server to view and touch it here</string>
+    <string name="kbm_settings_title">Keyboard &amp; mouse settings</string>
+    <string name="kbm_input_mode_title">Typing mode</string>
+    <string name="kbm_quick_key_pick">Choose quick key</string>
+    <string name="kbm_quick_key_hint">Tap to send · long press to change</string>
+    <string name="kbm_more_keys">More keys</string>
+    <string name="pad_tab_movement">Motion</string>
+    <string name="pad_advanced">Advanced</string>
+    <string name="pad_center_touchpad">Center touchpad</string>
+    <string name="pad_center_touchpad_sub">Adds a center touchpad and moves Select and Start below</string>
+    <string name="pad_gyro_quick_cd">Gyroscope: tap to toggle or lock, long press to adjust</string>
+    <string name="pad_gyro_on">Gyro</string>
+    <string name="pad_gyro_locked">Locked</string>
+    <string name="mic_live">LIVE</string>
+    <string name="mic_idle">Standby</string>
+    <string name="mic_tap_to_start">Tap to start</string>
+    <string name="mic_tap_to_mute">Tap to mute</string>
 </resources>

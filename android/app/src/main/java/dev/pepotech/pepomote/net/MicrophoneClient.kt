@@ -34,6 +34,7 @@ internal data class MicrophoneReply(val status: String, val path: String? = null
 internal class MicrophoneClient(
     endpoint: MicrophoneEndpoint,
     private val install: Boolean = false,
+    private val onLevel: (Float) -> Unit = {},
     onReply: (MicrophoneReply) -> Unit,
 ) : AutoCloseable {
     private val onStatus: (String) -> Unit = { onReply(MicrophoneReply(it)) }
@@ -71,6 +72,7 @@ internal class MicrophoneClient(
         } catch (_: Exception) {
             if (running.get()) onStatus("unavailable")
         } finally {
+            onLevel(0f)
             socket.close()
         }
     }, "pepomote-microphone").apply { isDaemon = true; start() }
@@ -112,15 +114,21 @@ internal class MicrophoneClient(
                 check(read > 0)
                 buffered += read
                 if (buffered != samples.size) continue
+                var sumSq = 0.0
                 for (i in samples.indices) {
                     val value = samples[i].toInt()
+                    sumSq += value.toDouble() * value.toDouble()
                     bytes[i * 2] = value.toByte()
                     bytes[i * 2 + 1] = (value shr 8).toByte()
                 }
+                val rms = kotlin.math.sqrt(sumSq / samples.size) / 32768.0
+                // Escala perceptual suave (ganancia x3.2) para que la voz normal llene el vúmetro
+                onLevel((rms * 3.2).toFloat().coerceIn(0f, 1f))
                 send(bytes)
                 buffered = 0
             }
         } finally {
+            onLevel(0f)
             try {
                 if (mic.recordingState == AudioRecord.RECORDSTATE_RECORDING) mic.stop()
             } finally {

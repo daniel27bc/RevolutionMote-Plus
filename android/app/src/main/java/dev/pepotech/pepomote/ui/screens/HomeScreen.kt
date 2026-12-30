@@ -153,65 +153,63 @@ fun HomeScreen(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
-                Text(
-                    stringResource(R.string.home_subtitle),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(10.dp))
-                // Estado del enlace, en una píldora que se toca para cambiar de equipo
-                val statusShape = RoundedCornerShape(50)
-                val statusHint = stringResource(R.string.home_status_change)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .background(PepoColors.Card, statusShape)
-                            .border(1.5.dp, PepoColors.CardBorder, statusShape)
-                            .clip(statusShape)
-                            .clickable(onClickLabel = statusHint) { tab = HomeTab.Connection }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        when (status.tone) {
-                            HomeTone.On -> Box(
-                                Modifier
-                                    .size(10.dp)
-                                    .background(PepoColors.Ok, CircleShape)
-                            )
-                            HomeTone.Busy -> PulsingDot(PepoColors.Warn)
-                            HomeTone.Off -> Box(
-                                Modifier
-                                    .size(10.dp)
-                                    .background(PepoColors.TextDim, CircleShape)
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            status.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        status.detail?.let {
-                            Spacer(Modifier.width(8.dp))
-                            Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.TextDim), maxLines = 1)
-                        }
-                    }
-                    // Sin conexión y con la MAC del PC guardada: encenderlo desde aquí
-                    if (onWake != null && status.tone == HomeTone.Off && tab == HomeTab.Home) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.wol_wake_short),
-                            style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Blue),
-                            maxLines = 1,
+                if (tab != HomeTab.Connection) {
+                    Spacer(Modifier.height(10.dp))
+                    // Estado del enlace, en una píldora que se toca para cambiar de equipo
+                    val statusShape = RoundedCornerShape(50)
+                    val statusHint = stringResource(R.string.home_status_change)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
+                                .weight(1f, fill = false)
                                 .background(PepoColors.Card, statusShape)
                                 .border(1.5.dp, PepoColors.CardBorder, statusShape)
                                 .clip(statusShape)
-                                .clickable(onClick = onWake)
+                                .clickable(onClickLabel = statusHint) { tab = HomeTab.Connection }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+                        ) {
+                            when (status.tone) {
+                                HomeTone.On -> Box(
+                                    Modifier
+                                        .size(10.dp)
+                                        .background(PepoColors.Ok, CircleShape)
+                                )
+                                HomeTone.Busy -> PulsingDot(PepoColors.Warn)
+                                HomeTone.Off -> Box(
+                                    Modifier
+                                        .size(10.dp)
+                                        .background(PepoColors.TextDim, CircleShape)
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                status.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            status.detail?.let {
+                                Spacer(Modifier.width(8.dp))
+                                Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.TextDim), maxLines = 1)
+                            }
+                        }
+                        // Sin conexión y con la MAC del PC guardada: encenderlo desde aquí
+                        if (onWake != null && status.tone == HomeTone.Off) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.wol_wake_short),
+                                style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Blue),
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .background(PepoColors.Card, statusShape)
+                                    .border(1.5.dp, PepoColors.CardBorder, statusShape)
+                                    .clip(statusShape)
+                                    .clickable(onClick = onWake)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -233,7 +231,7 @@ fun HomeScreen(
         val serverCard: @Composable () -> Unit = {
             ChannelCard(
                 title = stringResource(R.string.channel_server),
-                subtitle = stringResource(if (serverRunning) R.string.server_running_short else R.string.channel_server_sub),
+                subtitle = if (serverRunning) stringResource(R.string.server_running_short) else null,
                 glyph = ChannelGlyph.Server,
                 accent = Color(0xFF43A047),
                 onClick = onServer
@@ -323,7 +321,7 @@ fun HomeScreen(
                     ChannelCard(
                         title = stringResource(R.string.dsu_direct_title),
                         subtitle = stringResource(R.string.dsu_direct_sub),
-                        glyph = ChannelGlyph.GamePad,
+                        glyph = ChannelGlyph.Dsu,
                         accent = PepoColors.Blue,
                         onClick = onDirectDsu
                     )
@@ -509,62 +507,61 @@ private fun EntryCard(
 ) {
     when (e) {
         HomeEntry.Dolphin -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_dolphin_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.Dolphin, logoName = "logo_dolphin", accent = Color(0xFF1E88E5),
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // Wii U: el móvil como GamePad (o Pro Controller) para Cemu
         HomeEntry.WiiU -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_wiiu_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.WiiU, accent = Color(0xFF009AC7),
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         HomeEntry.Switch -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_switch_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.Switch, image = R.drawable.logo_switch, accent = PepoColors.Error,
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // Joy-Con único en vertical (Switch / Switch 2: Lichii, Eglantine, Eden)
         HomeEntry.JoyCon -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_joycon_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.JoyCon, accent = Color(0xFFFF3C28),
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // RetroArch: la pistola necesita el ratón del receptor de PC.
         HomeEntry.RetroArch -> ChannelCard(
-            title = title,
-            subtitle = subtitle ?: stringResource(if (androidReceiver) R.string.channel_retroarch_android_sub else R.string.channel_retroarch_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.Invader, logoName = "logo_retroarch", accent = Color(0xFF8E5BE8),
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // Con Dolphin: el segundo móvil, en la otra mano
         HomeEntry.Nunchuk -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_nunchuk_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.Nunchuk, mask = R.drawable.icon_nunchuk, accent = wiiBody,
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // Mando universal: solo el receptor de PC puede crear el mando
         // de Xbox virtual, así que con servidor Android no se ofrece
         HomeEntry.Gamepad -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_gamepad_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.Xbox, accent = PepoColors.Blue,
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // Teclado y ratón: por la app (receptor de RevolutionMote+) o por
         // Bluetooth (cualquier equipo, sin instalar nada)
         HomeEntry.Kbm -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_kbm_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.Kbm, accent = Color(0xFFF2B705),
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         // Micrófono: el móvil como micrófono de Windows (por VB-CABLE)
         HomeEntry.Microphone -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.microphone_sub),
-            glyph = ChannelGlyph.Gear, icon = R.drawable.ms_mic, accent = Color(0xFFE5533D),
+            title = title, subtitle = subtitle,
+            glyph = ChannelGlyph.Mic, accent = Color(0xFFE5533D),
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )
         HomeEntry.Pointer -> ChannelCard(
-            title = title, subtitle = subtitle ?: stringResource(R.string.channel_controller_sub),
+            title = title, subtitle = subtitle,
             glyph = ChannelGlyph.Wiimote, mask = R.drawable.icon_wiimote, accent = wiiBody,
             wide = wide, onLongClick = onLongClick, onClick = onClick
         )

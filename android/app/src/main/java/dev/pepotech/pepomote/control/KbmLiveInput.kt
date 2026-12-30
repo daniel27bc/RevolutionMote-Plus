@@ -9,10 +9,10 @@ object KbmInputMode {
     const val DIRECT = "direct"
     const val ON_SEND = "on_send"
 
-    /** Un valor guardado desconocido vuelve al modo clásico («Al enviar»). */
+    /** Un valor guardado desconocido usa el modo directo en tiempo real por defecto. */
     fun normalize(saved: String?): String = when (saved) {
-        DIRECT -> DIRECT
-        else -> ON_SEND
+        ON_SEND -> ON_SEND
+        else -> DIRECT
     }
 }
 

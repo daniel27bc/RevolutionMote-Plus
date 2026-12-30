@@ -1,9 +1,23 @@
 package dev.pepotech.pepomote.ui.screens
 
+import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -25,6 +39,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -853,7 +868,114 @@ internal fun InertiaControls(inertia: Float, onChange: (Float) -> Unit) {
     }
 }
 
-/** «Ajustes del mando»: cámara en el espacio libre y giroscopio, desde el propio mando. */
+/** Slider único de inercia (0 % = apagada, sin interruptor redundante). */
+@Composable
+private fun InertiaSlider(inertia: Float, onChange: (Float) -> Unit) {
+    val pct = (inertia * 100f).roundToInt()
+    val shown = if (pct <= 0) stringResource(R.string.look_off) else "$pct%"
+    LabeledSlider(
+        title = stringResource(R.string.inertia_title),
+        value = inertia.coerceIn(0f, 1f),
+        range = 0f..1f,
+        shown = shown
+    ) { v -> onChange(if (v < 0.03f) 0f else v) }
+}
+
+/** Bloque plegable «Avanzado» para mantener limpios los ajustes principales. */
+@Composable
+private fun CollapsibleAdvancedBlock(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(PepoColors.Card.copy(alpha = 0.65f), shape)
+            .border(1.dp, PepoColors.CardBorder, shape)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.pad_advanced),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = PepoColors.Text,
+                modifier = Modifier.weight(1f)
+            )
+            Ico(
+                if (expanded) R.drawable.ms_expand_less else R.drawable.ms_expand_more,
+                PepoColors.TextDim,
+                20.dp
+            )
+        }
+        if (expanded) {
+            HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/** Selector visual segmentado de 3 opciones para la zona de cámara. */
+@Composable
+private fun LookZoneSegmented(zone: LookZone, onSelect: (LookZone) -> Unit) {
+    val outer = RoundedCornerShape(14.dp)
+    val seg = RoundedCornerShape(10.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(PepoColors.Card, outer)
+            .border(1.2.dp, PepoColors.CardBorder, outer)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        for ((labelRes, z) in listOf(
+            R.string.look_off to LookZone.OFF,
+            R.string.look_right to LookZone.RIGHT,
+            R.string.look_all to LookZone.ALL
+        )) {
+            val selected = zone == z
+            Box(
+                Modifier
+                    .weight(1f)
+                    .background(if (selected) PepoColors.Blue else Color.Transparent, seg)
+                    .clickable { onSelect(z) }
+                    .padding(vertical = 9.dp, horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    stringResource(labelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) PepoColors.OnAccent else PepoColors.Text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+private data class PadSettingsTab(val id: Int, val labelRes: Int, @androidx.annotation.DrawableRes val iconRes: Int)
+
+/**
+ * «Ajustes del mando»: 3 pestañas limpias (Cámara, Movimiento y Ratón).
+ * En apaisado usa un diálogo ancho de 2 columnas (pestañas + «Listo» a la
+ * izquierda, controles a la derecha) para aprovechar la pantalla horizontal.
+ */
 @Composable
 internal fun PadSettingsDialog(
     look: LookConfig,
@@ -863,35 +985,373 @@ internal fun PadSettingsDialog(
     onGyro: (GyroConfig) -> Unit,
     onDismiss: () -> Unit,
     mouse: MouseConfig? = null,
-    onMouse: (MouseConfig) -> Unit = {}
+    onMouse: (MouseConfig) -> Unit = {},
+    initialTab: Int = 0,
+    centerTouchpad: Boolean? = null,
+    onCenterTouchpad: ((Boolean) -> Unit)? = null
 ) {
-    // Una pestaña por tema en vez de una lista larguísima
-    val tabs = buildList {
-        add(0 to R.string.pad_tab_camera)
-        if (showGyro) add(1 to R.string.pad_tab_gyro)
-        if (showGyro) add(2 to R.string.pad_tab_precision)
-        if (showGyro) add(4 to R.string.pad_tab_gestures)
-        if (mouse != null) add(3 to R.string.pad_tab_mouse)
-    }
-    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
-    EditorDialog(onDismiss) {
-        Text(stringResource(R.string.ed_pad_settings), style = MaterialTheme.typography.headlineSmall)
-        ChipFlow {
-            for ((id, label) in tabs) ModeChip(stringResource(label), selected = tab == id, dense = true) { tab = id }
+    val context = LocalContext.current
+    val tabs = remember(showGyro, mouse != null) {
+        buildList {
+            add(PadSettingsTab(0, R.string.pad_tab_camera, R.drawable.ms_touch_app))
+            if (showGyro) add(PadSettingsTab(1, R.string.pad_tab_movement, R.drawable.ms_my_location))
+            if (mouse != null) add(PadSettingsTab(2, R.string.pad_tab_mouse, R.drawable.ms_mouse))
         }
-        androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.7f))
+    }
+    val validInitial = if (tabs.any { it.id == initialTab }) initialTab else 0
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(validInitial) { mutableStateOf(validInitial) }
+    if (tabs.none { it.id == tab }) tab = 0
+
+    // Si el llamador no controla el estado del touchpad central, se lee y guarda aquí mismo
+    var localCenterPad by remember { mutableStateOf(AppPrefs.padCenterTouchpad(context)) }
+    val centerPadValue = centerTouchpad ?: localCenterPad
+    val setCenterPad: (Boolean) -> Unit = { enabled ->
+        if (onCenterTouchpad != null) {
+            onCenterTouchpad(enabled)
+        } else {
+            localCenterPad = enabled
+            AppPrefs.setPadCenterTouchpad(context, enabled)
+        }
+    }
+
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val tabBody: @Composable () -> Unit = {
         when (tab) {
-            1 -> GyroSettingsSection(gyro, onGyro)
-            2 -> PrecisionSettingsSection(gyro, onGyro)
-            4 -> GestureSettingsSection(gyro, onGyro)
-            3 -> if (mouse != null) MouseSettingsSection(mouse, onMouse)
-            else -> LookSettingsSection(look, onLook)
-        }
-        androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.5f))
-        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.ed_done), color = PepoColors.Blue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            1 -> PadMovementTab(gyro, onGyro)
+            2 -> if (mouse != null) PadMouseTab(mouse, onMouse)
+            else -> PadCameraTab(
+                look = look,
+                gyro = gyro,
+                showGyro = showGyro,
+                centerTouchpad = centerPadValue,
+                onCenterTouchpad = setCenterPad,
+                onLook = onLook,
+                onGyro = onGyro
+            )
         }
     }
+
+    val dialogCard: @Composable (Modifier) -> Unit = { cardMod ->
+        Card(
+            modifier = cardMod,
+            colors = CardDefaults.cardColors(containerColor = PepoColors.Background),
+            border = BorderStroke(1.5.dp, PepoColors.CardBorder),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            if (isLandscape) {
+                Row(Modifier.fillMaxWidth().fillMaxHeight()) {
+                    // Barra lateral izquierda: título, pestañas y botón «Listo» abajo
+                    Column(
+                        Modifier
+                            .width(172.dp)
+                            .fillMaxHeight()
+                            .background(PepoColors.Card.copy(alpha = 0.55f))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.ed_pad_settings),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                        for (t in tabs) {
+                            val selected = tab == t.id
+                            val rowShape = RoundedCornerShape(12.dp)
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(if (selected) PepoColors.Blue else Color.Transparent, rowShape)
+                                    .clickable { tab = t.id }
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Ico(t.iconRes, if (selected) PepoColors.OnAccent else PepoColors.TextDim, 18.dp)
+                                Text(
+                                    stringResource(t.labelRes),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) PepoColors.OnAccent else PepoColors.Text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.6f))
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                stringResource(R.string.ed_done),
+                                color = PepoColors.Blue,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                            .background(PepoColors.CardBorder.copy(alpha = 0.7f))
+                    )
+                    // Panel derecho con controles limpios y aireados
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        tabBody()
+                    }
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(stringResource(R.string.ed_pad_settings), style = MaterialTheme.typography.headlineSmall)
+                    ChipFlow {
+                        for (t in tabs) {
+                            ModeChip(stringResource(t.labelRes), selected = tab == t.id, dense = true) { tab = t.id }
+                        }
+                    }
+                    HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.7f))
+                    val bodyMod = if (LocalInlineDialogs.current) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    }
+                    Column(bodyMod, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        tabBody()
+                    }
+                    HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.5f))
+                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(R.string.ed_done), color = PepoColors.Blue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+    }
+
+    if (LocalInlineDialogs.current) {
+        dialogCard(
+            if (isLandscape) Modifier.fillMaxWidth().heightIn(max = 360.dp)
+            else Modifier.fillMaxWidth()
+        )
+        return
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = !isLandscape)
+    ) {
+        dialogCard(
+            if (isLandscape) {
+                Modifier
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 680.dp)
+                    .heightIn(min = 260.dp, max = 360.dp)
+            } else {
+                Modifier
+                    .widthIn(max = 540.dp)
+                    .heightIn(max = 600.dp)
+            }
+        )
+    }
+}
+
+@Composable
+private fun PadCameraTab(
+    look: LookConfig,
+    gyro: GyroConfig,
+    showGyro: Boolean,
+    centerTouchpad: Boolean,
+    onCenterTouchpad: (Boolean) -> Unit,
+    onLook: (LookConfig) -> Unit,
+    onGyro: (GyroConfig) -> Unit
+) {
+    var advanced by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.look_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    LookZoneSegmented(look.zone) { onLook(look.copy(zone = it)) }
+    if (look.zone != LookZone.OFF) {
+        LabeledSlider(
+            stringResource(R.string.ed_sensitivity), look.sensitivity, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+            "%.2fx".format(look.sensitivity), log = true
+        ) { onLook(look.copy(sensitivity = it)) }
+        InertiaSlider(look.inertia) { onLook(look.copy(inertia = it)) }
+        SwitchRow(stringResource(R.string.invert_y), look.invertY) { onLook(look.copy(invertY = it)) }
+    }
+    HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.5f))
+    SwitchRow(
+        title = stringResource(R.string.pad_center_touchpad),
+        checked = centerTouchpad,
+        sub = stringResource(R.string.pad_center_touchpad_sub),
+        onChange = onCenterTouchpad
+    )
+    if (look.zone != LookZone.OFF || showGyro) {
+        CollapsibleAdvancedBlock(expanded = advanced, onToggle = { advanced = !advanced }) {
+            if (look.zone != LookZone.OFF) {
+                LabeledSlider(
+                    stringResource(R.string.anti_deadzone_title), look.antiDeadzone, 0f..0.9f,
+                    "${(look.antiDeadzone * 100).roundToInt()}%"
+                ) { onLook(look.copy(antiDeadzone = it)) }
+            }
+            if (showGyro) {
+                if (look.zone != LookZone.OFF) {
+                    HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.4f))
+                }
+                Text(
+                    stringResource(R.string.precision_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                LabeledSlider(
+                    stringResource(R.string.precision_amount), gyro.precisionAmount, 0.1f..0.9f,
+                    "${(gyro.precisionAmount * 100).roundToInt()}%"
+                ) { onGyro(gyro.copy(precisionAmount = it)) }
+                Text(stringResource(R.string.precision_bind), style = MaterialTheme.typography.labelLarge, color = PepoColors.TextDim)
+                ChipFlow {
+                    for ((bit, label) in listOf(
+                        0 to stringResource(R.string.precision_none),
+                        ButtonState.STICK_L to "L3",
+                        ButtonState.STICK_R to "R3",
+                        ButtonState.L to "LB",
+                        ButtonState.R to "RB",
+                        ButtonState.ZL to "LT",
+                        ButtonState.ZR to "RT"
+                    )) {
+                        ModeChip(label, selected = gyro.precisionBit == bit, dense = true) { onGyro(gyro.copy(precisionBit = bit)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PadMovementTab(gyro: GyroConfig, onChange: (GyroConfig) -> Unit) {
+    var advanced by remember { mutableStateOf(false) }
+    SwitchRow(stringResource(R.string.gyro_enable), gyro.enabled) { onChange(gyro.copy(enabled = it)) }
+    if (gyro.enabled) {
+        Text(stringResource(R.string.gyro_activation), style = MaterialTheme.typography.titleSmall, color = PepoColors.TextDim)
+        val acts = listOf(
+            R.string.gyro_always to GyroActivation.ALWAYS,
+            R.string.gyro_hold_lt to GyroActivation.HOLD_LT,
+            R.string.gyro_hold_btn to GyroActivation.HOLD_BUTTON,
+            R.string.gyro_toggle_btn to GyroActivation.TOGGLE_BUTTON,
+            R.string.gyro_toggle_lt to GyroActivation.TOGGLE_LT
+        )
+        ChipFlow {
+            for ((label, act) in acts) {
+                ModeChip(stringResource(label), selected = gyro.activation == act, dense = true) {
+                    onChange(gyro.copy(activation = act))
+                }
+            }
+        }
+        if (gyro.needsButton) {
+            Text(stringResource(R.string.gyro_button_note), style = MaterialTheme.typography.bodySmall, color = PepoColors.Warn)
+        }
+        LabeledSlider(
+            stringResource(R.string.gyro_sens_x), gyro.sensX, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+            "%.2fx".format(gyro.sensX), log = true
+        ) { onChange(gyro.copy(sensX = it)) }
+        LabeledSlider(
+            stringResource(R.string.gyro_sens_y), gyro.sensY, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+            "%.2fx".format(gyro.sensY), log = true
+        ) { onChange(gyro.copy(sensY = it)) }
+    }
+    HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.5f))
+    // Bloque compacto de Gestos (Volante + Agitar)
+    Text(stringResource(R.string.gesture_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    SwitchRow(stringResource(R.string.gesture_tilt), gyro.tiltSteer) {
+        onChange(gyro.copy(tiltSteer = it))
+    }
+    if (gyro.tiltSteer) {
+        LabeledSlider(
+            stringResource(R.string.gesture_tilt_sens), gyro.tiltSens,
+            GyroAim.TILT_MIN_SENS..GyroAim.TILT_MAX_SENS,
+            "%.2fx".format(gyro.tiltSens)
+        ) { onChange(gyro.copy(tiltSens = it)) }
+        SwitchRow(stringResource(R.string.gesture_tilt_invert), gyro.tiltInvert) { onChange(gyro.copy(tiltInvert = it)) }
+    }
+    Text(stringResource(R.string.gesture_shake), style = MaterialTheme.typography.titleSmall, color = PepoColors.TextDim)
+    ChipFlow {
+        for ((bit, label) in listOf(
+            0 to stringResource(R.string.precision_none),
+            ButtonState.A to "A",
+            ButtonState.B to "B",
+            ButtonState.X to "X",
+            ButtonState.Y to "Y",
+            ButtonState.L to "LB",
+            ButtonState.R to "RB",
+            ButtonState.ZL to "LT",
+            ButtonState.ZR to "RT",
+            ButtonState.STICK_L to "L3",
+            ButtonState.STICK_R to "R3"
+        )) {
+            ModeChip(label, selected = gyro.shakeBit == bit, dense = true) { onChange(gyro.copy(shakeBit = bit)) }
+        }
+    }
+    if (gyro.enabled) {
+        CollapsibleAdvancedBlock(expanded = advanced, onToggle = { advanced = !advanced }) {
+            Text(stringResource(R.string.gyro_portrait), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            LabeledSlider(
+                stringResource(R.string.gyro_sens_x), gyro.sensXPortrait, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+                "%.2fx".format(gyro.sensXPortrait), log = true
+            ) { onChange(gyro.copy(sensXPortrait = it)) }
+            LabeledSlider(
+                stringResource(R.string.gyro_sens_y), gyro.sensYPortrait, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+                "%.2fx".format(gyro.sensYPortrait), log = true
+            ) { onChange(gyro.copy(sensYPortrait = it)) }
+            LabeledSlider(
+                stringResource(R.string.gyro_smoothing), gyro.smoothing, 0f..0.97f,
+                "${(gyro.smoothing * 100).roundToInt()}%"
+            ) { onChange(gyro.copy(smoothing = it)) }
+            LabeledSlider(
+                stringResource(R.string.anti_deadzone_title), gyro.antiDeadzone, 0f..0.9f,
+                "${(gyro.antiDeadzone * 100).roundToInt()}%"
+            ) { onChange(gyro.copy(antiDeadzone = it)) }
+            SwitchRow(stringResource(R.string.invert_x), gyro.invertX) { onChange(gyro.copy(invertX = it)) }
+            SwitchRow(stringResource(R.string.invert_y), gyro.invertY) { onChange(gyro.copy(invertY = it)) }
+            SwitchRow(stringResource(R.string.gyro_swap), gyro.swapAxes) { onChange(gyro.copy(swapAxes = it)) }
+        }
+    }
+}
+
+@Composable
+private fun PadMouseTab(mouse: MouseConfig, onChange: (MouseConfig) -> Unit) {
+    SwitchRow(stringResource(R.string.mouse_gyro), mouse.gyro) {
+        onChange(mouse.copy(gyro = it))
+    }
+    if (mouse.gyro) {
+        LabeledSlider(
+            stringResource(R.string.mouse_gyro_sens), mouse.gyroSens, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+            "%.2fx".format(mouse.gyroSens), log = true
+        ) { onChange(mouse.copy(gyroSens = it)) }
+        LabeledSlider(
+            stringResource(R.string.gyro_smoothing), mouse.smoothing, 0f..0.97f,
+            "${(mouse.smoothing * 100).roundToInt()}%"
+        ) { onChange(mouse.copy(smoothing = it)) }
+        SwitchRow(stringResource(R.string.invert_y), mouse.invertY) { onChange(mouse.copy(invertY = it)) }
+    }
+    HorizontalDivider(color = PepoColors.CardBorder.copy(alpha = 0.5f))
+    LabeledSlider(
+        stringResource(R.string.mouse_pad_sens), mouse.padSens, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+        "%.2fx".format(mouse.padSens), log = true
+    ) { onChange(mouse.copy(padSens = it)) }
+    InertiaSlider(mouse.inertia) { onChange(mouse.copy(inertia = it)) }
 }
 
 /** Modo ratón del mando universal: el giro como ratón, los touchpads y la inercia. */

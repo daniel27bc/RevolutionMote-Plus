@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -34,14 +35,14 @@ import androidx.compose.ui.unit.dp
 import dev.pepotech.pepomote.ui.theme.PepoColors
 
 // Glifos propios, dibujados a mano — nada de iconografía ajena.
-enum class ChannelGlyph { Qr, Pad, Pointer, Stick, GamePad, Switch, JoyCon, Gear, Server, Retro, Keyboard, Wiimote, Nunchuk, Dolphin, Xbox, Invader, WiiU, Kbm }
+enum class ChannelGlyph { Qr, Pad, Pointer, Stick, GamePad, Switch, JoyCon, Gear, Server, Retro, Keyboard, Wiimote, Nunchuk, Dolphin, Xbox, Invader, WiiU, Kbm, Mic, Dsu }
 
 /** `wide`: tarjeta apaisada a todo el ancho (glifo a la izquierda, textos al lado). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChannelCard(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     glyph: ChannelGlyph,
     accent: Color = PepoColors.Blue,
     wide: Boolean = false,
@@ -67,18 +68,20 @@ fun ChannelCard(
         logoName?.let { ctx.resources.getIdentifier(it, "drawable", ctx.packageName) }?.takeIf { it != 0 }
     }
     val ink = PepoColors.Text
-    val card = PepoColors.Card
+    // Tinte muy sutil del acento sobre la superficie de tarjeta para identificar cada canal al instante
+    val cardBg = accent.copy(alpha = 0.08f).compositeOver(PepoColors.Card)
+    val cardBorder = accent.copy(alpha = 0.24f)
     val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val glyphSize = if (land) 40.dp else 52.dp
+    val glyphSize = if (land) 46.dp else 64.dp
     Card(
         // Apaisado: tarjetas más bajas que anchas (cuadradas eran enormes)
         modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(if (land) 1.3f else 1f))
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
-        border = BorderStroke(1.5.dp, PepoColors.CardBorder),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(1.5.dp, cardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         if (wide) {
@@ -101,7 +104,7 @@ fun ChannelCard(
                 } else if (icon != null) {
                     Ico(icon, accent, 40.dp)
                 } else {
-                    Canvas(modifier = Modifier.size(40.dp)) { drawGlyph(glyph, accent, ink, card) }
+                    Canvas(modifier = Modifier.size(40.dp)) { drawGlyph(glyph, accent, ink, cardBg) }
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
@@ -111,12 +114,14 @@ fun ChannelCard(
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         } else {
@@ -128,22 +133,23 @@ fun ChannelCard(
                 verticalArrangement = Arrangement.Center
             ) {
                 val pic = logo ?: image
+                val glyphPad = if (subtitle.isNullOrBlank()) 8.dp else 4.dp
                 if (pic != null) {
                     androidx.compose.foundation.Image(
                         androidx.compose.ui.res.painterResource(pic), null,
-                        Modifier.size(glyphSize).padding(bottom = 4.dp)
+                        Modifier.size(glyphSize).padding(bottom = glyphPad)
                     )
                 } else if (mask != null) {
                     androidx.compose.foundation.Image(
                         androidx.compose.ui.res.painterResource(mask), null,
-                        Modifier.size(glyphSize).padding(bottom = 4.dp),
+                        Modifier.size(glyphSize).padding(bottom = glyphPad),
                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(accent)
                     )
                 } else if (icon != null) {
-                    Ico(icon, accent, glyphSize, Modifier.padding(bottom = 4.dp))
+                    Ico(icon, accent, glyphSize, Modifier.padding(bottom = glyphPad))
                 } else {
-                    Canvas(modifier = Modifier.size(glyphSize).padding(bottom = 4.dp)) {
-                        drawGlyph(glyph, accent, ink, card)
+                    Canvas(modifier = Modifier.size(glyphSize).padding(bottom = glyphPad)) {
+                        drawGlyph(glyph, accent, ink, cardBg)
                     }
                 }
                 Text(
@@ -153,13 +159,15 @@ fun ChannelCard(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = if (land) 1 else 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = if (land) 1 else 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
     }
@@ -185,6 +193,8 @@ private fun DrawScope.drawGlyph(glyph: ChannelGlyph, accent: Color, ink: Color, 
         ChannelGlyph.Server -> drawServerGlyph(accent)
         ChannelGlyph.Retro -> drawRetroGlyph(accent)
         ChannelGlyph.Keyboard -> drawKeyboardGlyph(accent)
+        ChannelGlyph.Mic -> drawMicGlyph(accent, card)
+        ChannelGlyph.Dsu -> drawDsuGlyph(accent, card)
     }
 }
 
@@ -587,6 +597,77 @@ private fun DrawScope.drawJoyConGlyph(accent: Color, hole: Color) {
     drawCircle(accent, w * 0.05f, o(cx, h * 0.62f))
     // Botón Home
     drawCircle(hole, w * 0.042f, o(left + w * 0.14f, h * 0.80f))
+}
+
+/** Micrófono de condensador con rejilla y soporte de mesa. */
+private fun DrawScope.drawMicGlyph(accent: Color, hole: Color) {
+    val w = size.width
+    val h = size.height
+    val cx = w * 0.5f
+    // Cápsula superior
+    val capW = w * 0.30f
+    val capH = h * 0.48f
+    val capTop = h * 0.09f
+    drawRoundRect(
+        color = accent,
+        topLeft = o(cx - capW / 2f, capTop),
+        size = sz(capW, capH),
+        cornerRadius = cr(capW / 2f)
+    )
+    // Ranuras de rejilla discretas sobre la cápsula
+    val slitW = capW * 0.52f
+    val slitH = h * 0.026f
+    for (fy in listOf(0.22f, 0.30f, 0.38f)) {
+        drawRoundRect(
+            color = hole,
+            topLeft = o(cx - slitW / 2f, h * fy),
+            size = sz(slitW, slitH),
+            cornerRadius = cr(slitH / 2f)
+        )
+    }
+    val stroke = w * 0.065f
+    // Horquilla en U alrededor de la mitad inferior de la cápsula
+    val arcW = w * 0.50f
+    val arcH = h * 0.42f
+    drawArc(
+        color = accent,
+        startAngle = 0f,
+        sweepAngle = 180f,
+        useCenter = false,
+        topLeft = o(cx - arcW / 2f, h * 0.25f),
+        size = sz(arcW, arcH),
+        style = Stroke(width = stroke, cap = StrokeCap.Round)
+    )
+    // Mástil y peana
+    drawLine(accent, o(cx, h * 0.67f), o(cx, h * 0.88f), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(accent, o(w * 0.30f, h * 0.88f), o(w * 0.70f, h * 0.88f), strokeWidth = stroke, cap = StrokeCap.Round)
+}
+
+/** Móvil con arcos de movimiento a ambos lados (servidor DSU de giroscopio). */
+private fun DrawScope.drawDsuGlyph(accent: Color, hole: Color) {
+    val w = size.width
+    val h = size.height
+    val cx = w * 0.5f
+    val cy = h * 0.5f
+    // Cuerpo del móvil
+    val pw = w * 0.38f
+    val ph = h * 0.72f
+    val left = cx - pw / 2f
+    val top = cy - ph / 2f
+    drawRoundRect(accent, o(left, top), sz(pw, ph), cr(w * 0.08f))
+    // Pantalla y barra inferior
+    val pad = w * 0.045f
+    drawRoundRect(hole, o(left + pad, top + h * 0.09f), sz(pw - pad * 2f, ph - h * 0.20f), cr(w * 0.03f))
+    drawCircle(hole, w * 0.028f, o(cx, top + ph - h * 0.055f))
+    // Arcos de movimiento a izquierda y derecha
+    val arcStroke = Stroke(width = w * 0.052f, cap = StrokeCap.Round)
+    for (r in listOf(0.32f, 0.44f)) {
+        val rad = w * r
+        val tl = o(cx - rad, cy - rad)
+        val s = sz(rad * 2f, rad * 2f)
+        drawArc(accent, startAngle = 148f, sweepAngle = 64f, useCenter = false, topLeft = tl, size = s, style = arcStroke)
+        drawArc(accent, startAngle = -32f, sweepAngle = 64f, useCenter = false, topLeft = tl, size = s, style = arcStroke)
+    }
 }
 
 private fun DrawScope.rotate(degrees: Float, pivot: androidx.compose.ui.geometry.Offset, block: DrawScope.() -> Unit) {

@@ -1,21 +1,29 @@
 package dev.pepotech.pepomote.ui.screens
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,45 +31,87 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.pepotech.pepomote.R
 import dev.pepotech.pepomote.control.Kbm
 import dev.pepotech.pepomote.control.MouseConfig
 import dev.pepotech.pepomote.control.RemoteScreenTouchMap
 import dev.pepotech.pepomote.net.ScreenClient
 import dev.pepotech.pepomote.service.ScreenLink
+import dev.pepotech.pepomote.ui.components.FitText
+import dev.pepotech.pepomote.ui.components.Ico
 import dev.pepotech.pepomote.ui.theme.PepoColors
 
 /** Qué ocupa el hueco grande de Teclado y ratón. */
 enum class KbmPanel { Touchpad, Shortcuts, Media, Numpad, Present }
 
-/** Las pestañas: touchpad, multimedia, teclado numérico y presentar. */
+/** Barra segmentada fija de 5 pestañas: touchpad, atajos, medios, numérico y presentar. */
 @Composable
 internal fun KbmPanelChips(current: KbmPanel, onPick: (KbmPanel) -> Unit) {
+    val containerShape = RoundedCornerShape(14.dp)
+    val tabShape = RoundedCornerShape(11.dp)
+    val tabs = listOf(
+        Triple(KbmPanel.Touchpad, R.string.kbm_panel_touchpad, R.drawable.ms_touchpad_mouse),
+        Triple(KbmPanel.Shortcuts, R.string.kbm_panel_shortcuts, R.drawable.ms_bolt),
+        Triple(KbmPanel.Media, R.string.kbm_panel_media, R.drawable.ic_media_play_pause),
+        Triple(KbmPanel.Numpad, R.string.kbm_panel_numpad, R.drawable.ms_grid_4x4),
+        Triple(KbmPanel.Present, R.string.kbm_panel_present, R.drawable.ms_monitoring)
+    )
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Modifier
+            .fillMaxWidth()
+            .background(PepoColors.Card, containerShape)
+            .border(1.dp, PepoColors.CardBorder, containerShape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        for ((panel, label) in listOf(
-            KbmPanel.Touchpad to R.string.kbm_panel_touchpad,
-            KbmPanel.Shortcuts to R.string.kbm_panel_shortcuts,
-            KbmPanel.Media to R.string.kbm_panel_media,
-            KbmPanel.Numpad to R.string.kbm_panel_numpad,
-            KbmPanel.Present to R.string.kbm_panel_present
-        )) {
-            ModeChip(stringResource(label), selected = current == panel, dense = true) { onPick(panel) }
+        for ((panel, labelRes, iconRes) in tabs) {
+            val selected = current == panel
+            val fg = if (selected) PepoColors.OnAccent else PepoColors.TextDim
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(tabShape)
+                    .background(if (selected) PepoColors.Blue else Color.Transparent, tabShape)
+                    .clickable { onPick(panel) }
+                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Ico(iconRes, fg, 18.dp)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(labelRes),
+                    color = fg,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -80,7 +130,7 @@ internal fun KbmSurface(
     invertScroll: Boolean = false,
     showRemoteScreen: Boolean = false
 ) {
-    val touchpad: @Composable (Modifier) -> Unit = { m ->
+    val standaloneTouchpad: @Composable (Modifier) -> Unit = { m ->
         BoxWithConstraints(m) {
             MousePad(
                 maxWidth,
@@ -91,7 +141,7 @@ internal fun KbmSurface(
                 inertia = mouse.inertia,
                 gestures = gestures,
                 threeFingerMode = threeFingerMode,
-                showGestureHint = panel == KbmPanel.Touchpad,
+                showGestureHint = false,
                 androidTarget = androidTarget,
                 directTouch = directTouch,
                 invertScroll = invertScroll
@@ -99,11 +149,143 @@ internal fun KbmSurface(
         }
     }
     when (panel) {
-        KbmPanel.Touchpad -> if (androidTarget && showRemoteScreen) RemoteScreenView(modifier) else touchpad(modifier)
+        KbmPanel.Touchpad -> if (androidTarget && showRemoteScreen) {
+            RemoteScreenView(modifier)
+        } else {
+            LaptopTouchpadUnit(
+                mouse = mouse,
+                gestures = gestures,
+                threeFingerMode = threeFingerMode,
+                androidTarget = androidTarget,
+                directTouch = directTouch,
+                invertScroll = invertScroll,
+                modifier = modifier
+            )
+        }
         KbmPanel.Shortcuts -> ShortcutsPanel(modifier)
-        KbmPanel.Media -> MediaPanel(appBackend, modifier)
+        KbmPanel.Media -> MediaPanel(modifier)
         KbmPanel.Numpad -> NumpadPanel(modifier)
-        KbmPanel.Present -> PresentPanel(modifier, touchpad)
+        KbmPanel.Present -> PresentPanel(modifier, standaloneTouchpad)
+    }
+}
+
+/**
+ * Touchpad estilo portátil: zona táctil limpia arriba y barra de clics
+ * (44% Izq | 12% Central | 44% Der) pegada a la base formando una sola unidad.
+ */
+@Composable
+private fun LaptopTouchpadUnit(
+    mouse: MouseConfig,
+    gestures: Boolean,
+    threeFingerMode: String,
+    androidTarget: Boolean,
+    directTouch: Boolean,
+    invertScroll: Boolean,
+    modifier: Modifier
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(PepoColors.Card, shape)
+            .border(1.5.dp, PepoColors.CardBorder, shape)
+    ) {
+        // Recortamos los bordes internos propios de MousePad para integrarlo sin doble marco
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Box(
+                Modifier
+                    .requiredSize(maxWidth + 4.dp, maxHeight + 22.dp)
+                    .offset(y = (-2).dp)
+            ) {
+                MousePad(
+                    maxWidth + 4.dp,
+                    maxHeight + 22.dp,
+                    mouseMode = true,
+                    sensitivity = mouse.padSens,
+                    antiDeadzone = 0f,
+                    inertia = mouse.inertia,
+                    gestures = gestures,
+                    threeFingerMode = threeFingerMode,
+                    showGestureHint = false,
+                    androidTarget = androidTarget,
+                    directTouch = directTouch,
+                    invertScroll = invertScroll
+                )
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = PepoColors.CardBorder)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            PadClickSegment(
+                label = stringResource(R.string.ed_mouse_left),
+                icon = R.drawable.ms_left_click,
+                iconSize = 24.dp,
+                modifier = Modifier
+                    .weight(0.44f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.button(0, down) }
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(PepoColors.CardBorder)
+            )
+            PadClickSegment(
+                label = stringResource(R.string.kbm_middle),
+                icon = R.drawable.ms_mouse,
+                iconSize = 18.dp,
+                modifier = Modifier
+                    .weight(0.12f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.button(2, down) }
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(PepoColors.CardBorder)
+            )
+            PadClickSegment(
+                label = stringResource(R.string.ed_mouse_right),
+                icon = R.drawable.ms_right_click,
+                iconSize = 24.dp,
+                modifier = Modifier
+                    .weight(0.44f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.button(1, down) }
+        }
+    }
+}
+
+@Composable
+private fun PadClickSegment(
+    label: String,
+    @DrawableRes icon: Int,
+    iconSize: Dp,
+    modifier: Modifier,
+    onPress: (Boolean) -> Unit
+) {
+    val view = LocalView.current
+    var down by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .background(if (down) PepoColors.Blue else Color.Transparent)
+            .semantics { contentDescription = label }
+            .pointerInputHold(view) { d ->
+                down = d
+                onPress(d)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Ico(icon, if (down) PepoColors.OnAccent else PepoColors.Text, iconSize)
     }
 }
 
@@ -239,86 +421,358 @@ private fun KeyRow(modifier: Modifier, keys: List<PanelKey>) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (k in keys) {
             HoldKey(
-                k.label, Modifier.weight(k.weight).fillMaxHeight(), k.icon
+                label = k.label,
+                modifier = Modifier
+                    .weight(k.weight)
+                    .fillMaxHeight(),
+                icon = k.icon,
+                accent = k.accent
             ) { down -> Kbm.key(k.name, down) }
         }
     }
 }
 
-private class PanelKey(val name: String, val label: String, val icon: Int? = null, val weight: Float = 1f)
+private class PanelKey(
+    val name: String,
+    val label: String,
+    val icon: Int? = null,
+    val weight: Float = 1f,
+    val accent: Boolean = false
+)
 
-/** Reproducción y volumen del otro equipo. */
+/** Reproducción y volumen del otro equipo, estilo mando multimedia dedicado. */
 @Composable
-private fun MediaPanel(appBackend: Boolean, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        KeyRow(
-            Modifier.weight(1f),
-            listOf(
-                PanelKey("MediaTrackPrevious", stringResource(R.string.media_prev), R.drawable.ic_media_prev),
-                PanelKey("MediaPlayPause", stringResource(R.string.media_play), R.drawable.ic_media_play_pause, weight = 1.4f),
-                PanelKey("MediaTrackNext", stringResource(R.string.media_next), R.drawable.ic_media_next)
+private fun MediaPanel(modifier: Modifier) {
+    Column(
+        modifier.padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
+            ) {
+                MediaCircleKey(
+                    label = stringResource(R.string.media_prev),
+                    icon = R.drawable.ic_media_prev,
+                    size = 72.dp,
+                    iconSize = 30.dp,
+                    featured = false
+                ) { down -> Kbm.key("MediaTrackPrevious", down) }
+                MediaCircleKey(
+                    label = stringResource(R.string.media_play),
+                    icon = R.drawable.ic_media_play_pause,
+                    size = 118.dp,
+                    iconSize = 46.dp,
+                    featured = true
+                ) { down -> Kbm.key("MediaPlayPause", down) }
+                MediaCircleKey(
+                    label = stringResource(R.string.media_next),
+                    icon = R.drawable.ic_media_next,
+                    size = 72.dp,
+                    iconSize = 30.dp,
+                    featured = false
+                ) { down -> Kbm.key("MediaTrackNext", down) }
+            }
+        }
+        // Cápsula unificada de volumen (− · Silenciar · +)
+        val capsuleShape = RoundedCornerShape(36.dp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(74.dp)
+                .clip(capsuleShape)
+                .background(PepoColors.Card, capsuleShape)
+                .border(1.5.dp, PepoColors.CardBorder, capsuleShape),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            VolumeSegment(
+                label = stringResource(R.string.media_vol_down),
+                icon = R.drawable.ic_media_vol_down,
+                showLabel = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.key("AudioVolumeDown", down) }
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .fillMaxHeight(0.55f)
+                    .background(PepoColors.CardBorder)
             )
-        )
-        KeyRow(
-            Modifier.weight(1f),
-            listOf(
-                PanelKey("AudioVolumeDown", stringResource(R.string.media_vol_down), R.drawable.ic_media_vol_down),
-                PanelKey("AudioVolumeMute", stringResource(R.string.media_mute), R.drawable.ic_media_mute),
-                PanelKey("AudioVolumeUp", stringResource(R.string.media_vol_up), R.drawable.ic_media_vol_up)
+            VolumeSegment(
+                label = stringResource(R.string.media_mute),
+                icon = R.drawable.ic_media_mute,
+                showLabel = true,
+                modifier = Modifier
+                    .weight(1.1f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.key("AudioVolumeMute", down) }
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .fillMaxHeight(0.55f)
+                    .background(PepoColors.CardBorder)
             )
-        )
-        if (appBackend) Hint(stringResource(R.string.kbm_media_app_hint))
+            VolumeSegment(
+                label = stringResource(R.string.media_vol_up),
+                icon = R.drawable.ic_media_vol_up,
+                showLabel = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.key("AudioVolumeUp", down) }
+        }
     }
 }
 
-/** El teclado numérico de un teclado completo. */
+@Composable
+private fun MediaCircleKey(
+    label: String,
+    @DrawableRes icon: Int,
+    size: Dp,
+    iconSize: Dp,
+    featured: Boolean,
+    onPress: (Boolean) -> Unit
+) {
+    val view = LocalView.current
+    var down by remember { mutableStateOf(false) }
+    val bg = when {
+        down -> PepoColors.Blue
+        featured -> PepoColors.Blue.copy(alpha = 0.14f)
+        else -> PepoColors.Card
+    }
+    val border = if (featured || down) PepoColors.Blue else PepoColors.CardBorder
+    val tint = when {
+        down -> PepoColors.OnAccent
+        featured -> PepoColors.Blue
+        else -> PepoColors.Text
+    }
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(bg, CircleShape)
+            .border(if (featured) 2.5.dp else 1.5.dp, border, CircleShape)
+            .semantics { contentDescription = label }
+            .pointerInputHold(view) { d ->
+                down = d
+                onPress(d)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Ico(icon, tint, iconSize)
+    }
+}
+
+@Composable
+private fun VolumeSegment(
+    label: String,
+    @DrawableRes icon: Int,
+    showLabel: Boolean,
+    modifier: Modifier,
+    onPress: (Boolean) -> Unit
+) {
+    val view = LocalView.current
+    var down by remember { mutableStateOf(false) }
+    val fg = if (down) PepoColors.OnAccent else PepoColors.Text
+    Box(
+        modifier
+            .background(if (down) PepoColors.Blue else Color.Transparent)
+            .semantics { contentDescription = label }
+            .pointerInputHold(view) { d ->
+                down = d
+                onPress(d)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (showLabel) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Ico(icon, fg, 22.dp)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    label,
+                    color = fg,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
+            Ico(icon, fg, 26.dp)
+        }
+    }
+}
+
+/** Teclado numérico físico 4×5: + y ↵ de doble altura a la derecha y 0 doble ancho abajo. */
 @Composable
 private fun NumpadPanel(modifier: Modifier) {
-    val lang = appLang()
-    val back = dev.pepotech.pepomote.control.PadKeys.label("Backspace", lang)
-    val enter = dev.pepotech.pepomote.control.PadKeys.label("Enter", lang)
-    val rows = listOf(
-        listOf("NumLock" to "Num", "NumpadDivide" to "/", "NumpadMultiply" to "*", "NumpadSubtract" to "-"),
-        listOf("Numpad7" to "7", "Numpad8" to "8", "Numpad9" to "9", "NumpadAdd" to "+"),
-        listOf("Numpad4" to "4", "Numpad5" to "5", "Numpad6" to "6", "Backspace" to back),
-        listOf("Numpad1" to "1", "Numpad2" to "2", "Numpad3" to "3", "NumpadEnter" to enter),
-    )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in rows) KeyRow(Modifier.weight(1f), row.map { PanelKey(it.first, it.second) })
+        // Fila 1: símbolos y operadores
         KeyRow(
             Modifier.weight(1f),
-            listOf(PanelKey("Numpad0", "0", weight = 2f), PanelKey("NumpadDecimal", "."), PanelKey("Tab", "Tab"))
+            listOf(
+                PanelKey("Backspace", "⌫"),
+                PanelKey("NumpadDivide", "/"),
+                PanelKey("NumpadMultiply", "*"),
+                PanelKey("NumpadSubtract", "-")
+            )
         )
+        // Filas 2–3: 7-8-9 y 4-5-6 con + de doble altura a la derecha
+        Row(
+            Modifier
+                .weight(2f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                Modifier
+                    .weight(3f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                KeyRow(
+                    Modifier.weight(1f),
+                    listOf(PanelKey("Numpad7", "7"), PanelKey("Numpad8", "8"), PanelKey("Numpad9", "9"))
+                )
+                KeyRow(
+                    Modifier.weight(1f),
+                    listOf(PanelKey("Numpad4", "4"), PanelKey("Numpad5", "5"), PanelKey("Numpad6", "6"))
+                )
+            }
+            HoldKey(
+                label = "+",
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.key("NumpadAdd", down) }
+        }
+        // Filas 4–5: 1-2-3 y 0 doble ancho + . con ↵ de doble altura a la derecha
+        Row(
+            Modifier
+                .weight(2f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                Modifier
+                    .weight(3f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                KeyRow(
+                    Modifier.weight(1f),
+                    listOf(PanelKey("Numpad1", "1"), PanelKey("Numpad2", "2"), PanelKey("Numpad3", "3"))
+                )
+                KeyRow(
+                    Modifier.weight(1f),
+                    listOf(PanelKey("Numpad0", "0", weight = 2f), PanelKey("NumpadDecimal", "."))
+                )
+            }
+            HoldKey(
+                label = "↵",
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                accent = true
+            ) { down -> Kbm.key("NumpadEnter", down) }
+        }
     }
 }
 
-/** Mando de presentaciones: pasar diapositivas y, debajo, el puntero. */
+/** Mando de presentaciones: controles arriba, Siguiente dominante y touchpad limpio debajo. */
 @Composable
 private fun PresentPanel(modifier: Modifier, touchpad: @Composable (Modifier) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KeyRow(
-            Modifier.height(48.dp),
+            Modifier.height(46.dp),
             listOf(
-                PanelKey("F5", stringResource(R.string.present_start)),
-                PanelKey("KeyB", stringResource(R.string.present_black)),
-                PanelKey("Escape", stringResource(R.string.present_end))
+                PanelKey("F5", "▶  ${stringResource(R.string.present_start)}"),
+                PanelKey("KeyB", "◼  ${stringResource(R.string.present_black)}"),
+                PanelKey("Escape", "✕  ${stringResource(R.string.present_end)}")
             )
         )
-        KeyRow(
-            Modifier.weight(1f),
-            listOf(
-                PanelKey(Kbm.SLIDE_PREV, stringResource(R.string.present_prev), R.drawable.ms_chevron_left),
-                PanelKey(Kbm.SLIDE_NEXT, stringResource(R.string.present_next), R.drawable.ms_chevron_right, weight = 1.6f)
-            )
+        Row(
+            Modifier
+                .weight(0.95f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PresentSlideKey(
+                label = stringResource(R.string.present_prev),
+                icon = R.drawable.ms_chevron_left,
+                accent = false,
+                modifier = Modifier
+                    .weight(0.35f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.key(Kbm.SLIDE_PREV, down) }
+            PresentSlideKey(
+                label = stringResource(R.string.present_next),
+                icon = R.drawable.ms_chevron_right,
+                accent = true,
+                modifier = Modifier
+                    .weight(0.65f)
+                    .fillMaxHeight()
+            ) { down -> Kbm.key(Kbm.SLIDE_NEXT, down) }
+        }
+        touchpad(
+            Modifier
+                .weight(1.05f)
+                .fillMaxWidth()
         )
-        Hint(stringResource(R.string.present_vol_hint))
-        touchpad(Modifier.weight(1f).fillMaxWidth())
     }
 }
 
 @Composable
-private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.TextDim))
+private fun PresentSlideKey(
+    label: String,
+    @DrawableRes icon: Int,
+    accent: Boolean,
+    modifier: Modifier,
+    onPress: (Boolean) -> Unit
+) {
+    val view = LocalView.current
+    var down by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    val bg = when {
+        accent && down -> PepoColors.BlueHover
+        accent -> PepoColors.Blue
+        down -> PepoColors.Blue
+        else -> PepoColors.Card
+    }
+    val border = if (accent || down) PepoColors.Blue else PepoColors.CardBorder
+    val fg = if (accent || down) PepoColors.OnAccent else PepoColors.Text
+    Box(
+        modifier
+            .clip(shape)
+            .background(bg, shape)
+            .border(1.5.dp, border, shape)
+            .semantics { contentDescription = label }
+            .pointerInputHold(view) { d ->
+                down = d
+                onPress(d)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Ico(icon, fg, if (accent) 36.dp else 28.dp)
+            Spacer(Modifier.height(4.dp))
+            FitText(
+                label,
+                style = MaterialTheme.typography.titleMedium.copy(color = fg, fontWeight = FontWeight.Bold),
+                maxSize = if (accent) 18.sp else 14.sp,
+                minSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
+    }
 }
 
 /** Doce atajos a gusto de cada uno: tocar lo lanza, mantener lo edita. */
@@ -328,22 +782,27 @@ private fun ShortcutsPanel(modifier: Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lang = appLang()
     val deck = dev.pepotech.pepomote.control.ShortcutDeck
-    var list by androidx.compose.runtime.remember(lang) {
-        androidx.compose.runtime.mutableStateOf(deck.fromJson(dev.pepotech.pepomote.control.AppPrefs.shortcutDeck(context), lang))
+    var list by remember(lang) {
+        mutableStateOf(deck.fromJson(dev.pepotech.pepomote.control.AppPrefs.shortcutDeck(context), lang))
     }
-    var editing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<Int?>(null) }
     fun save(next: List<dev.pepotech.pepomote.control.Shortcut>?) {
         dev.pepotech.pepomote.control.AppPrefs.setShortcutDeck(context, next?.let { deck.toJson(it) })
         list = next ?: deck.defaults(lang)
     }
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in 0 until deck.SIZE / 3) {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 for (col in 0 until 3) {
                     val i = row * 3 + col
                     val s = list[i]
-                    androidx.compose.foundation.layout.Box(
+                    Box(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -355,28 +814,29 @@ private fun ShortcutsPanel(modifier: Modifier) {
                                 onLongClick = { editing = i }
                             )
                             .padding(6.dp),
-                        contentAlignment = androidx.compose.ui.Alignment.Center
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 s.label.ifEmpty { "+" },
                                 style = MaterialTheme.typography.titleMedium,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                textAlign = TextAlign.Center,
                                 maxLines = 2,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis
                             )
-                            if (!s.isEmpty) Text(
-                                deck.describe(s, lang),
-                                style = MaterialTheme.typography.bodySmall.copy(color = PepoColors.TextDim),
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
+                            if (!s.isEmpty) {
+                                Text(
+                                    deck.describe(s, lang),
+                                    style = MaterialTheme.typography.bodySmall.copy(color = PepoColors.TextDim),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        Hint(stringResource(R.string.shortcut_hint))
     }
     editing?.let { i ->
         ShortcutEditor(
@@ -398,13 +858,13 @@ private fun ShortcutEditor(
 ) {
     val deck = dev.pepotech.pepomote.control.ShortcutDeck
     val lang = appLang()
-    var label by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(initial.label) }
-    var keys by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(initial.keys) }
-    var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(initial.text) }
+    var label by remember { mutableStateOf(initial.label) }
+    var keys by remember { mutableStateOf(initial.keys) }
+    var text by remember { mutableStateOf(initial.text) }
     val mods = deck.MODIFIERS.map { it.first }
     EditorDialog(onDismiss) {
         Text(stringResource(R.string.shortcut_edit), style = MaterialTheme.typography.headlineSmall)
-        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp))
         androidx.compose.material3.OutlinedTextField(
             value = label,
             onValueChange = { label = it.take(deck.MAX_LABEL) },
@@ -412,7 +872,11 @@ private fun ShortcutEditor(
             label = { Text(stringResource(R.string.shortcut_label)) },
             modifier = Modifier.fillMaxWidth()
         )
-        Text(stringResource(R.string.shortcut_keys), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+        Text(
+            stringResource(R.string.shortcut_keys),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
+        )
         ChipFlow {
             for ((name, short) in deck.MODIFIERS) {
                 ModeChip(short, selected = name in keys, dense = true, toggle = true) {
@@ -421,7 +885,7 @@ private fun ShortcutEditor(
                 }
             }
         }
-        androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp))
         ChipFlow {
             for ((name, _) in dev.pepotech.pepomote.control.PadKeys.ALL) {
                 if (name in mods) continue
@@ -440,16 +904,23 @@ private fun ShortcutEditor(
             },
             singleLine = true,
             label = { Text(stringResource(R.string.shortcut_text)) },
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp)
         )
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             androidx.compose.material3.TextButton(onClick = onResetAll) {
                 Text(stringResource(R.string.shortcut_reset), color = PepoColors.Error)
             }
             androidx.compose.material3.TextButton(onClick = {
                 onSave(dev.pepotech.pepomote.control.Shortcut(label.trim(), keys, text))
             }) {
-                Text(stringResource(R.string.ed_done), color = PepoColors.Blue, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(stringResource(R.string.ed_done), color = PepoColors.Blue, fontWeight = FontWeight.Bold)
             }
         }
     }

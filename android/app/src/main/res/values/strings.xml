@@ -1017,4 +1017,20 @@
     <string name="kbm_android_screen">Pantalla</string>
     <string name="kbm_android_screen_waiting">Conectando con la pantalla del otro Android…</string>
     <string name="kbm_android_screen_enable_hint">Activa «Compartir pantalla» en el Servidor Android para verla y tocarla aquí</string>
+    <string name="kbm_settings_title">Ajustes de teclado y ratón</string>
+    <string name="kbm_input_mode_title">Modo de escritura</string>
+    <string name="kbm_quick_key_pick">Elegir tecla rápida</string>
+    <string name="kbm_quick_key_hint">Toca para enviar · mantén pulsado para cambiar</string>
+    <string name="kbm_more_keys">Más teclas</string>
+    <string name="pad_tab_movement">Movimiento</string>
+    <string name="pad_advanced">Avanzado</string>
+    <string name="pad_center_touchpad">Touchpad central</string>
+    <string name="pad_center_touchpad_sub">Añade un touchpad en el centro y mueve Select y Start debajo</string>
+    <string name="pad_gyro_quick_cd">Giroscopio: toca para activar o bloquear, mantén pulsado para ajustar</string>
+    <string name="pad_gyro_on">Giro</string>
+    <string name="pad_gyro_locked">Bloqueado</string>
+    <string name="mic_live">EN VIVO</string>
+    <string name="mic_idle">En espera</string>
+    <string name="mic_tap_to_start">Toca para activar</string>
+    <string name="mic_tap_to_mute">Toca para silenciar</string>
 </resources>

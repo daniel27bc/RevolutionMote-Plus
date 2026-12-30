@@ -42,13 +42,13 @@ class KbmTest {
 
     @Test fun elModoDeEntradaDelTecladoSeRecuerdaYNormaliza() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
-        assertEquals(KbmInputMode.ON_SEND, AppPrefs.kbmInputMode(context))
-
-        AppPrefs.setKbmInputMode(context, KbmInputMode.DIRECT)
         assertEquals(KbmInputMode.DIRECT, AppPrefs.kbmInputMode(context))
 
-        AppPrefs.setKbmInputMode(context, "valor_invalido")
+        AppPrefs.setKbmInputMode(context, KbmInputMode.ON_SEND)
         assertEquals(KbmInputMode.ON_SEND, AppPrefs.kbmInputMode(context))
+
+        AppPrefs.setKbmInputMode(context, "valor_invalido")
+        assertEquals(KbmInputMode.DIRECT, AppPrefs.kbmInputMode(context))
     }
 
     @Test fun eventosDiscretosSeEnvianAlInstanteSinEsperarAlTicker() {

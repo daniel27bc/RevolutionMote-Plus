@@ -4,14 +4,22 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.RectF
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.Surface
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -67,6 +75,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -81,6 +90,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,6 +99,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -105,9 +118,11 @@ import dev.pepotech.pepomote.control.RetroLayouts
 import dev.pepotech.pepomote.control.RightStick
 import dev.pepotech.pepomote.ui.components.CButtons
 import dev.pepotech.pepomote.ui.components.FaceCluster
+import dev.pepotech.pepomote.ui.components.Ico
 import dev.pepotech.pepomote.ui.components.needs
 import dev.pepotech.pepomote.ui.components.retroLabel
 import dev.pepotech.pepomote.net.ScreenClient
+import dev.pepotech.pepomote.sensor.Frame
 import dev.pepotech.pepomote.sensor.SenderKind
 import dev.pepotech.pepomote.service.GamePadSide
 import dev.pepotech.pepomote.service.LandscapeSide
@@ -330,6 +345,8 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
     val lookCfg = shownProfile?.look ?: globalLook
     val gyroCfg = shownProfile?.gyro ?: globalGyro
     var showPadSettings by remember { mutableStateOf(false) }
+    var padSettingsTab by remember { mutableIntStateOf(0) }
+    var centerTouchpad by remember { mutableStateOf(AppPrefs.padCenterTouchpad(context)) }
     var showMenu by remember { mutableStateOf(false) }
     val orientationLock by OrientationLock.state.collectAsState()
     fun setLook(l: LookConfig) {
@@ -421,12 +438,70 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
         }
     }
     DisposableEffect(Unit) { onDispose { GyroAim.mouse = false } }
-    // Sin receptor no hay motor de sensores: por Bluetooth, los del móvil
-    PhoneGyroFeed(enabled = engine == null && btPad && gyroLive)
+
+    // Telemetría ligera para el indicador visual del giroscopio (leída solo en
+    // fase de dibujo y limitada a ~30 fps, sin abrir sensores duplicados)
+    val gyroDotX = remember { mutableFloatStateOf(0f) }
+    val gyroDotY = remember { mutableFloatStateOf(0f) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val lastIndicatorMs = remember { LongArray(1) }
+    val remapA = remember { FloatArray(3) }
+    val remapG = remember { FloatArray(3) }
+    fun pushGyroIndicator(g: FloatArray, a: FloatArray, r: Int) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastIndicatorMs[0] < 33L) return
+        lastIndicatorMs[0] = now
+        Frame.remapAccel(a, r, remapA)
+        Frame.remapGyro(g, r, remapG)
+        // Combina inclinación suave con velocidad angular para que se note el giro al instante
+        val rx = (remapA[0] / 9.81f - remapG[1] * 0.28f).coerceIn(-1f, 1f)
+        val ry = (-remapA[1] / 9.81f + remapG[0] * 0.28f).coerceIn(-1f, 1f)
+        mainHandler.post {
+            gyroDotX.floatValue = rx
+            gyroDotY.floatValue = ry
+        }
+    }
+    LaunchedEffect(gyroCfg.enabled, gyroLive) {
+        if (!gyroCfg.enabled || !gyroLive) {
+            gyroDotX.floatValue = 0f
+            gyroDotY.floatValue = 0f
+        }
+    }
+
+    // Sin receptor no hay motor de sensores: por Bluetooth, una única lectura
+    // alimenta a la vez GyroAim y el indicador visual
+    DisposableEffect(engine == null && btPad && gyroLive) {
+        if (engine != null || !btPad || !gyroLive) return@DisposableEffect onDispose { }
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val accel = FloatArray(3)
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                when (e.sensor.type) {
+                    Sensor.TYPE_ACCELEROMETER -> System.arraycopy(e.values, 0, accel, 0, 3)
+                    Sensor.TYPE_GYROSCOPE -> {
+                        val rot = view.display?.rotation ?: 0
+                        GyroAim.onSample(e.values, accel, rot)
+                        if (GyroAim.config.enabled) pushGyroIndicator(e.values, accel, rot)
+                    }
+                }
+            }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+        }
+        GyroAim.active = true
+        sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+        sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+        onDispose {
+            sm.unregisterListener(listener)
+            GyroAim.active = false
+        }
+    }
     DisposableEffect(engine, gyroLive) {
         if (engine != null && gyroLive) {
             GyroAim.active = true
-            engine.gyroListener = { g, a, r, _ -> GyroAim.onSample(g, a, r) }
+            engine.gyroListener = { g, a, r, _ ->
+                GyroAim.onSample(g, a, r)
+                if (GyroAim.config.enabled) pushGyroIndicator(g, a, r)
+            }
         }
         onDispose {
             GyroAim.active = false
@@ -595,7 +670,8 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
             // crecen con k y los pads llenan la columna; en cualquier móvil con
             // pantalla, lo de siempre; sin pantalla, en fila o apilado según cuál
             // dé pads más grandes
-            val m = padMetrics(maxWidth.value, maxHeight.value, noScreenPref, pro, switchPad, retroPad, layout.needs())
+            val showCenterTouchpad = xboxPad && centerTouchpad
+            val m = padMetrics(maxWidth.value, maxHeight.value, noScreenPref, pro && !showCenterTouchpad, switchPad, retroPad, layout.needs())
             val gap = m.gap.dp
             val k = m.k
             val headerH = m.headerH.dp
@@ -683,6 +759,26 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                                 snap = snap,
                                 modifier = Modifier.alpha(if (operative || editing) 1f else 0.4f)
                             )
+                            if (xboxPad && !editing && shown.elements.none { it.kind == ElementKind.GYRO }) {
+                                GyroQuickIndicator(
+                                    enabled = gyroCfg.enabled,
+                                    compact = false,
+                                    tiltX = { gyroDotX.floatValue },
+                                    tiltY = { gyroDotY.floatValue },
+                                    onToggle = {
+                                        Haptics.tap(view, HapticFeedbackConstants.KEYBOARD_TAP)
+                                        setGyro(gyroCfg.copy(enabled = !gyroCfg.enabled))
+                                    },
+                                    onLongPress = {
+                                        Haptics.tap(view, HapticFeedbackConstants.LONG_PRESS)
+                                        padSettingsTab = 1
+                                        showPadSettings = true
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 4.dp)
+                                )
+                            }
                         }
                     } else {
                     // Cámara en el espacio libre, debajo de los controles
@@ -713,8 +809,8 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                             val zlLabel = if (retroPad || xboxPad) layout.shoulders.l2 else "ZL"
                             val shoulders: @Composable () -> Unit = {
                                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                                    if (lLabel != null) ShoulderButton(lLabel, ButtonState.L, shoulderW, shoulderH, textSize = (16 * k).roundToInt())
-                                    if (zlLabel != null) ShoulderButton(zlLabel, ButtonState.ZL, shoulderW, shoulderH, textSize = (16 * k).roundToInt())
+                                    if (lLabel != null) ShoulderButton(lLabel, ButtonState.L, shoulderW, shoulderH, textSize = (16 * k).roundToInt(), isTrigger = false)
+                                    if (zlLabel != null) ShoulderButton(zlLabel, ButtonState.ZL, shoulderW, shoulderH, textSize = (16 * k).roundToInt(), isTrigger = true)
                                 }
                             }
                             val shouldersBox: @Composable () -> Unit = { shoulders() }
@@ -761,8 +857,9 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                             }
                         }
 
-                        // Centro: pantalla táctil (si la hay) y la fila − · Home · +
-                        // (con TV/Pad y Soplar); en fila, una columna vertical con lo mismo
+                        // Centro: en el mando universal lleva LEDs de jugador, touchpad
+                        // opcional arriba con Back/Guía/Start debajo e indicador interactivo
+                        // de giroscopio abajo. En Wii U/Switch/RetroArch mantiene su trazado.
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -774,10 +871,15 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                             val pillW = m.pillW.dp
                             val pillH = m.pillH.dp
                             val roundBtn = m.roundBtn.dp
-                            // RetroArch: los botones del centro de la consola (Select/Start,
-                            // Mode/Start, Pause, Run…) con Menú (el menú de RetroArch) en
-                            // medio, y Capturar es el avance rápido (mantener)
-                            val home: @Composable () -> Unit = { RoundButton(stringResource(if (retroPad) R.string.retro_menu else R.string.home_btn), roundBtn, ButtonState.HOME, textSize = ((if (retroPad) 10 else 12) * k).roundToInt()) }
+                            val home: @Composable () -> Unit = {
+                                RoundButton(
+                                    label = stringResource(if (retroPad) R.string.retro_menu else R.string.home_btn),
+                                    sizeDp = roundBtn,
+                                    bit = ButtonState.HOME,
+                                    textSize = ((if (retroPad) 10 else 12) * k).roundToInt(),
+                                    icon = if (retroPad) null else R.drawable.ic_nav_home
+                                )
+                            }
                             val centers: List<@Composable () -> Unit> = if (retroPad || xboxPad) {
                                 val own: List<@Composable () -> Unit> = layout.center.map { c ->
                                     { RoundButton(retroLabel(c.label), roundBtn, c.bit, textSize = (9 * k).roundToInt()) }
@@ -791,43 +893,107 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                             val tv: @Composable () -> Unit = { ShoulderButton(stringResource(R.string.tv_pad), ButtonState.SCREEN, pillW, pillH, textSize = (12 * k).roundToInt()) }
                             val blow: @Composable () -> Unit = { ShoulderButton(stringResource(R.string.blow), ButtonState.MIC, pillW, pillH, textSize = (12 * k).roundToInt()) }
                             val capture: @Composable () -> Unit = { ShoulderButton(stringResource(if (retroPad) R.string.retro_ff else R.string.capture), ButtonState.SCREEN, pillW, pillH, textSize = (12 * k).roundToInt()) }
-                            Spacer(Modifier.weight(1f))
-                            if (m.row) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(gap)
-                                ) {
-                                    for (c in centers) c()
-                                    if (switchPad || retroPad) capture()
-                                    if (!pro) {
-                                        tv()
-                                        blow()
+
+                            if (xboxPad) {
+                                val playerNum = (connected?.player ?: 1).coerceIn(1, 4)
+                                PlayerLedBar(
+                                    player = playerNum,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                                if (showCenterTouchpad) {
+                                    Spacer(Modifier.height(gap))
+                                    val padW = touchW.coerceAtMost((m.centerW - 8f).coerceAtLeast(80f).dp)
+                                    val padH = (bodyH * 0.48f).coerceIn(72.dp, 148.dp)
+                                    MousePad(
+                                        w = padW,
+                                        h = padH,
+                                        mouseMode = mouseMode,
+                                        sensitivity = if (mouseMode) mouseCfg.padSens else lookCfg.sensitivity,
+                                        antiDeadzone = lookCfg.antiDeadzone,
+                                        inertia = if (mouseMode) mouseCfg.inertia else lookCfg.inertia
+                                    )
+                                    Spacer(Modifier.height(gap))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(rowGap)
+                                    ) {
+                                        for (c in centers) c()
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                } else if (m.row) {
+                                    Spacer(Modifier.weight(1f))
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(gap)
+                                    ) {
+                                        for (c in centers) c()
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                } else {
+                                    Spacer(Modifier.weight(1f))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(rowGap)
+                                    ) {
+                                        for (c in centers) c()
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                }
+                                GyroQuickIndicator(
+                                    enabled = gyroCfg.enabled,
+                                    compact = m.row && m.centerW < 96f,
+                                    tiltX = { gyroDotX.floatValue },
+                                    tiltY = { gyroDotY.floatValue },
+                                    onToggle = {
+                                        Haptics.tap(view, HapticFeedbackConstants.KEYBOARD_TAP)
+                                        setGyro(gyroCfg.copy(enabled = !gyroCfg.enabled))
+                                    },
+                                    onLongPress = {
+                                        Haptics.tap(view, HapticFeedbackConstants.LONG_PRESS)
+                                        padSettingsTab = 1
+                                        showPadSettings = true
+                                    },
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                                if (m.row) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(gap)
+                                    ) {
+                                        for (c in centers) c()
+                                        if (switchPad || retroPad) capture()
+                                        if (!pro) {
+                                            tv()
+                                            blow()
+                                        }
+                                    }
+                                } else {
+                                    if (pro) {
+                                        Text(
+                                            if (retroPad) layout.name else stringResource(R.string.pro_controller),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        // Tablet: la fila pegada al texto (un bloque centrado)
+                                        if (k > 1f) Spacer(Modifier.height(gap * 3)) else Spacer(Modifier.weight(1f))
+                                    } else if (!m.noScreen) {
+                                        TouchScreen(touchW, touchH, screen)
+                                        // Tablet: la fila pegada a la pantalla (un bloque centrado)
+                                        if (k > 1f) Spacer(Modifier.height(gap * 3)) else Spacer(Modifier.weight(1f))
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(rowGap)
+                                    ) {
+                                        if (switchPad || retroPad) capture() else if (!pro) tv()
+                                        for (c in centers) c()
+                                        if (!pro) blow()
                                     }
                                 }
-                            } else {
-                                if (pro) {
-                                    Text(
-                                        if (retroPad) layout.name else stringResource(if (xboxPad) R.string.mode_gamepad else R.string.pro_controller),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    // Tablet: la fila pegada al texto (un bloque centrado)
-                                    if (k > 1f) Spacer(Modifier.height(gap * 3)) else Spacer(Modifier.weight(1f))
-                                } else if (!m.noScreen) {
-                                    TouchScreen(touchW, touchH, screen)
-                                    // Tablet: la fila pegada a la pantalla (un bloque centrado)
-                                    if (k > 1f) Spacer(Modifier.height(gap * 3)) else Spacer(Modifier.weight(1f))
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(rowGap)
-                                ) {
-                                    if (switchPad || retroPad) capture() else if (!pro) tv()
-                                    for (c in centers) c()
-                                    if (!pro) blow()
-                                }
+                                Spacer(Modifier.weight(1f))
                             }
-                            Spacer(Modifier.weight(1f))
                         }
 
                         // Derecha: R y ZR en la esquina, (R3 +) stick, rombo A/B/X/Y.
@@ -847,8 +1013,8 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                                     horizontalAlignment = Alignment.End,
                                     verticalArrangement = Arrangement.spacedBy(gap)
                                 ) {
-                                    if (rLabel != null) ShoulderButton(rLabel, ButtonState.R, shoulderW, shoulderH, textSize = (16 * k).roundToInt())
-                                    if (zrLabel != null) ShoulderButton(zrLabel, ButtonState.ZR, shoulderW, shoulderH, textSize = (16 * k).roundToInt())
+                                    if (rLabel != null) ShoulderButton(rLabel, ButtonState.R, shoulderW, shoulderH, textSize = (16 * k).roundToInt(), isTrigger = false)
+                                    if (zrLabel != null) ShoulderButton(zrLabel, ButtonState.ZR, shoulderW, shoulderH, textSize = (16 * k).roundToInt(), isTrigger = true)
                                 }
                             }
                             val shouldersBox: @Composable () -> Unit = { shoulders() }
@@ -880,7 +1046,10 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                                 }
                             }
                             val stickBox: @Composable () -> Unit = { stick() }
-                            val faceClusterBox: @Composable () -> Unit = { FaceCluster(layout, faceBox, faceBox) }
+                            val faceClusterBox: @Composable () -> Unit = {
+                                if (xboxPad) UniversalFaceCluster(layout, FaceStyle.XBOX, faceBox, faceBox)
+                                else FaceCluster(layout, faceBox, faceBox)
+                            }
                             val hasRight = layout.rightStick != RightStick.NONE
                             if (m.row) {
                                 Row(
@@ -1020,11 +1189,11 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                     onMouseToggle = { LinkState.setPadMouse(!LinkState.padMouse.value) },
                     activeName = activeName,
                     locked = orientationLock != AppPrefs.ORIENTATION_FREE,
-                    gyroOn = null,
+                    gyroOn = if (xboxPad) gyroCfg.enabled else null,
                     onLock = { OrientationLock.toggle(context, rotation) },
                     onProfiles = { showMenu = false; showProfiles = true },
                     onGyroToggle = { setGyro(gyroCfg.copy(enabled = !gyroCfg.enabled)) },
-                    onPadSettings = { showMenu = false; showPadSettings = true },
+                    onPadSettings = { showMenu = false; padSettingsTab = 0; showPadSettings = true },
                     onEdit = { showMenu = false; startEditing(null) },
                     onDismiss = { showMenu = false },
                     side = sideSaved,
@@ -1048,7 +1217,7 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                     profile = d,
                     onAdd = { showAdd = true },
                     onProfiles = { showProfiles = true },
-                    onPadSettings = { showPadSettings = true },
+                    onPadSettings = { padSettingsTab = 0; showPadSettings = true },
                     onOpacity = { draft = d.copy(opacity = it) },
                     onReset = { pushUndo(); draft = factoryProfile(d.name) },
                     onCancel = {
@@ -1144,7 +1313,13 @@ private fun GamePadContent(link: UiLink, onDisconnect: () -> Unit) {
                     showGyro = xboxPad,
                     onLook = { setLook(it) },
                     onGyro = { setGyro(it) },
-                    onDismiss = { showPadSettings = false }
+                    onDismiss = { showPadSettings = false },
+                    initialTab = padSettingsTab,
+                    centerTouchpad = centerTouchpad,
+                    onCenterTouchpad = {
+                        centerTouchpad = it
+                        AppPrefs.setPadCenterTouchpad(context, it)
+                    }
                 )
             }
             if (showProfiles) {
@@ -1645,3 +1820,135 @@ private fun screenStatusText(status: String?): String = when {
     status.startsWith(ScreenClient.STATUS_DETAIL) -> stringResource(R.string.screen_unavailable_detail, status.removePrefix(ScreenClient.STATUS_DETAIL))
     else -> status
 }
+
+/**
+ * Barra física de 4 LEDs de jugador (J1–J4) en el centro del mando universal.
+ * Enciende el LED del jugador activo con el acento elegido ([PepoColors.Blue]).
+ */
+@Composable
+private fun PlayerLedBar(player: Int, modifier: Modifier = Modifier) {
+    val accent = PepoColors.Blue
+    val off = PepoColors.CardBorder.copy(alpha = 0.7f)
+    val housing = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .background(PepoColors.Card.copy(alpha = 0.9f), housing)
+            .border(1.dp, PepoColors.CardBorder, housing)
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (slot in 1..4) {
+            val lit = slot == player
+            Box(
+                Modifier
+                    .size(width = 6.dp, height = 4.dp)
+                    .drawBehind {
+                        if (lit) {
+                            drawCircle(
+                                color = accent.copy(alpha = 0.35f),
+                                radius = size.maxDimension * 1.15f
+                            )
+                        }
+                    }
+                    .background(if (lit) accent else off, RoundedCornerShape(2.dp))
+            )
+        }
+    }
+}
+
+/**
+ * Indicador interactivo de giroscopio en tiempo real en la parte inferior central:
+ * - Refleja en vivo la inclinación/giro del móvil leyendo [tiltX]/[tiltY] solo en
+ *   fase de dibujo (cero recomposiciones).
+ * - Toque corto: activa o bloquea el giroscopio al instante.
+ * - Mantener pulsado: abre Ajustes del mando directo en la pestaña Movimiento.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GyroQuickIndicator(
+    enabled: Boolean,
+    compact: Boolean,
+    tiltX: () -> Float,
+    tiltY: () -> Float,
+    onToggle: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val desc = stringResource(R.string.pad_gyro_quick_cd)
+    val accent = PepoColors.Blue
+    val dim = PepoColors.TextDim
+    val border = if (enabled) accent else PepoColors.CardBorder
+    val shape = if (compact) CircleShape else RoundedCornerShape(16.dp)
+
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(PepoColors.Card.copy(alpha = 0.92f), shape)
+            .border(1.4.dp, border, shape)
+            .combinedClickable(
+                onClick = onToggle,
+                onLongClick = onLongPress
+            )
+            .semantics(mergeDescendants = true) { contentDescription = desc }
+            .padding(
+                horizontal = if (compact) 5.dp else 9.dp,
+                vertical = 5.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (enabled) {
+            Canvas(Modifier.size(20.dp)) {
+                val r = size.minDimension / 2f
+                val c = center
+                // Aro exterior y cruceta de referencia
+                drawCircle(
+                    color = accent.copy(alpha = 0.35f),
+                    radius = r - 1.dp.toPx(),
+                    center = c,
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+                drawLine(
+                    color = dim.copy(alpha = 0.35f),
+                    start = Offset(c.x - r * 0.55f, c.y),
+                    end = Offset(c.x + r * 0.55f, c.y),
+                    strokeWidth = 0.8.dp.toPx()
+                )
+                drawLine(
+                    color = dim.copy(alpha = 0.35f),
+                    start = Offset(c.x, c.y - r * 0.55f),
+                    end = Offset(c.x, c.y + r * 0.55f),
+                    strokeWidth = 0.8.dp.toPx()
+                )
+                // Punto vivo de inclinación/giro acotado al círculo interior
+                var tx = tiltX()
+                var ty = tiltY()
+                val mag = kotlin.math.hypot(tx, ty)
+                if (mag > 1f) {
+                    tx /= mag
+                    ty /= mag
+                }
+                val travel = r * 0.58f
+                val dotCenter = Offset(c.x + tx * travel, c.y + ty * travel)
+                drawCircle(color = accent.copy(alpha = 0.30f), radius = 5.dp.toPx(), center = dotCenter)
+                drawCircle(color = accent, radius = 2.8.dp.toPx(), center = dotCenter)
+            }
+        } else {
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                Ico(R.drawable.ms_lock, dim, 15.dp)
+            }
+        }
+        if (!compact) {
+            Text(
+                text = stringResource(if (enabled) R.string.pad_gyro_on else R.string.pad_gyro_locked),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (enabled) accent else dim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+

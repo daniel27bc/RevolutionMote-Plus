@@ -9,20 +9,23 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,14 +35,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,21 +57,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import dev.pepotech.pepomote.ui.components.FitText
-import dev.pepotech.pepomote.ui.components.clickButtonDrag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -80,19 +85,35 @@ import dev.pepotech.pepomote.control.Kbm
 import dev.pepotech.pepomote.control.KbmInputMode
 import dev.pepotech.pepomote.control.KbmLiveInput
 import dev.pepotech.pepomote.control.MouseConfig
+import dev.pepotech.pepomote.control.PadKeys
+import dev.pepotech.pepomote.control.PadProfiles
 import dev.pepotech.pepomote.net.PairStore
 import dev.pepotech.pepomote.service.LinkForegroundService
 import dev.pepotech.pepomote.service.LinkState
 import dev.pepotech.pepomote.service.UiLink
 import dev.pepotech.pepomote.service.alive
+import dev.pepotech.pepomote.ui.components.FitText
 import dev.pepotech.pepomote.ui.components.Ico
+import dev.pepotech.pepomote.ui.components.clickButtonDrag
 import dev.pepotech.pepomote.ui.theme.PepoColors
+import kotlin.math.roundToInt
 
 /** Por dónde va el teclado y ratón de la pantalla dedicada. */
 internal object KbmTransport {
     const val APP = "app"
     const val BT = "bt"
 }
+
+/** Modificadores que alternan estado retenido al pulsar. */
+private val KBM_MODIFIERS = setOf("ControlLeft", "AltLeft", "ShiftLeft", "MetaLeft")
+
+/** Teclas especiales disponibles para la tira desplegable y el botón rápido. */
+private fun kbmSpecialKeyNames(): List<String> = listOf(
+    "ControlLeft", "AltLeft", "ShiftLeft", "MetaLeft",
+    "Escape", "Tab", "Enter", "Space", "Backspace", "Delete",
+    "ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight",
+    "Home", "End", "PageUp", "PageDown"
+) + (1..12).map { "F$it" }
 
 /**
  * Teclado y ratón: el móvil como touchpad, clics, rueda, teclado y teclas
@@ -108,14 +129,27 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
     var isDefault by remember { mutableStateOf(transport.isNotEmpty()) }
     var mouse by remember { mutableStateOf(AppPrefs.globalMouse(context)) }
     var inputMode by remember { mutableStateOf(AppPrefs.kbmInputMode(context)) }
+    var quickKey by remember { mutableStateOf(AppPrefs.kbmQuickKey(context)) }
     var touchGestures by remember { mutableStateOf(AppPrefs.touchGestures(context)) }
     var threeFingerMode by remember { mutableStateOf(AppPrefs.threeFingerSwipe(context)) }
     var invertScroll by remember { mutableStateOf(AppPrefs.invertScroll(context)) }
     var directTouch by remember { mutableStateOf(AppPrefs.androidDirectTouch(context)) }
     var showSettings by remember { mutableStateOf(false) }
     var showClipboard by remember { mutableStateOf(false) }
-    // Qué hay en el hueco grande: touchpad, multimedia, numérico o presentar
-    var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialPanel) }
+    var showSpecialKeys by remember { mutableStateOf(false) }
+    var pickingQuickKey by remember { mutableStateOf(false) }
+    val stickyMods = remember { mutableStateListOf<String>() }
+
+    // Al salir soltamos cualquier modificador retenido para no dejarlo bloqueado en el equipo
+    DisposableEffect(Unit) {
+        onDispose {
+            for (m in stickyMods.toList()) Kbm.key(m, false)
+            stickyMods.clear()
+        }
+    }
+
+    // Qué hay en el hueco grande: touchpad, atajos, multimedia, numérico o presentar
+    var panel by rememberSaveable { mutableStateOf(initialPanel) }
     DisposableEffect(panel) {
         Kbm.slideKeys = panel == KbmPanel.Present
         onDispose { Kbm.slideKeys = false }
@@ -186,6 +220,26 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
     val androidTarget = appBackend && connected?.platform == dev.pepotech.pepomote.net.ReceiverCapabilities.ANDROID
     var showRemoteScreen by remember { mutableStateOf(false) }
 
+    val isConnected = if (appBackend) {
+        connected != null && connected.supportsKbm
+    } else {
+        bt.status == BtHid.Status.CONNECTED
+    }
+    val hideStatus = if (appBackend) {
+        connected != null && connected.supportsKbm && serverNotice == null
+    } else {
+        bt.status == BtHid.Status.CONNECTED
+    }
+    val pillLabel = if (appBackend) {
+        connected?.pcName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.kbm_app)
+    } else {
+        if (bt.status == BtHid.Status.CONNECTED) {
+            bt.host?.takeIf { it.isNotBlank() } ?: stringResource(R.string.kbm_bt)
+        } else {
+            stringResource(R.string.kbm_bt)
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -195,32 +249,97 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
             .displayCutoutPadding()
     ) {
         // Mantener un clic y deslizar el mismo dedo arrastra (como el botón de un touchpad)
-        Column(Modifier.fillMaxSize().clickButtonDrag(true, mouse.padSens).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            // Cabecera: atrás, por dónde va, estado, ajustes
-            val headerPad = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, contentPadding = headerPad) {
-                    IconLabel(R.drawable.ms_close, stringResource(R.string.kbm_exit), PepoColors.Error)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .clickButtonDrag(true, mouse.padSens)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            // Cabecera compacta en una sola fila: cerrar · píldora de conexión · portapapeles y ajustes
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val exitDesc = stringResource(R.string.kbm_exit)
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .semantics { contentDescription = exitDesc }
+                ) {
+                    Ico(R.drawable.ms_close, PepoColors.Error, 22.dp)
                 }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { asking = true }, contentPadding = headerPad) {
-                    IconLabel(
-                        if (transport == KbmTransport.BT) R.drawable.ms_bluetooth else R.drawable.ms_wifi,
-                        stringResource(if (transport == KbmTransport.BT) R.string.kbm_bt else R.string.kbm_app),
-                        PepoColors.Blue
-                    )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val pillShape = RoundedCornerShape(50)
+                    Row(
+                        Modifier
+                            .clip(pillShape)
+                            .background(PepoColors.Card, pillShape)
+                            .border(1.dp, PepoColors.CardBorder, pillShape)
+                            .clickable { asking = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Ico(
+                            if (transport == KbmTransport.BT) R.drawable.ms_bluetooth else R.drawable.ms_wifi,
+                            PepoColors.Blue,
+                            16.dp
+                        )
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .background(if (isConnected) PepoColors.Ok else PepoColors.Warn, CircleShape)
+                        )
+                        Text(
+                            pillLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = PepoColors.Text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                TextButton(onClick = { showSettings = true }, contentPadding = headerPad) {
-                    IconLabel(R.drawable.ms_tune, stringResource(R.string.ed_pad_settings), PepoColors.Blue)
+                if (appBackend) {
+                    val clipDesc = stringResource(R.string.clipboard_title)
+                    IconButton(
+                        onClick = { showClipboard = true },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .semantics { contentDescription = clipDesc }
+                    ) {
+                        Ico(R.drawable.ms_content_paste, PepoColors.Blue, 20.dp)
+                    }
+                }
+                val settingsDesc = stringResource(R.string.kbm_settings_title)
+                IconButton(
+                    onClick = { showSettings = true },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .semantics { contentDescription = settingsDesc }
+                ) {
+                    Ico(R.drawable.ms_tune, PepoColors.Blue, 22.dp)
                 }
             }
-            KbmStatus(transport, asking, link, serverNotice?.text, bt, onPair, onBluetoothVisible = {
-                discoverable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120))
-            })
+
+            if (!hideStatus) {
+                KbmStatus(transport, asking, link, serverNotice?.text, bt, onPair, onBluetoothVisible = {
+                    discoverable.launch(
+                        Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                            .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
+                    )
+                })
+            }
+
             Spacer(Modifier.height(6.dp))
             KbmPanelChips(panel) { panel = it }
-            Spacer(Modifier.height(6.dp))
-            val openClipboard: (() -> Unit)? = if (appBackend) ({ showClipboard = true }) else null
+            Spacer(Modifier.height(8.dp))
+
             val onInputModeChange: (String) -> Unit = { mode ->
                 val normalized = KbmInputMode.normalize(mode)
                 inputMode = normalized
@@ -228,24 +347,32 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
             }
             val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                 android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            val clicks: @Composable (Modifier) -> Unit = { m ->
-                Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((idx, label, icon) in listOf(
-                        Triple(0, R.string.ed_mouse_left, R.drawable.ms_left_click),
-                        Triple(2, R.string.kbm_middle, R.drawable.ms_mouse),
-                        Triple(1, R.string.ed_mouse_right, R.drawable.ms_right_click)
-                    )) {
-                        HoldKey(stringResource(label), Modifier.weight(1f).height(54.dp), icon) { down -> Kbm.button(idx, down) }
-                    }
-                }
-            }
-            if (landscape) {
-                // Apaisado: el touchpad a la izquierda, a todo lo alto; los
-                // clics, las teclas y el texto a la derecha
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            if (panel != KbmPanel.Touchpad) {
+                // Atajos, Medios, Numérico y Presentar ocupan el 100% del alto disponible
+                KbmSurface(
+                    panel, mouse, appBackend, touchGestures, threeFingerMode,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    androidTarget = androidTarget,
+                    directTouch = directTouch,
+                    invertScroll = invertScroll,
+                    showRemoteScreen = showRemoteScreen
+                )
+            } else if (landscape) {
+                // Apaisado en Touchpad: unidad touchpad+clics a la izquierda, controles de escritura a la derecha
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     KbmSurface(
                         panel, mouse, appBackend, touchGestures, threeFingerMode,
-                        Modifier.weight(1.25f).fillMaxHeight(),
+                        Modifier
+                            .weight(1.3f)
+                            .fillMaxHeight(),
                         androidTarget = androidTarget,
                         directTouch = directTouch,
                         invertScroll = invertScroll,
@@ -256,7 +383,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                             .weight(1f)
                             .fillMaxHeight()
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)
                     ) {
                         if (androidTarget) {
                             AndroidNavStrip(
@@ -269,23 +396,33 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                                 onToggleScreen = { showRemoteScreen = it }
                             )
                         }
-                        clicks(Modifier.fillMaxWidth())
-                        SpecialKeys()
-                        TextSender(inputMode, onInputModeChange, openClipboard)
+                        if (showSpecialKeys) {
+                            SpecialKeys(stickyMods)
+                        }
+                        CompactTypingBar(
+                            inputMode = inputMode,
+                            quickKey = quickKey,
+                            sticky = stickyMods,
+                            showSpecialKeys = showSpecialKeys,
+                            onToggleSpecialKeys = { showSpecialKeys = !showSpecialKeys },
+                            onPickQuickKey = { pickingQuickKey = true }
+                        )
                     }
                 }
             } else {
-                // El touchpad grande
+                // Vertical en Touchpad: unidad táctil estilo portátil + barra compacta de escritura
                 KbmSurface(
                     panel, mouse, appBackend, touchGestures, threeFingerMode,
-                    Modifier.weight(1f).fillMaxWidth(),
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     androidTarget = androidTarget,
                     directTouch = directTouch,
                     invertScroll = invertScroll,
                     showRemoteScreen = showRemoteScreen
                 )
                 if (androidTarget) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     AndroidNavStrip(
                         directTouch = directTouch,
                         onDirectTouch = { next ->
@@ -296,12 +433,19 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                         onToggleScreen = { showRemoteScreen = it }
                     )
                 }
+                if (showSpecialKeys) {
+                    Spacer(Modifier.height(6.dp))
+                    SpecialKeys(stickyMods)
+                }
                 Spacer(Modifier.height(8.dp))
-                clicks(Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                SpecialKeys()
-                Spacer(Modifier.height(8.dp))
-                TextSender(inputMode, onInputModeChange, openClipboard)
+                CompactTypingBar(
+                    inputMode = inputMode,
+                    quickKey = quickKey,
+                    sticky = stickyMods,
+                    showSpecialKeys = showSpecialKeys,
+                    onToggleSpecialKeys = { showSpecialKeys = !showSpecialKeys },
+                    onPickQuickKey = { pickingQuickKey = true }
+                )
             }
         }
 
@@ -326,20 +470,85 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                 androidTarget = androidTarget
             ) { showClipboard = false }
         }
+        if (pickingQuickKey) {
+            QuickKeyPickerDialog(
+                current = quickKey,
+                onPick = { picked ->
+                    // Si había un modificador anterior retenido, lo soltamos antes de cambiar la tecla
+                    if (quickKey in stickyMods) {
+                        stickyMods.remove(quickKey)
+                        Kbm.key(quickKey, false)
+                    }
+                    quickKey = picked
+                    AppPrefs.setKbmQuickKey(context, picked)
+                    pickingQuickKey = false
+                },
+                onDismiss = { pickingQuickKey = false }
+            )
+        }
         if (showSettings) {
             EditorDialog({ showSettings = false }) {
-                MouseSettingsSection(mouse) {
-                    mouse = it
-                    AppPrefs.setGlobalMouse(context, it)
+                Text(stringResource(R.string.kbm_settings_title), style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.kbm_input_mode_title), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModeChip(
+                        stringResource(R.string.kbm_input_direct),
+                        selected = inputMode == KbmInputMode.DIRECT,
+                        dense = true
+                    ) { onInputModeChange(KbmInputMode.DIRECT) }
+                    ModeChip(
+                        stringResource(R.string.kbm_input_on_send),
+                        selected = inputMode == KbmInputMode.ON_SEND,
+                        dense = true
+                    ) { onInputModeChange(KbmInputMode.ON_SEND) }
                 }
-                androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder)
-                SwitchRow(stringResource(R.string.gestures_title), touchGestures, stringResource(R.string.gestures_sub)) {
-                    touchGestures = it
-                    AppPrefs.setTouchGestures(context, it)
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = PepoColors.CardBorder)
+                LabeledSlider(
+                    stringResource(R.string.mouse_pad_sens), mouse.padSens, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+                    "%.2fx".format(mouse.padSens), log = true
+                ) {
+                    mouse = mouse.copy(padSens = it)
+                    AppPrefs.setGlobalMouse(context, mouse)
                 }
+                InertiaControls(mouse.inertia) {
+                    mouse = mouse.copy(inertia = it)
+                    AppPrefs.setGlobalMouse(context, mouse)
+                }
+                SwitchRow(stringResource(R.string.mouse_gyro), mouse.gyro, stringResource(R.string.mouse_gyro_sub)) {
+                    mouse = mouse.copy(gyro = it)
+                    AppPrefs.setGlobalMouse(context, mouse)
+                }
+                if (mouse.gyro) {
+                    LabeledSlider(
+                        stringResource(R.string.mouse_gyro_sens), mouse.gyroSens, PadProfiles.MIN_SENS..PadProfiles.MAX_SENS,
+                        "%.2fx".format(mouse.gyroSens), log = true
+                    ) {
+                        mouse = mouse.copy(gyroSens = it)
+                        AppPrefs.setGlobalMouse(context, mouse)
+                    }
+                    LabeledSlider(
+                        stringResource(R.string.gyro_smoothing), mouse.smoothing, 0f..0.97f,
+                        "${(mouse.smoothing * 100).roundToInt()}%"
+                    ) {
+                        mouse = mouse.copy(smoothing = it)
+                        AppPrefs.setGlobalMouse(context, mouse)
+                    }
+                    SwitchRow(stringResource(R.string.invert_y), mouse.invertY) {
+                        mouse = mouse.copy(invertY = it)
+                        AppPrefs.setGlobalMouse(context, mouse)
+                    }
+                }
+                HorizontalDivider(color = PepoColors.CardBorder)
                 SwitchRow(stringResource(R.string.invert_scroll_title), invertScroll, stringResource(R.string.invert_scroll_sub)) {
                     invertScroll = it
                     AppPrefs.setInvertScroll(context, it)
+                }
+                SwitchRow(stringResource(R.string.gestures_title), touchGestures, stringResource(R.string.gestures_sub)) {
+                    touchGestures = it
+                    AppPrefs.setTouchGestures(context, it)
                 }
                 if (touchGestures) {
                     ThreeFingerSwipeSelector(threeFingerMode) {
@@ -347,7 +556,7 @@ fun KbmScreen(onBack: () -> Unit, onPair: () -> Unit, initialPanel: KbmPanel = K
                         AppPrefs.setThreeFingerSwipe(context, it)
                     }
                 }
-                androidx.compose.material3.HorizontalDivider(color = PepoColors.CardBorder)
+                HorizontalDivider(color = PepoColors.CardBorder)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = isDefault,
@@ -376,7 +585,9 @@ private fun AndroidNavStrip(
     onToggleScreen: (Boolean) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ModeChip(
@@ -445,7 +656,7 @@ private fun KbmStatus(
             BtHid.Status.CONNECTED -> stringResource(R.string.kbm_bt_connected, bt.host ?: "") to PepoColors.Ok
         }
     }
-    Column {
+    Column(Modifier.padding(top = 4.dp)) {
         Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
         if (transport == KbmTransport.APP && !notice.isNullOrBlank()) {
             Text(notice, color = PepoColors.Warn, style = MaterialTheme.typography.bodySmall)
@@ -541,16 +752,30 @@ private fun TransportOption(
     }
 }
 
-/** Una tecla de mantener (botones del ratón). */
+/** Una tecla de mantener (botones de paneles). */
 @Composable
-internal fun HoldKey(label: String, modifier: Modifier, icon: Int? = null, onPress: (Boolean) -> Unit) {
+internal fun HoldKey(
+    label: String,
+    modifier: Modifier,
+    icon: Int? = null,
+    accent: Boolean = false,
+    onPress: (Boolean) -> Unit
+) {
     val view = LocalView.current
     var down by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
+    val bg = when {
+        accent && down -> PepoColors.BlueHover
+        accent -> PepoColors.Blue
+        down -> PepoColors.Blue
+        else -> PepoColors.Card
+    }
+    val border = if (accent || down) PepoColors.Blue else PepoColors.CardBorder
+    val fg = if (accent || down) PepoColors.OnAccent else PepoColors.Text
     Box(
         modifier
-            .background(if (down) PepoColors.Blue else PepoColors.Card, shape)
-            .border(1.5.dp, if (down) PepoColors.Blue else PepoColors.CardBorder, shape)
+            .background(bg, shape)
+            .border(1.5.dp, border, shape)
             .semantics { contentDescription = label }
             .pointerInputHold(view) { d ->
                 down = d
@@ -559,15 +784,15 @@ internal fun HoldKey(label: String, modifier: Modifier, icon: Int? = null, onPre
         contentAlignment = Alignment.Center
     ) {
         if (icon != null) {
-            dev.pepotech.pepomote.ui.components.Ico(icon, if (down) PepoColors.OnAccent else PepoColors.Text, 28.dp)
+            Ico(icon, fg, 28.dp)
         } else {
             FitText(
                 label,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    color = if (down) PepoColors.OnAccent else PepoColors.Text,
+                    color = fg,
                     fontWeight = FontWeight.SemiBold
                 ),
-                maxSize = 16.sp,
+                maxSize = 18.sp,
                 minSize = 10.sp,
                 modifier = Modifier.padding(horizontal = 6.dp)
             )
@@ -576,31 +801,28 @@ internal fun HoldKey(label: String, modifier: Modifier, icon: Int? = null, onPre
 }
 
 /**
- * Teclas especiales. Ctrl, Alt, Shift y Win se quedan pulsadas con un toque
- * (para combinaciones: Ctrl y luego C) y se sueltan con otro toque o tras la
- * siguiente tecla.
+ * Tira desplegable de teclas especiales. Ctrl, Alt, Shift y Win se quedan
+ * pulsadas con un toque (para combinaciones) y se sueltan con otro toque o
+ * tras la siguiente tecla.
  */
 @Composable
-private fun SpecialKeys() {
-    val sticky = remember { mutableStateListOf<String>() }
+private fun SpecialKeys(sticky: SnapshotStateList<String>) {
     fun tapKey(name: String) {
         Kbm.tap(name)
         for (m in sticky.toList()) Kbm.key(m, false)
         sticky.clear()
     }
-    val mods = listOf("ControlLeft" to "Ctrl", "AltLeft" to "Alt", "ShiftLeft" to "Shift", "MetaLeft" to "Win")
     val lang = appLang()
-    val keys = listOf(
-        "Escape", "Tab", "Enter", "Backspace", "Delete",
-        "ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight",
-        "Home", "End", "PageUp", "PageDown"
-    ).map { it to dev.pepotech.pepomote.control.PadKeys.label(it, lang) } + (1..12).map { "F$it" to "F$it" }
+    val mods = listOf("ControlLeft", "AltLeft", "ShiftLeft", "MetaLeft")
+    val keys = kbmSpecialKeyNames().filter { it !in mods }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        for ((name, label) in mods) {
-            ModeChip(label, selected = name in sticky, toggle = true) {
+        for (name in mods) {
+            ModeChip(PadKeys.label(name, lang), selected = name in sticky, toggle = true, dense = true) {
                 if (name in sticky) {
                     sticky.remove(name)
                     Kbm.key(name, false)
@@ -610,23 +832,60 @@ private fun SpecialKeys() {
                 }
             }
         }
-        for ((name, label) in keys) {
-            ModeChip(label, selected = false) { tapKey(name) }
+        for (name in keys) {
+            ModeChip(PadKeys.label(name, lang), selected = false, dense = true) { tapKey(name) }
+        }
+    }
+}
+
+/** Diálogo para elegir la tecla asignada al botón rápido de la barra inferior. */
+@Composable
+private fun QuickKeyPickerDialog(
+    current: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val lang = appLang()
+    EditorDialog(onDismiss) {
+        Text(stringResource(R.string.kbm_quick_key_pick), style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.kbm_quick_key_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = PepoColors.TextDim
+        )
+        Spacer(Modifier.height(10.dp))
+        ChipFlow {
+            for (name in kbmSpecialKeyNames()) {
+                ModeChip(
+                    PadKeys.label(name, lang),
+                    selected = name == current,
+                    dense = true
+                ) { onPick(name) }
+            }
+        }
+        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(R.string.ed_done), color = PepoColors.Blue, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 /**
- * Entrada de texto con selector de modo:
- * - Directo ([KbmInputMode.DIRECT]): envía cada carácter, retroceso e Intro al instante.
- * - Al enviar ([KbmInputMode.ON_SEND]): escribe en la caja y manda todo al pulsar Enviar.
+ * Barra compacta inferior de escritura (solo en la pestaña Touchpad):
+ * tecla especial rápida personalizable + desplegable de más teclas +
+ * campo de texto compacto + botón enviar (solo en modo Al enviar).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TextSender(
+private fun CompactTypingBar(
     inputMode: String,
-    onInputModeChange: (String) -> Unit,
-    openClipboard: (() -> Unit)?
+    quickKey: String,
+    sticky: SnapshotStateList<String>,
+    showSpecialKeys: Boolean,
+    onToggleSpecialKeys: () -> Unit,
+    onPickQuickKey: () -> Unit
 ) {
+    val lang = appLang()
     val direct = inputMode == KbmInputMode.DIRECT
     var text by remember { mutableStateOf("") }
     var liveValue by remember { mutableStateOf(TextFieldValue("")) }
@@ -638,104 +897,167 @@ private fun TextSender(
         liveValue = TextFieldValue("")
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val isMod = quickKey in KBM_MODIFIERS
+    val quickActive = isMod && quickKey in sticky
+    val quickLabel = PadKeys.label(quickKey, lang)
+    val btnShape = RoundedCornerShape(12.dp)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = PepoColors.Blue,
+        unfocusedBorderColor = PepoColors.CardBorder,
+        cursorColor = PepoColors.Blue,
+        focusedTextColor = PepoColors.Text,
+        unfocusedTextColor = PepoColors.Text,
+        focusedContainerColor = PepoColors.Card,
+        unfocusedContainerColor = PepoColors.Card
+    )
+
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // Tecla especial rápida: toque corto envía/alterna, mantener cambia la tecla
+        val quickHint = stringResource(R.string.kbm_quick_key_hint)
+        Box(
+            Modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 50.dp)
+                .clip(btnShape)
+                .background(if (quickActive) PepoColors.Blue else PepoColors.Card, btnShape)
+                .border(1.5.dp, if (quickActive) PepoColors.Blue else PepoColors.CardBorder, btnShape)
+                .semantics { contentDescription = "$quickLabel. $quickHint" }
+                .combinedClickable(
+                    onClick = {
+                        if (isMod) {
+                            if (quickKey in sticky) {
+                                sticky.remove(quickKey)
+                                Kbm.key(quickKey, false)
+                            } else {
+                                sticky.add(quickKey)
+                                Kbm.key(quickKey, true)
+                            }
+                        } else {
+                            Kbm.tap(quickKey)
+                            for (m in sticky.toList()) Kbm.key(m, false)
+                            sticky.clear()
+                        }
+                    },
+                    onLongClick = onPickQuickKey
+                )
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
             Text(
-                stringResource(R.string.keyboard),
-                style = MaterialTheme.typography.labelMedium,
-                color = PepoColors.TextDim,
+                quickLabel,
+                color = if (quickActive) PepoColors.OnAccent else PepoColors.Text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
-            ModeChip(stringResource(R.string.kbm_input_direct), selected = direct, compact = true) {
-                onInputModeChange(KbmInputMode.DIRECT)
-            }
-            ModeChip(stringResource(R.string.kbm_input_on_send), selected = !direct, compact = true) {
-                onInputModeChange(KbmInputMode.ON_SEND)
-            }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (direct) {
-                val applyLiveStep: (KbmLiveInput.Step, TextFieldValue?) -> Unit = { step, raw ->
-                    step.send?.let { Kbm.text(it) }
-                    liveSent = step.sent
-                    liveValue = if (step.resetField || raw == null) {
-                        TextFieldValue(step.fieldText, TextRange(step.cursor))
-                    } else {
-                        raw
-                    }
+
+        // Botón compacto para plegar/desplegar la tira completa de teclas especiales
+        val moreDesc = stringResource(R.string.kbm_more_keys)
+        Box(
+            Modifier
+                .size(40.dp, 50.dp)
+                .clip(btnShape)
+                .background(if (showSpecialKeys) PepoColors.Blue.copy(alpha = 0.16f) else PepoColors.Card, btnShape)
+                .border(1.5.dp, if (showSpecialKeys) PepoColors.Blue else PepoColors.CardBorder, btnShape)
+                .semantics { contentDescription = moreDesc }
+                .clickable { onToggleSpecialKeys() },
+            contentAlignment = Alignment.Center
+        ) {
+            Ico(
+                if (showSpecialKeys) R.drawable.ms_expand_more else R.drawable.ms_expand_less,
+                if (showSpecialKeys) PepoColors.Blue else PepoColors.TextDim,
+                20.dp
+            )
+        }
+
+        if (direct) {
+            val applyLiveStep: (KbmLiveInput.Step, TextFieldValue?) -> Unit = { step, raw ->
+                step.send?.let { Kbm.text(it) }
+                liveSent = step.sent
+                liveValue = if (step.resetField || raw == null) {
+                    TextFieldValue(step.fieldText, TextRange(step.cursor))
+                } else {
+                    raw
                 }
-                OutlinedTextField(
-                    value = liveValue,
-                    onValueChange = { next ->
-                        val step = KbmLiveInput.onEdit(liveSent, next.text, composing = next.composition != null)
-                        applyLiveStep(step, next)
-                    },
-                    singleLine = false,
-                    maxLines = 1,
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.kbm_type_direct),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Default
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onSend = { applyLiveStep(KbmLiveInput.onEnter(), null) },
-                        onDone = { applyLiveStep(KbmLiveInput.onEnter(), null) }
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { focus ->
-                            // Con foco: el centinela permite detectar Retroceso con el campo vacío.
-                            // Sin foco y sin composición pendiente: se vacía para enseñar el placeholder.
-                            if (focus.isFocused && liveValue.text.isEmpty()) {
-                                liveValue = TextFieldValue(KbmLiveInput.SENTINEL, TextRange(KbmLiveInput.SENTINEL.length))
-                            } else if (!focus.isFocused && liveSent.isEmpty()) {
-                                liveValue = TextFieldValue("")
-                            }
+            }
+            OutlinedTextField(
+                value = liveValue,
+                onValueChange = { next ->
+                    val step = KbmLiveInput.onEdit(liveSent, next.text, composing = next.composition != null)
+                    applyLiveStep(step, next)
+                },
+                singleLine = false,
+                maxLines = 1,
+                shape = btnShape,
+                colors = fieldColors,
+                placeholder = {
+                    Text(
+                        stringResource(R.string.kbm_type_direct),
+                        color = PepoColors.TextDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                keyboardOptions = KeyboardOptions(
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Default
+                ),
+                keyboardActions = KeyboardActions(
+                    onSend = { applyLiveStep(KbmLiveInput.onEnter(), null) },
+                    onDone = { applyLiveStep(KbmLiveInput.onEnter(), null) }
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { focus ->
+                        // Con foco: el centinela permite detectar Retroceso con el campo vacío.
+                        // Sin foco y sin composición pendiente: se vacía para enseñar el placeholder.
+                        if (focus.isFocused && liveValue.text.isEmpty()) {
+                            liveValue = TextFieldValue(KbmLiveInput.SENTINEL, TextRange(KbmLiveInput.SENTINEL.length))
+                        } else if (!focus.isFocused && liveSent.isEmpty()) {
+                            liveValue = TextFieldValue("")
                         }
-                )
-            } else {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.kbm_type_here),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = {
-                        Kbm.text(text)
-                        text = ""
-                    }),
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(6.dp))
-                TextButton(onClick = {
+                    }
+            )
+        } else {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                shape = btnShape,
+                colors = fieldColors,
+                placeholder = {
+                    Text(
+                        stringResource(R.string.kbm_type_here),
+                        color = PepoColors.TextDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = {
                     Kbm.text(text)
                     text = ""
-                }) { IconLabel(R.drawable.ms_keyboard, stringResource(R.string.kbm_send), PepoColors.Blue) }
-            }
-            if (openClipboard != null) {
-                val clipboardLabel = stringResource(R.string.clipboard_title)
-                IconButton(
-                    onClick = openClipboard,
-                    modifier = Modifier.semantics { contentDescription = clipboardLabel }
-                ) {
-                    Ico(R.drawable.ms_content_copy, PepoColors.Blue)
-                }
+                }),
+                modifier = Modifier.weight(1f)
+            )
+            val sendDesc = stringResource(R.string.kbm_send)
+            Box(
+                Modifier
+                    .size(48.dp, 50.dp)
+                    .clip(btnShape)
+                    .background(PepoColors.Blue, btnShape)
+                    .semantics { contentDescription = sendDesc }
+                    .clickable {
+                        Kbm.text(text)
+                        text = ""
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Ico(R.drawable.ms_chevron_right, PepoColors.OnAccent, 24.dp)
             }
         }
     }
@@ -810,7 +1132,7 @@ internal fun PhoneGyroFeed(enabled: Boolean) {
 }
 
 /** Mantener pulsado (sin umbral de arrastre), con su háptica. */
-private fun Modifier.pointerInputHold(view: android.view.View, onDown: (Boolean) -> Unit): Modifier =
+internal fun Modifier.pointerInputHold(view: android.view.View, onDown: (Boolean) -> Unit): Modifier =
     this.pointerInput(Unit) {
         awaitEachGesture {
             val d = awaitFirstDown()
