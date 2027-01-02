@@ -199,6 +199,119 @@ pub fn watch(shared: SharedState, port: u16) {
     );
 }
 
+/// Decide en Windows si conviene mostrar una sugerencia suave de Modo B:
+/// solo cuando el proceso corre sin privilegios de administrador y la red
+/// activa está en perfil `Public` o no consta ninguna regla `Allow` de entrada.
+#[cfg(any(windows, test))]
+pub fn win_should_suggest_reverse(
+    is_admin: bool,
+    categories: &str,
+    has_allow_rule: Option<bool>,
+) -> bool {
+    if is_admin {
+        return false;
+    }
+    if has_allow_rule == Some(true) {
+        return false;
+    }
+    let is_public = categories
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|tok| tok.eq_ignore_ascii_case("Public"));
+    is_public || has_allow_rule == Some(false)
+}
+
+/// Comprueba si el proceso actual corre elevado en Windows (solo lectura).
+#[cfg(windows)]
+fn is_process_elevated() -> bool {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    unsafe {
+        let mut token = HANDLE::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let mut elevation = TOKEN_ELEVATION::default();
+        let mut len = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            Some((&mut elevation as *mut TOKEN_ELEVATION).cast()),
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        )
+        .is_ok();
+        let _ = CloseHandle(token);
+        ok && elevation.TokenIsElevated != 0
+    }
+}
+
+/// Detección proactiva en Windows (solo lectura, sin elevación): si el proceso
+/// no es administrador y el perfil de red es `Public` o falta regla `Allow` en
+/// el Firewall de Windows Defender, activa `win_reverse_hint` para sugerir el
+/// Modo B en la UI.
+#[cfg(windows)]
+pub fn watch_windows(shared: crate::state::SharedState, port: u16) {
+    use crate::state::LockTolerant;
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let _ = std::thread::Builder::new()
+        .name("pmp-win-firewall".into())
+        .spawn(move || {
+            let admin = is_process_elevated();
+            if admin {
+                return;
+            }
+            let exe_name = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                .unwrap_or_else(|| "RevolutionMote.exe".to_owned());
+            let script = format!(
+                "$cats = (Get-NetConnectionProfile -ErrorAction SilentlyContinue | Select-Object -ExpandProperty NetworkCategory) -join ','; \
+                 $allow = $false; \
+                 $rules = Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue; \
+                 if ($rules) {{ \
+                   $byPort = $rules | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue | Where-Object {{ $_.LocalPort -eq '{port}' }}; \
+                   $byApp = $rules | Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object {{ $_.Program -like '*{exe_name}' }}; \
+                   if ($byPort -or $byApp) {{ $allow = $true }} \
+                 }}; \
+                 Write-Output \"CATS=$cats\"; \
+                 Write-Output \"ALLOW=$allow\""
+            );
+            let out = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            let Ok(out) = out else { return };
+            if !out.status.success() {
+                return;
+            }
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let mut cats = String::new();
+            let mut allow: Option<bool> = None;
+            for line in stdout.lines() {
+                if let Some(rest) = line.strip_prefix("CATS=") {
+                    cats = rest.trim().to_owned();
+                } else if let Some(rest) = line.strip_prefix("ALLOW=") {
+                    allow = match rest.trim().to_ascii_lowercase().as_str() {
+                        "true" => Some(true),
+                        "false" => Some(false),
+                        _ => None,
+                    };
+                }
+            }
+            let suggest = win_should_suggest_reverse(admin, &cats, allow);
+            if suggest {
+                crate::log_line!(
+                    "[Modo B] Windows sin admin detectado (perfil='{cats}', regla_allow={allow:?}): se sugiere Modo B si el QR no conecta"
+                );
+                shared.lock_tolerant().win_reverse_hint = true;
+            }
+        });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,5 +366,14 @@ mod tests {
     fn la_descripcion_nombra_el_firewall() {
         assert!(describe(&FwStatus::Unknown(FwKind::Ufw)).starts_with("ufw activo; sus reglas"));
         assert!(describe(&FwStatus::Blocked(FwKind::Firewalld)).contains("NO permitido"));
+    }
+
+    #[test]
+    fn windows_sugiere_modo_b_solo_sin_admin_y_sin_regla_allow() {
+        assert!(!win_should_suggest_reverse(true, "Public", Some(false)));
+        assert!(!win_should_suggest_reverse(false, "Public", Some(true)));
+        assert!(win_should_suggest_reverse(false, "Public", None));
+        assert!(win_should_suggest_reverse(false, "Private", Some(false)));
+        assert!(!win_should_suggest_reverse(false, "Private", None));
     }
 }

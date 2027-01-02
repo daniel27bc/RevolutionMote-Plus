@@ -22,6 +22,16 @@ object LinkFailure {
      */
     fun offerAnotherPc(code: String, savedCount: Int): Boolean = code == "io" && savedCount >= 2
 
+    /**
+     * Un fallo de red por timeout suele indicar que el Firewall de Windows
+     * descarta los paquetes entrantes: sugiere el Modo B (experimental).
+     */
+    fun suggestReverseMode(code: String, msg: String): Boolean {
+        if (code != "io") return false
+        val low = msg.lowercase()
+        return "timed out" in low || "timeout" in low || "tiempo" in low || "unreachable" in low
+    }
+
     /** Nombre del PC para las explicaciones, o `fallback` («Tu PC») si no se sabe. */
     fun pcLabel(pcName: String?, fallback: String): String =
         pcName?.trim()?.takeIf { it.isNotEmpty() } ?: fallback

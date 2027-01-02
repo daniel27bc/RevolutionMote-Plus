@@ -173,6 +173,8 @@ fn main() {
 
     #[cfg(target_os = "linux")]
     firewall::watch(shared.clone(), pairing.port);
+    #[cfg(windows)]
+    firewall::watch_windows(shared.clone(), pairing.port);
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     screens::watch(shared.clone());
 

@@ -48,10 +48,14 @@ class LinkForegroundService : Service() {
         private const val CHANNEL_ID = "link"
         private const val NOTIF_ID = 1
         private const val ACTION_STOP = "dev.pepotech.pepomote.STOP"
+        private const val ACTION_REVERSE = "dev.pepotech.pepomote.REVERSE"
         private const val EXTRA_ROLE = "role"
         private const val EXTRA_USB = "usb"
         /** Arrancado con startForegroundService (tile): hay que llamar a startForeground sí o sí. */
         private const val EXTRA_FOREGROUND = "foreground"
+
+        /** Conexión ya aceptada por [dev.pepotech.pepomote.net.ReverseHost] pendiente de recoger al arrancar el servicio. */
+        private val pendingReverse = java.util.concurrent.atomic.AtomicReference<dev.pepotech.pepomote.net.ReverseHost.Accepted?>(null)
 
         /** El servicio vivo (mismo proceso): la actividad le dice si la app se ve. */
         @Volatile
@@ -111,7 +115,37 @@ class LinkForegroundService : Service() {
             }
         }
 
+        /**
+         * Modo B (experimental): arranca el enlace reutilizando el socket TCP
+         * ya abierto por el PC y el socket UDP pre-vinculado del móvil.
+         */
+        fun startReverse(
+            context: Context,
+            accepted: dev.pepotech.pepomote.net.ReverseHost.Accepted,
+            role: String = LinkState.ROLE_WIIMOTE
+        ) {
+            dev.pepotech.pepomote.server.ServerForegroundService.stop(context)
+            pendingReverse.getAndSet(accepted)?.let { old ->
+                try { old.socket.close() } catch (_: Exception) {}
+                try { old.udpSocket.close() } catch (_: Exception) {}
+            }
+            LinkState.role = role
+            LinkState.publish(UiLink.Connecting)
+            val intent = Intent(context, LinkForegroundService::class.java)
+                .setAction(ACTION_REVERSE)
+                .putExtra(EXTRA_ROLE, role)
+            try {
+                context.startService(intent)
+            } catch (_: IllegalStateException) {
+                context.startForegroundService(intent.putExtra(EXTRA_FOREGROUND, true))
+            }
+        }
+
         fun stop(context: Context) {
+            pendingReverse.getAndSet(null)?.let { old ->
+                try { old.socket.close() } catch (_: Exception) {}
+                try { old.udpSocket.close() } catch (_: Exception) {}
+            }
             context.stopService(Intent(context, LinkForegroundService::class.java))
         }
     }
@@ -131,6 +165,8 @@ class LinkForegroundService : Service() {
     /** La comprobación del hueco de silencio tras un Stop ([RumbleMotor.GAP_MS]). */
     private val rumbleGapCheck = Runnable { rumbleTick() }
     private var usb = false
+    private var reverseMode = false
+    private var pendingUdp: java.net.DatagramSocket? = null
     private var attempt = 0
     private var role = LinkState.ROLE_WIIMOTE
 
@@ -191,12 +227,27 @@ class LinkForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val pairing = PairStore.load(this)
-        if (pairing == null) {
-            stopSelf()
-            return START_NOT_STICKY
+        val isReverse = intent?.action == ACTION_REVERSE
+        val acceptedReverse = if (isReverse) pendingReverse.getAndSet(null) else null
+        val pairing = if (isReverse) {
+            val acc = acceptedReverse ?: run {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            Pairing(
+                host = acc.pcHost,
+                port = dev.pepotech.pepomote.net.ReversePin.DEFAULT_PORT,
+                token = acc.pcToken,
+                pcName = acc.pcName
+            ).also { PairStore.save(this, it) }
+        } else {
+            PairStore.load(this) ?: run {
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
-        usb = intent?.getBooleanExtra(EXTRA_USB, false) == true
+        usb = !isReverse && intent?.getBooleanExtra(EXTRA_USB, false) == true
+        reverseMode = isReverse
         LinkState.overUsb = usb
         role = intent?.getStringExtra(EXTRA_ROLE) ?: LinkState.ROLE_WIIMOTE
         LinkState.role = role
@@ -221,7 +272,10 @@ class LinkForegroundService : Service() {
         ButtonState.reset()
 
         attempt = 0
-        if (usb) {
+        if (acceptedReverse != null) {
+            pendingUdp = acceptedReverse.udpSocket
+            connect(pairing, existingSocket = acceptedReverse.socket, existingUdp = acceptedReverse.udpSocket)
+        } else if (usb) {
             val gen = generation
             Thread({
                 val target = relocate(pairing, usbOnly = true)
@@ -269,7 +323,11 @@ class LinkForegroundService : Service() {
         }
     }
 
-    private fun connect(pairing: Pairing) {
+    private fun connect(
+        pairing: Pairing,
+        existingSocket: java.net.Socket? = null,
+        existingUdp: java.net.DatagramSocket? = null
+    ) {
         val source = if (usb) dev.pepotech.pepomote.net.UsbNetwork.sourceFor(pairing.host) else null
         if (usb && source == null) {
             if (phase == Phase.Initial) {
@@ -295,6 +353,8 @@ class LinkForegroundService : Service() {
             // Stored Wii U preference, also while Switch is active. This does not open ScreenLink.
             screenOnly = AppPrefs.gamePadFullScreen(this),
             source = source,
+            existingSocket = existingSocket,
+            reverseUdpPort = existingUdp?.localPort,
             callbacks = object : ControlClient.Callbacks {
                 override fun onOk(ok: ControlClient.Ok) {
                     // El handshake crea una sola pareja motor/socket por conexión.
@@ -320,9 +380,11 @@ class LinkForegroundService : Service() {
                     // y ningún RUMBLE de esta sesión debe adelantar al reinicio
                     // en la cola del hilo principal.
                     resetRumble()
+                    if (existingUdp != null) pendingUdp = null
                     val sender = UdpSender(
                         pairing.host, ok.udpPort, ok.sessionId,
                         source = source,
+                        existingSocket = existingUdp,
                         onRumble = { rumble ->
                             // Del hilo del socket al principal: el motor solo se toca ahí
                             mainHandler.post { if (gen == generation) onRumble(rumble) }
@@ -454,6 +516,12 @@ class LinkForegroundService : Service() {
 
                 override fun onError(code: String, msg: String) {
                     if (gen != generation) return
+                    if (reverseMode) {
+                        // En Modo B el móvil no puede marcar al PC (el firewall lo bloquearía).
+                        LinkState.publish(UiLink.Failed(code, msg))
+                        stopSelf()
+                        return
+                    }
                     if (code != "io") {
                         // El PC nos rechaza (token, código, ocupado…): no hay
                         // reintento que valga
@@ -570,7 +638,7 @@ class LinkForegroundService : Service() {
 
                 override fun onClosed() {
                     if (gen != generation) return
-                    if (phase != Phase.Initial && LinkState.flow.value !is UiLink.Failed) {
+                    if (!reverseMode && phase != Phase.Initial && LinkState.flow.value !is UiLink.Failed) {
                         // El PC cerró (reinicio, red caída): se rehace sola
                         dropped(confirmedPairing)
                         return
@@ -783,9 +851,11 @@ class LinkForegroundService : Service() {
         resetRumble()
         motion?.stop()
         udp?.close()
+        pendingUdp?.close()
         control?.close()
         motion = null
         udp = null
+        pendingUdp = null
         control = null
     }
 

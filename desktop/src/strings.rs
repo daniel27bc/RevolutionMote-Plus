@@ -512,6 +512,37 @@ pub const TABLE: &[(&str, &str, &str)] = &[
     ("tray.show", "Mostrar RevolutionMote+", "Show RevolutionMote+"),
     ("tray.quit", "Salir", "Quit"),
     ("tray.update", "Nueva versión {0}…", "New version {0}…"),
+    // --- Modo B (experimental: conexión inversa sin permisos de administrador)
+    (
+        "reverse.toggle",
+        "¿Sin permisos de admin o bloqueado por firewall? Probar Modo B (experimental)",
+        "No admin rights or blocked by firewall? Try Mode B (experimental)",
+    ),
+    (
+        "reverse.win_hint",
+        "Red pública sin permisos de admin: si el QR no conecta, prueba el Modo B (experimental).",
+        "Public network without admin rights: if the QR does not connect, try Mode B (experimental).",
+    ),
+    (
+        "reverse.help",
+        "En el móvil abre Conectar → Modo sin admin (experimental) e introduce aquí la IP y el PIN.",
+        "On your phone open Connect → No-admin mode (experimental) and enter its IP and PIN here.",
+    ),
+    ("reverse.host_label", "IP del móvil", "Phone IP"),
+    ("reverse.host_hint_prefix", "Solo último número ({0}X) o IP completa", "Last number ({0}X) or full IP"),
+    ("reverse.host_hint_full", "p. ej. 192.168.1.42", "e.g. 192.168.1.42"),
+    ("reverse.pin_label", "PIN", "PIN"),
+    ("reverse.connect", "Conectar (Modo B)", "Connect (Mode B)"),
+    ("reverse.connecting", "Conectando con {0}…", "Connecting to {0}…"),
+    ("reverse.err_not_ready", "La red del receptor aún se está iniciando.", "Receiver networking is still starting."),
+    ("reverse.err_bad_host", "Escribe una IP válida (o solo el último número de tu red).", "Enter a valid IP (or just the last number on your LAN)."),
+    ("reverse.err_bad_pin", "PIN incorrecto. Comprueba el código de 4 dígitos en el móvil.", "Wrong PIN. Check the 4-digit code on the phone."),
+    ("reverse.err_timeout", "Sin respuesta de {0}. Comprueba que el móvil esté esperando en la misma Wi-Fi (sin aislamiento de clientes).", "No response from {0}. Make sure the phone is waiting on the same Wi-Fi (without client isolation)."),
+    ("reverse.err_refused", "Conexión rechazada en {0}. Abre «Modo sin admin» en el móvil antes de pulsar Conectar.", "Connection refused by {0}. Open “No-admin mode” on the phone before pressing Connect."),
+    ("reverse.err_io", "Error de red hacia {0}: {1}", "Network error to {0}: {1}"),
+    ("reverse.err_closed", "El móvil cerró la conexión antes de completar el emparejamiento.", "The phone closed the connection before pairing completed."),
+    ("reverse.err_protocol", "Respuesta inesperada del móvil en Modo B.", "Unexpected response from the phone in Mode B."),
+    ("reverse.err_busy", "Ya hay 4 mandos conectados.", "4 controllers are already connected."),
 ];
 
 /// Fuentes con textos, para el test de completitud de `i18n`.
@@ -519,6 +550,7 @@ pub const TABLE: &[(&str, &str, &str)] = &[
 pub const SOURCES: &[&str] = &[
     include_str!("app.rs"),
     include_str!("net/control.rs"),
+    include_str!("net/reverse.rs"),
     include_str!("net/telemetry.rs"),
     include_str!("ports.rs"),
     include_str!("fixes.rs"),

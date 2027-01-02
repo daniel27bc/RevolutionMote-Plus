@@ -1032,4 +1032,17 @@
     <string name="mic_idle">Standby</string>
     <string name="mic_tap_to_start">Tap to start</string>
     <string name="mic_tap_to_mute">Tap to mute</string>
+    <!-- Mode B (experimental: reverse connection without admin rights) -->
+    <string name="reverse_mode_button">No-admin mode (experimental): phone waits for PC</string>
+    <string name="reverse_mode_try">Try No-admin mode (experimental)</string>
+    <string name="reverse_mode_title">No-admin mode (experimental)</string>
+    <string name="reverse_mode_hint">In the PC receiver click “Try Mode B (experimental)” below the QR code and enter this IP and PIN.</string>
+    <string name="reverse_mode_ip_label">This phone’s IP</string>
+    <string name="reverse_mode_no_ip">No Wi-Fi network detected</string>
+    <string name="reverse_mode_pin_label">One-time PIN</string>
+    <string name="reverse_mode_waiting">Waiting for the PC to connect…</string>
+    <string name="reverse_mode_locked">Too many wrong PIN attempts. Generate a new PIN.</string>
+    <string name="reverse_mode_new_pin">New PIN</string>
+    <string name="reverse_mode_note">If Windows Firewall blocks incoming connections, this mode reverses the connection so the PC dials the phone.</string>
+    <string name="reverse_timeout_reason">Could not connect to %1$s (timed out). If Windows Firewall is blocking the port and you lack admin rights, try No-admin mode (experimental).</string>
 </resources>

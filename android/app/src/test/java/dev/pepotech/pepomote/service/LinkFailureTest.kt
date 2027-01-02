@@ -33,4 +33,12 @@ class LinkFailureTest {
         assertFalse("con un solo PC no hay nada que elegir", LinkFailure.offerAnotherPc("io", 1))
         assertFalse("un error del PC no es de red", LinkFailure.offerAnotherPc("busy", 2))
     }
+
+    @Test
+    fun unTimeoutDeRedSugiereModoB() {
+        assertTrue(LinkFailure.suggestReverseMode("io", "failed to connect: timed out"))
+        assertTrue(LinkFailure.suggestReverseMode("io", "connect timeout"))
+        assertFalse(LinkFailure.suggestReverseMode("bad_token", "timed out"))
+        assertFalse(LinkFailure.suggestReverseMode("io", "Connection refused"))
+    }
 }

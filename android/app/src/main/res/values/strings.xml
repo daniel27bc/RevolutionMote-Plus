@@ -1033,4 +1033,17 @@
     <string name="mic_idle">En espera</string>
     <string name="mic_tap_to_start">Toca para activar</string>
     <string name="mic_tap_to_mute">Toca para silenciar</string>
+    <!-- Modo B (experimental: conexión inversa sin permisos de administrador) -->
+    <string name="reverse_mode_button">Modo sin admin (experimental): el móvil espera al PC</string>
+    <string name="reverse_mode_try">Probar Modo sin admin (experimental)</string>
+    <string name="reverse_mode_title">Modo sin admin (experimental)</string>
+    <string name="reverse_mode_hint">En el receptor del PC pulsa «Probar Modo B (experimental)» bajo el QR e introduce esta IP y PIN.</string>
+    <string name="reverse_mode_ip_label">IP de este móvil</string>
+    <string name="reverse_mode_no_ip">Sin red Wi-Fi detectada</string>
+    <string name="reverse_mode_pin_label">PIN de un solo uso</string>
+    <string name="reverse_mode_waiting">Esperando conexión del PC…</string>
+    <string name="reverse_mode_locked">Demasiados intentos de PIN incorrectos. Genera un PIN nuevo.</string>
+    <string name="reverse_mode_new_pin">Nuevo PIN</string>
+    <string name="reverse_mode_note">Si el Firewall de Windows bloquea conexiones entrantes, este modo invierte la conexión para que sea el PC quien llame al móvil.</string>
+    <string name="reverse_timeout_reason">No se pudo conectar con %1$s (tiempo agotado). Si el Firewall de Windows bloquea el puerto y no tienes permisos de administrador, prueba el Modo sin admin (experimental).</string>
 </resources>

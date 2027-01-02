@@ -23,6 +23,18 @@ static PENDING_CONTROL: AtomicBool = AtomicBool::new(false);
 /// Socket loopback que despierta al instante `recv_from` cuando `control.rs`
 /// encola texto o eventos KBM (evita esperar hasta 100 ms de timeout).
 static WAKE_TARGET: OnceLock<(UdpSocket, SocketAddr)> = OnceLock::new();
+/// Clon del socket UDP de telemetría (0.0.0.0:26761) para enviar el primer
+/// paquete saliente en Modo B y abrir el canal stateful del Firewall de Windows.
+static TELEMETRY_SOCKET: OnceLock<UdpSocket> = OnceLock::new();
+
+/// Envía un PING UDP saliente desde el puerto de telemetría hacia el móvil
+/// para abrir el canal de retorno en firewalls stateful (Modo B).
+pub fn punch_udp(session_id: u32, addr: SocketAddr) -> bool {
+    let Some(sock) = TELEMETRY_SOCKET.get() else {
+        return false;
+    };
+    sock.send_to(&codec::build_ping(session_id, 0), addr).is_ok()
+}
 
 /// Señala que hay texto o eventos KBM nuevos y despierta el hilo de telemetría
 /// inmediatamente sin esperar al timeout de lectura UDP.
@@ -138,6 +150,11 @@ pub fn run(
     // La vibración de los juegos sale por este mismo socket (PROTOCOL.md §4.5)
     if let Ok(s) = socket.try_clone() {
         crate::rumble::set_socket(s);
+    }
+    // Modo B: primer paquete UDP saliente desde este mismo socket para abrir
+    // el canal stateful del Firewall de Windows.
+    if let Ok(s) = socket.try_clone() {
+        let _ = TELEMETRY_SOCKET.set(s);
     }
 
     // El inyector puede no nacer a la primera (/dev/uinput sin permiso, o el
@@ -418,10 +435,18 @@ pub fn run(
             }
             Some(Packet::Pong { session_id, t_us }) => {
                 let rtt_ms = (now_us(start).saturating_sub(t_us)) as f32 / 1000.0;
-                let slot = sessions
-                    .lock_tolerant()
-                    .get(&session_id)
-                    .map(|s| s.slot as usize);
+                let (slot, first_reverse) = {
+                    let mut guard = sessions.lock_tolerant();
+                    if let Some(sess) = guard.get_mut(&session_id) {
+                        let first = std::mem::take(&mut sess.reverse_udp_pending);
+                        (Some(sess.slot as usize), first)
+                    } else {
+                        (None, false)
+                    }
+                };
+                if first_reverse {
+                    crate::log_line!("[Modo B] Primer paquete UDP (PONG) recibido del móvil ({from}) para session_id {session_id}");
+                }
                 if let Some(slot) = slot {
                     let mut s = shared.lock_tolerant();
                     if let Some(p) = s.players[slot].as_mut() {
@@ -438,7 +463,7 @@ pub fn run(
             }
             Some(Packet::Input(p)) => {
                 // Validar sesión, seq y aprender la dirección UDP del jugador
-                let (slot, role) = {
+                let (slot, role, first_reverse) = {
                     let mut guard = sessions.lock_tolerant();
                     let Some(sess) = guard.get_mut(&p.session_id) else {
                         continue;
@@ -451,8 +476,12 @@ pub fn run(
                     }
                     sess.last_seq = Some(p.seq);
                     sess.phone_udp = Some(from);
-                    (sess.slot, sess.role)
+                    let first = std::mem::take(&mut sess.reverse_udp_pending);
+                    (sess.slot, sess.role, first)
                 };
+                if first_reverse {
+                    crate::log_line!("[Modo B] Primer paquete UDP (INPUT) recibido del móvil ({from}) para session_id {}", p.session_id);
+                }
 
                 win_packets += 1;
                 // Hz del sensor solo con el reloj del Jugador 1: los t_sensor

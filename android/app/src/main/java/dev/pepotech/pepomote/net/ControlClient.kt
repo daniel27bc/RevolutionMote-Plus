@@ -28,7 +28,11 @@ class ControlClient(
     private val ownNunchuk: Boolean = false,
     /** Modo Wii U: el móvil solo hace de pantalla táctil (`"screen_only":true` en el hello; solo rol mando). */
     private val screenOnly: Boolean = false,
-    private val source: java.net.InetAddress? = null
+    private val source: java.net.InetAddress? = null,
+    /** Modo B (conexión inversa): socket TCP ya abierto por el PC y autenticado con PIN. */
+    private val existingSocket: Socket? = null,
+    /** Modo B: puerto UDP local del móvil para que el PC envíe el primer paquete saliente. */
+    private val reverseUdpPort: Int? = null
 ) {
     /** Lo que confirma el receptor en el `ok`. */
     data class Ok(
@@ -127,11 +131,13 @@ class ControlClient(
 
     private val thread = Thread({
         try {
-            val s = Socket()
+            val s = existingSocket ?: Socket()
             socket = s
-            source?.let { s.bind(InetSocketAddress(it, 0)) }
             s.tcpNoDelay = true
-            s.connect(InetSocketAddress(host, port), 4000)
+            if (existingSocket == null) {
+                source?.let { s.bind(InetSocketAddress(it, 0)) }
+                s.connect(InetSocketAddress(host, port), 4000)
+            }
             s.soTimeout = 7000
             val w = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
             writer = w
@@ -152,6 +158,8 @@ class ControlClient(
                     .apply { if (role != "nunchuk" && ownNunchuk) put("nunchuk", "own") }
                     // Solo pantalla (Wii U): un receptor antiguo lo ignora (y no lo confirma)
                     .apply { if (role != "nunchuk" && screenOnly) put("screen_only", true) }
+                    // Modo B: puerto UDP local del móvil para que el PC abra el canal saliente
+                    .apply { if (reverseUdpPort != null) put("udp_port", reverseUdpPort) }
                 // Sin `pad`: en Wii U se empieza siempre como GamePad/Pro (lo dice el ok)
             )
 

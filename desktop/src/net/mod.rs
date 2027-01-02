@@ -6,6 +6,7 @@ mod microphone;
 #[cfg(windows)]
 mod vbcable;
 pub mod discovery;
+pub mod reverse;
 pub mod screen;
 pub mod telemetry;
 
@@ -27,6 +28,9 @@ pub struct Session {
     pub slot: u8,
     pub last_seq: Option<u32>,
     pub phone_udp: Option<SocketAddr>,
+    /// Modo B: aún no ha llegado el primer paquete UDP del móvil (solo para
+    /// registrar en `receptor.log` cuándo queda verificado el canal de retorno).
+    pub reverse_udp_pending: bool,
     /// Identidad del móvil (IP + nombre): si vuelve a conectar con esta
     /// sesión aún viva, es una reconexión y la fantasma se desaloja.
     pub peer: std::net::IpAddr,
@@ -54,13 +58,27 @@ pub fn send_line(writer: &Arc<Mutex<TcpStream>>, v: &serde_json::Value) {
     }
 }
 
+/// Contexto compartido de red para lanzar conexiones salientes (Modo B).
+#[derive(Clone)]
+pub(crate) struct NetContext {
+    pub sessions: Sessions,
+    pub pairing: PairingInfo,
+    pub hub: Arc<ScreenHub>,
+}
+
 /// Sesiones vivas, accesibles desde los módulos de configuración
 /// (Dolphin/Cemu) para avisar a los móviles.
 static SESSIONS: OnceLock<Sessions> = OnceLock::new();
+static NET_CTX: OnceLock<NetContext> = OnceLock::new();
 
 /// Las sesiones vivas (None antes de `start`).
 pub(crate) fn sessions() -> Option<Sessions> {
     SESSIONS.get().cloned()
+}
+
+/// Contexto de red (None antes de `start`).
+pub(crate) fn context() -> Option<NetContext> {
+    NET_CTX.get().cloned()
 }
 
 /// Envía `v` (una línea JSON) a todas las sesiones salvo `except`.
@@ -125,6 +143,11 @@ pub fn free_slot(sessions: &HashMap<u32, Session>, role: Role) -> Option<u8> {
 pub fn start(shared: SharedState, pairing: PairingInfo, dsu: Option<Arc<Dsu>>, hub: Arc<ScreenHub>) {
     let sessions: Sessions = Arc::new(Mutex::new(HashMap::new()));
     let _ = SESSIONS.set(sessions.clone());
+    let _ = NET_CTX.set(NetContext {
+        sessions: sessions.clone(),
+        pairing: pairing.clone(),
+        hub: hub.clone(),
+    });
 
     {
         let shared = shared.clone();
@@ -166,6 +189,7 @@ mod tests {
             slot,
             last_seq: None,
             phone_udp: None,
+            reverse_udp_pending: false,
             peer: std::net::IpAddr::from([192, 168, 1, 10 + slot]),
             device: format!("Movil{slot}"),
             role: Role::Wiimote,

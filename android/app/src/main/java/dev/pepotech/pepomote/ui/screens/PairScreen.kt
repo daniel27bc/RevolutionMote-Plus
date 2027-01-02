@@ -38,14 +38,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 import dev.pepotech.pepomote.net.Discovery
@@ -53,6 +56,9 @@ import dev.pepotech.pepomote.net.PairList
 import dev.pepotech.pepomote.net.PairStore
 import dev.pepotech.pepomote.net.Pairing
 import dev.pepotech.pepomote.net.ReceiverInfo
+import dev.pepotech.pepomote.net.ReverseHost
+import dev.pepotech.pepomote.net.ReversePin
+import dev.pepotech.pepomote.server.ServerNetworks
 import dev.pepotech.pepomote.ui.theme.PepoColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -80,6 +86,8 @@ fun PairScreen(
     onPairLink: (String) -> Unit = {},
     discoverReceivers: () -> Flow<List<ReceiverInfo>> = { Discovery.scan() },
     usb: Boolean = false,
+    suggestReverse: Boolean = false,
+    onReverseAccepted: (ReverseHost.Accepted) -> Unit = {},
 ) {
     var receivers by remember { mutableStateOf(listOf<ReceiverInfo>()) }
     var scanning by remember { mutableStateOf(true) }
@@ -88,14 +96,15 @@ fun PairScreen(
     var pairCode by rememberSaveable { mutableStateOf("") }
     var enteringCode by rememberSaveable { mutableStateOf(false) }
     var enteringLink by rememberSaveable { mutableStateOf(false) }
+    var waitingReverse by rememberSaveable { mutableStateOf(false) }
     var pairLink by rememberSaveable { mutableStateOf("") }
     var invalidLink by rememberSaveable { mutableStateOf(false) }
 
     // A modal owns the user's next action; resume discovery after it closes.
     // Cada sondeo va enseñando lo que encuentra según contesta (el PC de al
     // lado, en decenas de ms) y solo al acabar quita lo que ya no contesta.
-    LaunchedEffect(enteringLink, pairingReceiver, forgetting) {
-        if (enteringLink || pairingReceiver != null || forgetting != null) return@LaunchedEffect
+    LaunchedEffect(enteringLink, pairingReceiver, forgetting, waitingReverse) {
+        if (enteringLink || pairingReceiver != null || forgetting != null || waitingReverse) return@LaunchedEffect
         while (true) {
             scanning = true
             var complete = emptyList<ReceiverInfo>()
@@ -113,8 +122,22 @@ fun PairScreen(
         if (pairingReceiver != null) { pairingReceiver = null; pairCode = "" }
         else enteringCode = false
     }
-    BackHandler(enteringLink || enteringCode) {
-        if (enteringLink) enteringLink = false else backFromCode()
+    BackHandler(enteringLink || enteringCode || waitingReverse) {
+        when {
+            waitingReverse -> waitingReverse = false
+            enteringLink -> enteringLink = false
+            else -> backFromCode()
+        }
+    }
+    if (waitingReverse) {
+        ReverseWaitingView(
+            onBack = { waitingReverse = false },
+            onAccepted = { accepted ->
+                waitingReverse = false
+                onReverseAccepted(accepted)
+            }
+        )
+        return
     }
     if (enteringCode) {
         PairCodeScreen(
@@ -186,11 +209,20 @@ fun PairScreen(
                 border = BorderStroke(1.5.dp, PepoColors.Error),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Text(
-                    reason,
-                    style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Text),
-                    modifier = Modifier.padding(16.dp)
-                )
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        reason,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = PepoColors.Text)
+                    )
+                    if (suggestReverse && !usb) {
+                        OutlinedButton(
+                            onClick = { waitingReverse = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.reverse_mode_try))
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -280,6 +312,15 @@ fun PairScreen(
                 TextButton(onClick = { enteringLink = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.pair_enter_link))
                 }
+                if (!usb) {
+                    OutlinedButton(
+                        onClick = { waitingReverse = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Text(stringResource(R.string.reverse_mode_button))
+                    }
+                }
             }
         }
 
@@ -309,6 +350,113 @@ fun PairScreen(
             dismissButton = {
                 TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.cancel), color = PepoColors.TextDim) }
             }
+        )
+    }
+}
+
+/**
+ * Pantalla de espera del Modo B (experimental): levanta un [ReverseHost] local
+ * y muestra la IP LAN del móvil + PIN de un solo uso para introducirlos en el PC.
+ */
+@Composable
+private fun ReverseWaitingView(
+    onBack: () -> Unit,
+    onAccepted: (ReverseHost.Accepted) -> Unit
+) {
+    val context = LocalContext.current
+    var session by remember { mutableIntStateOf(0) }
+    var pin by remember(session) { mutableStateOf(ReversePin.generate()) }
+    var listenPort by remember(session) { mutableIntStateOf(ReversePin.DEFAULT_PORT) }
+    var lockedOut by remember(session) { mutableStateOf(false) }
+    var localIp by remember { mutableStateOf(ServerNetworks.addresses(context).local.firstOrNull()) }
+
+    LaunchedEffect(session) {
+        while (true) {
+            localIp = ServerNetworks.addresses(context).local.firstOrNull()
+            delay(3000)
+        }
+    }
+
+    DisposableEffect(session, pin) {
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        val host = ReverseHost(
+            pin = pin,
+            onAccepted = { accepted ->
+                mainHandler.post { onAccepted(accepted) }
+            },
+            onFailed = {
+                mainHandler.post { lockedOut = true }
+            }
+        )
+        listenPort = host.listenPort
+        onDispose { host.close() }
+    }
+
+    val ipDisplay = when {
+        localIp == null -> stringResource(R.string.reverse_mode_no_ip)
+        listenPort == ReversePin.DEFAULT_PORT -> localIp!!
+        else -> "${localIp!!}:$listenPort"
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(PepoColors.Background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.reverse_mode_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onBack) { Text(stringResource(R.string.cancel)) }
+        }
+        Text(stringResource(R.string.reverse_mode_hint), style = MaterialTheme.typography.bodyMedium)
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = PepoColors.Card),
+            border = BorderStroke(1.5.dp, PepoColors.Blue),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(stringResource(R.string.reverse_mode_ip_label), style = MaterialTheme.typography.labelLarge, color = PepoColors.TextDim)
+                Text(ipDisplay, style = MaterialTheme.typography.headlineMedium, color = PepoColors.Text)
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.reverse_mode_pin_label), style = MaterialTheme.typography.labelLarge, color = PepoColors.TextDim)
+                Text(pin, style = MaterialTheme.typography.displayMedium, color = PepoColors.Blue)
+                Text(
+                    stringResource(if (lockedOut) R.string.reverse_mode_locked else R.string.reverse_mode_waiting),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (lockedOut) PepoColors.Error else PepoColors.TextDim
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = { session++ },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.reverse_mode_new_pin))
+        }
+
+        Text(
+            stringResource(R.string.reverse_mode_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = PepoColors.TextDim
         )
     }
 }

@@ -718,6 +718,15 @@ pub const MAX_KBM_QUEUE: usize = 1024;
 /// dejarlo tecleando indefinidamente.
 pub const MAX_TEXT_QUEUE: usize = 16;
 
+/// Estado del intento de conexión inversa (Modo B, experimental).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub enum ReverseStatus {
+    #[default]
+    Idle,
+    Connecting(String),
+    Error(String),
+}
+
 pub struct Shared {
     pub status: LinkStatus,
     pub mode: Mode,
@@ -774,6 +783,11 @@ pub struct Shared {
     pub injection_error: bool,
     /// Linux: firewall que bloquea (o podría bloquear) el puerto del móvil.
     pub firewall: Option<crate::firewall::FirewallIssue>,
+    /// Windows: sin permisos de administrador y red en perfil Público (o sin
+    /// regla Allow): sugiere probar el Modo B si el QR no conecta.
+    pub win_reverse_hint: bool,
+    /// Estado del intento de conexión saliente en Modo B.
+    pub reverse_status: ReverseStatus,
     /// Linux: la ventana debe ofrecer la reparación automática (cuenta atrás).
     pub auto_fix_due: bool,
     /// Linux: texto de la última reparación con éxito y cuándo (tarjeta «Listo»).
@@ -839,6 +853,8 @@ impl Shared {
             last_error: None,
             injection_error: false,
             firewall: None,
+            win_reverse_hint: false,
+            reverse_status: ReverseStatus::Idle,
             auto_fix_due: false,
             fix_done: None,
             injector: None,

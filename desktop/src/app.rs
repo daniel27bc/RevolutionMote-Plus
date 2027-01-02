@@ -67,6 +67,10 @@ pub struct ReceiverApp {
     /// Windows: ese aviso ya se vio alguna vez (settings.json).
     #[cfg(windows)]
     tray_notice_seen: bool,
+    /// Modo B (experimental): panel desplegado y campos de IP + PIN.
+    reverse_open: bool,
+    reverse_host: String,
+    reverse_pin: String,
 }
 
 impl ReceiverApp {
@@ -126,6 +130,9 @@ impl ReceiverApp {
             close_notice: false,
             #[cfg(windows)]
             tray_notice_seen: notice_seen,
+            reverse_open: false,
+            reverse_host: String::new(),
+            reverse_pin: String::new(),
         }
     }
 
@@ -205,6 +212,8 @@ struct Snapshot {
     error: Option<String>,
     port_notice: Option<String>,
     firewall: Option<crate::firewall::FirewallIssue>,
+    win_reverse_hint: bool,
+    reverse_status: crate::state::ReverseStatus,
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     auto_fix_due: bool,
     fix_done: Option<(String, Instant)>,
@@ -250,6 +259,8 @@ impl Snapshot {
             error: s.last_error.clone(),
             port_notice: s.port_notice.clone(),
             firewall: s.firewall,
+            win_reverse_hint: s.win_reverse_hint,
+            reverse_status: s.reverse_status.clone(),
             auto_fix_due: s.auto_fix_due,
             fix_done: s.fix_done.clone(),
             injector: s.injector,
@@ -439,6 +450,7 @@ impl eframe::App for ReceiverApp {
 
                             if snap.player_count == 0 {
                                 self.ui_qr(ui, 224.0, tr!("win.waiting"), &snap.pair_code);
+                                self.ui_reverse_mode(ui, &snap);
                             } else {
                                 ui_players(ui, &snap);
                                 if snap.mode == Mode::Dolphin {
@@ -456,6 +468,7 @@ impl eframe::App for ReceiverApp {
                                     ui.add_space(12.0);
                                     egui::CollapsingHeader::new(tr!("win.another_player")).show(ui, |ui| {
                                         ui.vertical_centered(|ui| self.ui_qr(ui, 170.0, tr!("win.scan"), &snap.pair_code));
+                                        self.ui_reverse_mode(ui, &snap);
                                     });
                                 }
                             }
@@ -781,6 +794,128 @@ impl ReceiverApp {
                     .color(theme::text_dim()),
             );
         });
+    }
+
+    /// Modo B (experimental): conexión saliente PC → móvil para PCs sin admin
+    /// donde el Firewall de Windows descarta conexiones entrantes.
+    fn ui_reverse_mode(&mut self, ui: &mut egui::Ui, snap: &Snapshot) {
+        ui.add_space(8.0);
+        if snap.win_reverse_hint && !self.reverse_open {
+            ui.label(
+                RichText::new(tr!("reverse.win_hint"))
+                    .size(11.5)
+                    .color(theme::warn()),
+            );
+            ui.add_space(4.0);
+        }
+
+        let toggle_text = RichText::new(tr!("reverse.toggle"))
+            .size(11.5)
+            .color(theme::blue());
+        if ui.add(egui::Button::new(toggle_text).frame(false)).clicked() {
+            self.reverse_open = !self.reverse_open;
+        }
+        if !self.reverse_open {
+            return;
+        }
+
+        ui.add_space(6.0);
+        egui::Frame::none()
+            .fill(theme::card())
+            .stroke(Stroke::new(1.0, theme::card_border()))
+            .rounding(Rounding::same(theme::RADIUS))
+            .inner_margin(egui::Margin::same(12.0))
+            .show(ui, |ui| {
+                ui.set_max_width(360.0);
+                ui.label(
+                    RichText::new(tr!("reverse.help"))
+                        .size(11.5)
+                        .color(theme::text_dim()),
+                );
+                ui.add_space(8.0);
+
+                let prefix = crate::net::reverse::lan_prefix(self.pairing.host);
+                let host_hint = match &prefix {
+                    Some(p) => tr!("reverse.host_hint_prefix", p),
+                    None => tr!("reverse.host_hint_full").to_owned(),
+                };
+                let busy = matches!(snap.reverse_status, crate::state::ReverseStatus::Connecting(_));
+
+                let mut submit = false;
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tr!("reverse.host_label")).size(12.0).color(theme::text()));
+                    let r = ui.add_enabled(
+                        !busy,
+                        egui::TextEdit::singleline(&mut self.reverse_host)
+                            .hint_text(host_hint)
+                            .desired_width(190.0),
+                    );
+                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        submit = true;
+                    }
+                });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tr!("reverse.pin_label")).size(12.0).color(theme::text()));
+                    let r = ui.add_enabled(
+                        !busy,
+                        egui::TextEdit::singleline(&mut self.reverse_pin)
+                            .hint_text("1234")
+                            .char_limit(4)
+                            .desired_width(80.0),
+                    );
+                    self.reverse_pin.retain(|c| c.is_ascii_digit());
+                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        submit = true;
+                    }
+                    let can_connect = !busy && !self.reverse_host.trim().is_empty() && self.reverse_pin.len() == 4;
+                    if ui
+                        .add_enabled(can_connect, egui::Button::new(RichText::new(tr!("reverse.connect")).size(12.0)))
+                        .clicked()
+                    {
+                        submit = true;
+                    }
+                });
+
+                if submit && !busy {
+                    match (
+                        crate::net::reverse::resolve_target(&self.reverse_host, self.pairing.host, self.pairing.port),
+                        crate::net::reverse::normalize_pin(&self.reverse_pin),
+                    ) {
+                        (Ok(target), Some(pin)) => {
+                            crate::net::reverse::connect(self.shared.clone(), target, pin);
+                        }
+                        (Err(_), _) => {
+                            self.shared.lock_tolerant().reverse_status =
+                                crate::state::ReverseStatus::Error(tr!("reverse.err_bad_host").to_owned());
+                        }
+                        (_, None) => {
+                            self.shared.lock_tolerant().reverse_status =
+                                crate::state::ReverseStatus::Error(tr!("reverse.err_bad_pin").to_owned());
+                        }
+                    }
+                }
+
+                match &snap.reverse_status {
+                    crate::state::ReverseStatus::Idle => {}
+                    crate::state::ReverseStatus::Connecting(target) => {
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new(tr!("reverse.connecting", target))
+                                .size(11.5)
+                                .color(theme::blue()),
+                        );
+                    }
+                    crate::state::ReverseStatus::Error(msg) => {
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new(msg)
+                                .size(11.5)
+                                .color(theme::err()),
+                        );
+                    }
+                }
+            });
     }
 
     fn ui_dolphin(&self, ui: &mut egui::Ui, snap: &Snapshot) {

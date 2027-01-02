@@ -184,7 +184,15 @@ pub fn set_mode_from_pc(shared: &SharedState, mode: Mode, notice: &str) {
     super::notify_all(notice);
 }
 
+pub fn handle_reverse(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing: &PairingInfo, hub: &Arc<ScreenHub>) {
+    handle_inner(stream, shared, sessions, pairing, hub, true);
+}
+
 fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing: &PairingInfo, hub: &Arc<ScreenHub>) {
+    handle_inner(stream, shared, sessions, pairing, hub, false);
+}
+
+fn handle_inner(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing: &PairingInfo, hub: &Arc<ScreenHub>, reverse: bool) {
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let peer_ip: IpAddr = stream
@@ -201,32 +209,67 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
     // Primer mensaje: hello (canal de control) o screen (canal de pantalla)
     line.clear();
     if read_control_line(&mut reader, &mut line).is_err() || line.trim().is_empty() {
+        if reverse {
+            crate::log_line!("[Modo B] El móvil ({peer_ip}) cerró la conexión antes del handshake");
+            shared.lock_tolerant().reverse_status =
+                crate::state::ReverseStatus::Error(tr!("reverse.err_closed").to_owned());
+        }
         return;
     }
     let hello: Value = match serde_json::from_str(line.trim()) {
         Ok(v) => v,
-        Err(_) => return,
+        Err(_) => {
+            if reverse {
+                crate::log_line!("[Modo B] Respuesta no válida del móvil ({peer_ip})");
+                shared.lock_tolerant().reverse_status =
+                    crate::state::ReverseStatus::Error(tr!("reverse.err_protocol").to_owned());
+            }
+            return;
+        }
     };
+    if reverse && hello["m"] == "err" {
+        let code = hello["code"].as_str().unwrap_or("err");
+        let msg = hello["msg"].as_str().unwrap_or("");
+        crate::log_line!("[Modo B] El móvil ({peer_ip}) rechazó la conexión: {code} ({msg})");
+        let ui_msg = if code == "bad_pin" {
+            tr!("reverse.err_bad_pin").to_owned()
+        } else if !msg.is_empty() {
+            msg.to_owned()
+        } else {
+            tr!("reverse.err_protocol").to_owned()
+        };
+        shared.lock_tolerant().reverse_status = crate::state::ReverseStatus::Error(ui_msg);
+        return;
+    }
     #[cfg(windows)]
-    if hello["m"] == "microphone" {
+    if !reverse && hello["m"] == "microphone" {
         super::microphone::handle(reader, raw_writer, &hello, sessions, pairing, peer_ip);
         return;
     }
-    if hello["m"] == "screen" {
+    if !reverse && hello["m"] == "screen" {
         super::screen::handle(reader, raw_writer, &hello, shared, sessions, hub);
         return;
     }
     if hello["m"] != "hello" {
+        if reverse {
+            crate::log_line!("[Modo B] Mensaje inesperado del móvil ({peer_ip}): {:?}", hello["m"]);
+            shared.lock_tolerant().reverse_status =
+                crate::state::ReverseStatus::Error(tr!("reverse.err_protocol").to_owned());
+        }
         return;
     }
     let writer: Writer = Arc::new(Mutex::new(raw_writer));
     if hello["pv"].as_i64() != Some(1) {
         let _ = send(&writer, &json!({"m":"err","code":"bad_version","msg":"Actualiza RevolutionMote+"}));
+        if reverse {
+            shared.lock_tolerant().reverse_status =
+                crate::state::ReverseStatus::Error(tr!("reverse.err_protocol").to_owned());
+        }
         return;
     }
-    // Token (QR) o, para móviles sin cámara, el código de 4 dígitos que se
-    // muestra bajo el QR: en ese caso el `ok` lleva el token definitivo.
-    let token_ok = hello["token"].as_str() == Some(pairing.token.as_str());
+    // Token (QR) o código de 4 dígitos en Modo A; en Modo B el PC inició la
+    // conexión y el móvil ya validó el PIN antes de mandar su `hello`.
+    let token_ok = reverse || hello["token"].as_str() == Some(pairing.token.as_str());
     let code_ok = !token_ok
         && hello["code"]
             .as_str()
@@ -274,6 +317,16 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
     // y la plantilla de consola que enseña (solo para la ventana)
     let retro_layout = hello["layout"].as_str().and_then(crate::retroarch::layout_id);
 
+    let reverse_udp_addr = if reverse {
+        hello["udp_port"]
+            .as_u64()
+            .and_then(|p| u16::try_from(p).ok())
+            .filter(|p| *p > 0)
+            .map(|p| std::net::SocketAddr::new(peer_ip, p))
+    } else {
+        None
+    };
+
     let session_id: u32 = rand::thread_rng().gen();
     let (slot, evicted_slots) = {
         let mut guard = sessions.lock_tolerant();
@@ -286,6 +339,10 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
         let Some(slot) = free_slot(&guard, role) else {
             drop(guard);
             let _ = send(&writer, &json!({"m":"err","code":"busy","msg":"Ya hay 4 mandos conectados"}));
+            if reverse {
+                shared.lock_tolerant().reverse_status =
+                    crate::state::ReverseStatus::Error(tr!("reverse.err_busy").to_owned());
+            }
             return;
         };
         guard.insert(
@@ -294,7 +351,8 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
                 id: session_id,
                 slot,
                 last_seq: None,
-                phone_udp: None,
+                phone_udp: reverse_udp_addr,
+                reverse_udp_pending: reverse_udp_addr.is_some(),
                 peer: peer_ip,
                 device: device_name.clone(),
                 role,
@@ -306,7 +364,8 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
         (slot, evicted)
     };
     crate::log_line!(
-        "Móvil «{device_name}» ({peer_ip}) conectado: slot {slot}, {}{}",
+        "{}Móvil «{device_name}» ({peer_ip}) conectado: slot {slot}, {}{}",
+        if reverse { "[Modo B] " } else { "" },
         if role == Role::Nunchuk {
             "Nunchuk"
         } else if own_nunchuk {
@@ -325,6 +384,9 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
             s.players[*e as usize] = None;
         }
         s.status = LinkStatus::Connected;
+        if reverse {
+            s.reverse_status = crate::state::ReverseStatus::Idle;
+        }
         s.players[slot as usize] = Some(PlayerInfo {
             name: device_name.clone(),
             model: device_model,
@@ -374,7 +436,10 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
                         // (mensaje `kbm`)
                         "kbm":true,
                         "clipboard":cfg!(windows) && role == Role::Wiimote,
-                        "microphone":cfg!(windows) && role == Role::Wiimote,
+                        // En Modo B el canal TCP secundario del micrófono (móvil→PC)
+                        // seguiría bloqueado por un firewall entrante estricto.
+                        "microphone":!reverse && cfg!(windows) && role == Role::Wiimote,
+                        "reverse":reverse,
                         // Vibración de los juegos: si este PC puede mandarla
                         // (ready / driver / denied / unsupported), para la
                         // línea de Ajustes del móvil
@@ -383,6 +448,12 @@ fn handle(stream: TcpStream, shared: &SharedState, sessions: &Sessions, pairing:
         ok["token"] = json!(pairing.token);
     }
     let _ = send(&writer, &ok);
+    if let Some(udp_addr) = reverse_udp_addr {
+        let punched = super::telemetry::punch_udp(session_id, udp_addr);
+        crate::log_line!(
+            "[Modo B] Sesión autenticada (slot {slot}, session_id {session_id}); primer paquete UDP saliente hacia {udp_addr} (enviado={punched})"
+        );
+    }
     // Qué juego tiene RetroArch (o null): el móvil elige con él la plantilla
     // de consola. Siempre la primera línea tras `ok`, en cualquier modo.
     let game = shared.lock_tolerant().retroarch_game.clone();

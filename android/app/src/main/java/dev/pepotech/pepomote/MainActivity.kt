@@ -157,15 +157,32 @@ class MainActivity : ComponentActivity() {
      * con la explicación. null = emparejamiento normal (primera vez, Ajustes).
      */
     internal var pairReason by mutableStateOf<String?>(null)
+    internal var pairSuggestReverse by mutableStateOf(false)
 
     /** Sube con cada cambio de la lista de PCs guardados (la pantalla Conectar la relee). */
     internal var pairVersion by mutableIntStateOf(0)
 
     /** A la pantalla Conectar (escáner QR), con explicación si viene de un rechazo. */
-    internal fun openPair(reason: String? = null, usb: Boolean = false) {
+    internal fun openPair(reason: String? = null, usb: Boolean = false, suggestReverse: Boolean = false) {
         pairUsb = usb
         pairReason = reason
+        pairSuggestReverse = suggestReverse
         currentScreen = Screen.Pair
+    }
+
+    /**
+     * Modo B (experimental): el PC conectó de forma saliente al móvil y validó
+     * el PIN; arranca el enlace reutilizando ese socket y abre el mando.
+     */
+    internal fun onReverseAccepted(accepted: dev.pepotech.pepomote.net.ReverseHost.Accepted) {
+        pairReason = null
+        pairSuggestReverse = false
+        pairVersion++
+        LinkForegroundService.startReverse(this, accepted, linkRole)
+        if (linkRole == LinkState.ROLE_WIIMOTE) {
+            LinkState.pendingMode?.let { LinkState.requestMode(it, driverPrompt = LinkState.pendingDriverPrompt) }
+        }
+        currentScreen = if (linkRole == LinkState.ROLE_NUNCHUK) Screen.Nunchuk else Screen.Controller
     }
 
     /**
@@ -178,6 +195,7 @@ class MainActivity : ComponentActivity() {
     internal fun onLinkFailed(failure: UiLink.Failed) {
         LinkState.clearFailure()
         val pc = LinkFailure.pcLabel(PairStore.load(this)?.pcName, getString(R.string.your_pc))
+        val suggestB = LinkFailure.suggestReverseMode(failure.code, failure.msg)
         if (LinkFailure.needsNewQr(failure.code)) {
             val previous = PairStore.load(this)
             if (previous != null && PairList.isTemporaryCode(previous)) {
@@ -188,7 +206,11 @@ class MainActivity : ComponentActivity() {
         } else if (LinkFailure.offerAnotherPc(failure.code, PairStore.all(this).size)) {
             // Con varios PCs guardados, un PC que no responde no es el final:
             // a Conectar a elegir otro (lo pedido se conserva)
-            openPair(getString(R.string.pc_not_responding, pc))
+            openPair(getString(R.string.pc_not_responding, pc), suggestReverse = suggestB)
+        } else if (suggestB && !pairUsb) {
+            // Timeout típico de Firewall de Windows bloqueando tráfico entrante:
+            // lleva a Conectar ofreciendo directamente el Modo B (experimental).
+            openPair(getString(R.string.reverse_timeout_reason, pc), suggestReverse = true)
         } else {
             Toast.makeText(this, getString(R.string.error_prefix, failure.msg), Toast.LENGTH_LONG).show()
             LinkState.pendingMode = null
@@ -935,6 +957,8 @@ private fun Root(activity: MainActivity) {
             PairScreen(
                 reason = activity.pairReason,
                 usb = activity.pairUsb,
+                suggestReverse = activity.pairSuggestReverse,
+                onReverseAccepted = { activity.onReverseAccepted(it) },
                 onScanQr = { scanQr() },
                 onBack = {
                     LinkState.pendingMode = null // lo pedido antes del QR ya no va
