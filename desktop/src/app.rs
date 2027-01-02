@@ -911,7 +911,7 @@ impl ReceiverApp {
                         ui.label(
                             RichText::new(msg)
                                 .size(11.5)
-                                .color(theme::err()),
+                                .color(theme::error()),
                         );
                     }
                 }
